@@ -9,6 +9,8 @@ import SecretBookModal from './components/SecretBookModal'
 import CameraRig from './components/CameraRig'
 import MonitorExitHud from './components/MonitorExitHud'
 import DialogueBox from './components/DialogueBox'
+import RoomBGM from './components/RoomBGM'
+import MusicToggle from './components/MusicToggle'
 import { useElectricalStore } from './store/useElectricalStore'
 
 // Stable reference so re-renders never re-apply (and snap) the controls target
@@ -47,6 +49,10 @@ export default function App() {
 
       {/* Leo / Mr. Koal banter + hover hints */}
       <DialogueBox />
+
+      {/* Room music (hidden YouTube player, "Daydream") + top-left speaker keycap (M to toggle) */}
+      <RoomBGM />
+      <MusicToggle />
 
       <Canvas
         // 1. Pulled back into the room (X: 2.2), eye-level (Y: 1.15), centered on desk (Z: 0.89)

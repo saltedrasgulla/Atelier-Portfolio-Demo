@@ -2,6 +2,12 @@ import { create } from 'zustand'
 import { DIALOGUES } from '../data/dialogues'
 
 export const useElectricalStore = create((set) => ({
+  // Room music (RoomBGM.jsx plays it, MusicToggle.jsx is the speaker keycap / M key).
+  // Always starts muted/paused: browsers won't start YouTube audio before a click, so a
+  // remembered "playing" state would just leave the icon out of sync with silence.
+  musicMuted: true,
+  toggleMusicMuted: () => set((s) => ({ musicMuted: !s.musicMuted })),
+
   // Switch 1: Under-desk warm task light
   taskLightOn: true,
   toggleTaskLight: () => set((state) => ({ taskLightOn: !state.taskLightOn })),

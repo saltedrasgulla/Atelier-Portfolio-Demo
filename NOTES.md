@@ -17,6 +17,35 @@ A running handover log so any Claude session (or any machine) can pick up exactl
 
 ---
 
+## 📌 Figure out next session (start here)
+
+**First thing — fonts & music**
+- [ ] **Music source.** Currently a hidden 1×1 YouTube player playing "Daydream" (`RoomBGM.jsx`). Problems: breaks YouTube's embed policy (visible ≥200×200, no audio-only), possible invisible ads, silent on iPhones/most mobile, blocked by ad blockers. Options: visible mini player (e.g. a music app window in DesktopOS), Spotify embed (30 s preview when logged out), back to the public-domain rain loop (`BackgroundMusic.jsx` + `rain-drizzle-loop.mp3` still in the repo), or a royalty-free track. Decide, then test on desktop + phone.
+- [ ] **Music vs. the sidebar's Spotify-style player** (`SpotifyModal.jsx`): it expects `public/music/daydream.mp3`, `sunroof.mp3`, `teenagedream.mp3`, `nosleep.mp3` — **none are in the repo**, and it isn't coordinated with the room music (both could play at once). Decide what that player is for.
+- [ ] **PIN keypad font.** Temporarily Amatic SC (`KEYPAD_FONT` in `SecretBookModal.jsx`, 34 px keys / 32 px display). Tried: Little Pumpkin (licence risk), Gaegu Bold. Pick the final one (free/OFL).
+- [ ] **Font clean-up.** `index.html` still loads **JetBrains Mono**, which nothing uses since the dialogue card switched to Amatic SC + Nunito → remove it (or use it). Decide the site's font set overall (Amatic SC for titles/keys, Nunito for body?).
+
+**Visual / feel**
+- [ ] **Task-light highlight on the window glass seems gone** (Vibhu noticed). Suspect: the resolution cap / `AdaptiveDpr` in `App.jsx` — test by temporarily removing `dpr`, `performance`, `<AdaptiveDpr />`, `regress`.
+- [ ] **Dialogue box → Mr. Koal's speech bubble** in the room (long-term look). Current achievement-card style is the interim.
+- [ ] **Monitor zoom polish** — Vibhu said "we have to work on this" (feel, framing, speeds: `FOCUS_FILL`, `HOVER_LEAN`, `*_SPEED` in `CameraRig.jsx`).
+- [ ] **Windows show wall behind the glass** — cut window openings in the Window Wall (like the doorway) so the sky shows.
+- [ ] Optional: ease resolution back up after camera movement instead of snapping (Vibhu currently likes the snap).
+
+**Features from the plan**
+- [ ] Balcony door: PIN lock (planned), something outside the doorway (balcony floor/railing), move `doorOpen` to the store if needed.
+- [ ] Book: Escape to close, ←/→ to flip pages.
+- [ ] Poster on the pinboard, InfoModal copy, live Patiala time + weather, tour mode.
+
+**Housekeeping**
+- [ ] `git push`, then pull on Vibhu's own machine (this session ran on a friend's Claude).
+- [ ] Vite's default `text-align: center` in `src/index.css` is inherited everywhere — decide whether to remove it globally.
+- [ ] `src/components/demo.jsx` — unknown purpose, unreferenced; keep or delete?
+- [ ] Pre-existing lint warning in `SpotifyModal.jsx` (missing `playlist` dependency).
+- [ ] Performance levers not applied yet (Vibhu kept the look): transmission glass, sidebar blur, 5 task-light spots — revisit if panning gets slow as the room grows.
+
+---
+
 ## Elements (current state)
 
 ### Room shell — `src/components/Room.jsx`
@@ -83,6 +112,14 @@ Top-right, flush against the sidebar (`right: 72px`), above modals (`zIndex 1100
 - **Look (current):** game "achievement card" style from a reference Vibhu liked — solid dark card (`rgba(30,26,34,.96)`, square corners, no blur), speaker name as a big Amatic SC title in the speaker colour (Mr. Koal lime `#cdea8a`, Leo `#7c9cff`), line text in Nunito, `✓ n/N` counter on the right (✓ lights up when the exchange is done), and a 3 px **progress line on the top edge anchored right that grows leftward** as the exchange plays (full when the last line finishes typing). One line shown at a time. Text is left-aligned.
 - Previous look (dark glass + JetBrains Mono) was felt to be too generic/"Claude coded".
 
+### Room music — `RoomBGM.jsx`, `MusicToggle.jsx`, `keycapStyles.js`
+- Plays **"Daydream" by Johnny Orlando** (YouTube `w-UEn6P0B5Y`, official lyric video) through a **hidden 1×1 YouTube IFrame player** off-screen; loops via `loop: 1` + `playlist`. Volume 38/100. API script loaded once (module-level promise, StrictMode-safe).
+- **Known trade-offs — Vibhu chose this knowingly after being told:** YouTube API policy requires a visible player (≥200×200) and disallows audio-only playback, so the embed may get blocked / stop working; ads can play as invisible audio; iPhones and many mobile browsers won't play a hidden iframe; ad blockers often block YouTube. All failures are console warnings only (`onError`, script `onerror`). Compliant alternative if needed: a visible mini player (e.g. a music window in DesktopOS).
+- Store: `musicMuted` (always `true` on load — no localStorage, since YouTube can't autoplay before a click) + `toggleMusicMuted`. `RoomBGM` applies changes through a **synchronous Zustand `subscribe`**, so `playVideo()` runs inside the click/keydown gesture; `onReady` applies the latest desired state (clicks before ready are effectively queued). Unmute → `unMute()` + `playVideo()`; mute → `pauseVideo()`.
+- Top-left **speaker keycap** (same keycap look as ESC) toggles it; **M** key too. Pressing **M** / **Escape** plays the same press-down animation as clicking (`.keycap.is-pressed`), held while the key is held. Shared keycap CSS lives in `keycapStyles.js`.
+- **Unused fallback:** `BackgroundMusic.jsx` + `public/music/rain-drizzle-loop.mp3` (NASA "Listening to Raindrops", public domain, no attribution) still exist but aren't mounted — re-add `<BackgroundMusic />` in `App.jsx` to go back to the rain loop. If re-used: its unlock listeners must stay in the capture phase, and audio should be MP3 (an OGG with a Theora stream was refused by Chrome). It still reads the old localStorage-less `musicMuted`, which now defaults to muted.
+- Not coordinated with `SpotifyModal`'s player (expects `public/music/*.mp3` files that aren't in the repo) — both could play at once.
+
 ### Sidebar / other modals — `Sidebar.jsx`, `InfoModal.jsx`, `SpotifyModal.jsx`
 Right-edge 72 px glass sidebar (`zIndex 100`): profile, Explore/Tour toggle (label only), music, guide. Sidebar shows the NAVIGATION hover hint. InfoModal copy and Spotify polish are still TODO. `src/components/demo.jsx` exists — purpose unknown, not referenced by us.
 
@@ -99,6 +136,7 @@ Electrical (`taskLightOn`, `ceilingFanOn`), book (`isBookOpen`), camera state ma
 
 Applied after Vibhu noticed sluggish panning:
 - **Pixel ratio capped** at `dpr={[1, 1.5]}`; `<AdaptiveDpr />` + `OrbitControls regress` drop it to 60% while the camera moves and restore it when still (`performance={{ min: 0.6 }}` on `<Canvas>`). `powerPreference: 'high-performance'` requests the dGPU.
+- Resolution snaps back to sharp instantly when the camera stops. Vibhu found it kind of cool — leave it, but an optional polish is easing the DPR back up instead of snapping.
 - **Not applied (Vibhu chose to keep the look for now), but next levers if it's still slow:** the 4 window/transom panes use `meshPhysicalMaterial` with `transmission`, which re-renders the whole scene into an extra buffer every frame (a plain transparent `meshStandardMaterial` was tried and reverted); the sidebar's `backdrop-filter: blur(20px)` over the live canvas (re-blurred every frame while panning) and the DesktopOS taskbar/window blurs; and the task light's 5 spot lights (could be 3 with higher intensity — each light costs per lit pixel).
 - **Long-term plan as the room grows:** model in Blender and **bake lighting into textures** (the standard approach for room portfolios), merge static meshes, share materials, consider `frameloop="demand"`. Measure with Chrome DevTools → Performance (or add `r3f-perf`) before/after big additions.
 

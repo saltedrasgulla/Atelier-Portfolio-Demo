@@ -57,4 +57,5 @@ export const HOVER_HINTS = {
   book: { tag: 'SEMESTER 1', text: 'A locked memory book. Click to enter the PIN.' },
   balcony: { tag: 'BALCONY DOOR', text: 'Click the handle to open or close it.' },
   sidebar: { tag: 'NAVIGATION', text: 'Explore profile info, music player, and room controls.' },
+  music: { tag: 'MUSIC', text: 'Toggle room music — Daydream (Johnny Orlando). Press M.' },
 }
