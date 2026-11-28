@@ -1,5 +1,7 @@
 # Project Atelier — 3D Interactive Hostel Room Portfolio
 
+> **Start every session by reading [`NOTES.md`](NOTES.md).** It has the per-element details, how Vibhu likes to work, what was tried and rejected, gotchas, and the session log. Update it whenever a feature lands or is reverted.
+
 ## 1. Project Overview
 - **Owner:** Vibhu Gupta
 - **Concept:** A game-like, interactive 1:1 CAD digital twin of a hostel room built as a web portfolio.
@@ -20,23 +22,27 @@
 
 ## 3. Directory & Asset Conventions
 - `public/book/` — Contains `pic1.jpeg` through `pic9.jpeg` (note: `.jpeg`, not `.jpg`).
-- `public/fonts/` — Custom fonts (e.g., `LittlePumpkin.ttf` / `.otf`).
+- `public/fonts/` — Self-hosted fonts (`AmaticSC-Bold.ttf`, `AmaticSC-Regular.ttf`, used by the shelf-book spine). Web fonts (Amatic SC, Gaegu, JetBrains Mono) load from Google Fonts in `index.html`.
 - `public/models/` — Final web-ready `.glb` 3D assets.
 - `public/` — Textures & static images (`poster.jpg`, `wallpaper.jpg`, `profile.png`, `music.jpg`, etc.).
-- `src/store/useElectricalStore.js` — Global Zustand store for electrical states (`taskLightOn`, `ceilingFanOn`, toggles) and interactive modal states (`isBookOpen`, `openBook`, `closeBook`, etc.).
+- `src/store/useElectricalStore.jsx` (note `.jsx`) — Global Zustand store: electrical states (`taskLightOn`, `ceilingFanOn`), book modal (`isBookOpen`), monitor camera state machine (`cameraMode`, `isTransitioningBack`), dialogue/hover-hint state, `desktopActiveWindow`.
+- `src/data/dialogues.js` — All Leo / Mr. Koal banter lines, speaker colours and hover hints (edit text here, not in components).
 
 ---
 
 ## 4. Existing Components & Current State
-- `src/App.jsx` — Main `<Canvas>`, lighting, `<OrbitControls>`, `<Sidebar>`, and 2D modals (`InfoModal`, `SpotifyModal`, `SecretBookModal`).
+- `src/App.jsx` — Main `<Canvas>`, lighting, `<OrbitControls>` (disabled during monitor focus/return), `<CameraRig>`, `<Sidebar>`, `<DialogueBox>`, `<MonitorExitHud>`, and 2D modals (`InfoModal`, `SpotifyModal`, `SecretBookModal`).
 - `src/components/Room.jsx` — Base room shell (floor, walls, lighting) composing `DeskWall` and `WindowPanel`.
-- `src/components/DeskWall.jsx` — CAD-accurate desk (`0.90m` width, `0.60m` depth, `0.75m` height, `0.035m` `topThickness`), pinboard (`pinboardGrey`), overhead 2-partition hollow cupboard (`cupboardDepth: 0.30`, `cupboardH: 0.30`), under-cabinet task light, `<Switchboard />`, `<Monitor />`, and the clickable **Secret Dark-Blue Book** in the right cupboard partition.
+- `src/components/DeskWall.jsx` — CAD-accurate desk (`0.90m` width, `0.60m` depth, `0.75m` height, `0.035m` `topThickness`), pinboard (`pinboardGrey`), overhead 2-partition hollow cupboard (`cupboardDepth: 0.30`, `cupboardH: 0.30`), under-cabinet task light, `<Switchboard />`, `<Monitor />`, and `<ShelfBook />` in the right cupboard partition.
+- `src/components/ShelfBook.jsx` — Realistic navy hardcover "Semester 1" (multi-part covers, flat-ish spine, page block, Amatic SC spine title, hover pull-out); click opens the PIN screen.
+- `src/components/CameraRig.jsx` + `MonitorExitHud.jsx` + `monitorConfig.js` — In-world camera zoom into the monitor (hover lean, focus glide, return glide) and the ESC keycap exit button.
+- `src/components/DialogueBox.jsx` — Top-right Leo / Mr. Koal banter box with typewriter text + permanent hover-hint line.
 - `src/components/Switchboard.jsx` — Modular North-West style faceplate with 3-pin sockets and 2 clickable `RockerSwitch` toggles (task light & ceiling fan). Tilt logic: `rotation={[isOn ? 0.15 : -0.15, 0, 0]}`.
 - `src/components/WindowPanel.jsx` — CAD-accurate left balcony door (`0.80m` frame, `0.72m x 2.45m` white door leaf, `0.66m` transom glass), `0.06m` gap, and right multi-pane window unit (`1.35m x 1.60m`, sill at `0.85m`).
-- `src/components/Monitor.jsx` & `DesktopOS.jsx` — Interactive 3D monitor with embedded HTML desktop interface.
-- `src/components/SecretBookModal.jsx` — 2D overlay triggered by clicking the dark-blue book on the shelf.
-  - **PIN Screen:** Translucent dark glass keypad, PIN `2008`.
-  - **Unlocked State:** Realistic `1.45:1` open book spread with dark navy cover, cream pages, stacked paper edges, and Prev/Next navigation displaying `/book/pic1.jpeg`–`pic9.jpeg`.
+- `src/components/Monitor.jsx` & `DesktopOS.jsx` — 3D monitor with embedded HTML desktop (`<Html transform occlude="blending">`, rendered at 2× for sharpness); only interactive once zoomed in.
+- `src/components/SecretBookModal.jsx` — 2D overlay triggered by clicking the shelf book.
+  - **PIN Screen:** Translucent dark glass keypad in Gaegu Bold, PIN `2580`, physical keyboard input (digits, Backspace, Enter).
+  - **Unlocked State:** Realistic `1.45:1` open book spread with dark navy cover, cream pages, stacked paper edges, 3D page-flip animation, Prev/Next through `/book/pic1.jpeg`–`pic9.jpeg`.
 
 ---
 
@@ -52,7 +58,7 @@
    - Support wide-angle interior FOV or back-face culling (`THREE.FrontSide`) if additional walls are enclosed.
 4. **Pinboard & Desk Polish:**
    - Add the `"Slow Down You're Doing Fine"` poster (`/poster.jpg`) cleanly onto the grey pinboard without clipping.
-   - Finish integrating the `LittlePumpkin` custom font into the PIN keypad UI.
+   - ~~LittlePumpkin font on the PIN keypad~~ — replaced by Gaegu Bold (licence); done.
    - Populate `InfoModal` copy, polish `SpotifyModal` / persistent music bar, and finalize for Vercel production deployment.
 
 ---
@@ -62,3 +68,6 @@
 - Never include unused imports (ESLint flags `React is defined but never used`).
 - Keep 2D overlays/modals outside `<Canvas>` in `App.jsx` and sync 3D click triggers via Zustand (`useElectricalStore`).
 - Run `npm run build` after multi-file edits to verify there are zero Vite or ESLint errors.
+- Read Zustand with selectors (`useElectricalStore((s) => s.x)`) in 3D components — whole-store reads re-render the scene on every hover/dialogue change.
+- Don't commit or push unless Vibhu asks; Vibhu picks the commit message.
+- Keep `NOTES.md` up to date (element sections, rejected ideas, session log).

@@ -1,3 +1,4 @@
+import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import WindowPanel from './WindowPanel'
 import DeskWall from './DeskWall'
@@ -10,8 +11,32 @@ const ROOM_DIMS = {
   floorColor: '#96897b'
 }
 
+// Balcony doorway in the Window Wall — must match the door opening in WindowPanel.jsx
+// (720mm leaf centred at x = 0.497, 1850mm tall)
+const DOORWAY = { x0: 0.137, x1: 0.857, top: 1.85 }
+
+// Window Wall outline in its own plane (x right, y up, z = 0) with a notch for the doorway
+function makeWindowWallGeometry(width, height) {
+  const s = new THREE.Shape()
+  s.moveTo(0, 0)
+  s.lineTo(DOORWAY.x0, 0)
+  s.lineTo(DOORWAY.x0, DOORWAY.top)
+  s.lineTo(DOORWAY.x1, DOORWAY.top)
+  s.lineTo(DOORWAY.x1, 0)
+  s.lineTo(width, 0)
+  s.lineTo(width, height)
+  s.lineTo(0, height)
+  s.closePath()
+  return new THREE.ShapeGeometry(s)
+}
+
 export default function Room() {
   const { deskWallLength, windowWallWidth, height, wallColor, floorColor } = ROOM_DIMS
+  const windowWallGeometry = useMemo(
+    () => makeWindowWallGeometry(windowWallWidth, height),
+    [windowWallWidth, height]
+  )
+  useEffect(() => () => windowWallGeometry.dispose(), [windowWallGeometry])
 
   return (
     <group position={[0, 0, 0]}>
@@ -29,13 +54,9 @@ export default function Room() {
         />
       </mesh>
 
-      {/* 2. Window Wall (Right Wall - at Z = 0) */}
-      <mesh 
-        position={[windowWallWidth / 2, height / 2, 0]} 
-        receiveShadow
-      >
-        <planeGeometry args={[windowWallWidth, height]} />
-        <meshStandardMaterial 
+      {/* 2. Window Wall (Right Wall - at Z = 0) with the balcony doorway cut out */}
+      <mesh receiveShadow geometry={windowWallGeometry}>
+        <meshStandardMaterial
           color={wallColor} 
           roughness={0.7} 
           side={THREE.DoubleSide} 

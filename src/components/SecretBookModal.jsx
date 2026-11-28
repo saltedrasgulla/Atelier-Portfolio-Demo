@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useElectricalStore } from '../store/useElectricalStore'
 
-const CORRECT_PIN = '2008'
+const CORRECT_PIN = '2580'
 
 // Update extensions (.jpg / .png / .webp) if needed
 const PHOTOS = [
@@ -23,6 +23,35 @@ export default function SecretBookModal() {
   const [error, setError] = useState(false)
   const [page, setPage] = useState(0)
   const [flip, setFlip] = useState(null) // { dir: 'next' | 'prev', frontIndex, backIndex }
+
+  // Physical keyboard → PIN keypad: digits (top row + numpad), Backspace, Enter
+  useEffect(() => {
+    if (!isBookOpen || unlocked) return
+    const onKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault()
+        setError(false)
+        setPin((prev) => (prev.length >= 4 ? prev : prev + e.key))
+      } else if (e.key === 'Backspace') {
+        e.preventDefault()
+        setError(false)
+        setPin((prev) => prev.slice(0, -1))
+      } else if (e.key === 'Enter') {
+        // preventDefault also stops Enter from "clicking" a focused keypad button
+        e.preventDefault()
+        if (pin === CORRECT_PIN) {
+          setUnlocked(true)
+          setError(false)
+        } else {
+          setError(true)
+          setPin('')
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isBookOpen, unlocked, pin])
 
   if (!isBookOpen) return null
 
@@ -195,7 +224,8 @@ export default function SecretBookModal() {
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontFamily: 'Georgia, serif',
+                fontFamily: KEYPAD_FONT,
+                fontWeight: 700,
               }}
             >
               {error ? 'WRONG PIN' : pin}
@@ -357,6 +387,9 @@ export default function SecretBookModal() {
 
 const FLIP_MS = 850
 
+// PIN keypad digits + display — Gaegu Bold (Google Fonts, OFL; loaded in index.html)
+const KEYPAD_FONT = "'Gaegu', Georgia, serif"
+
 const FLIP_KEYFRAMES = `
 @keyframes bookFlipNext {
   from { transform: rotateY(0deg); }
@@ -471,7 +504,8 @@ function keyStyle(bg) {
     borderRadius: '8px',
     color: '#ffffff',
     fontSize: '26px',
-    fontFamily: 'Georgia, serif',
+    fontFamily: KEYPAD_FONT,
+    fontWeight: 700,
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',

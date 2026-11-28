@@ -5,15 +5,19 @@ import { SPEAKERS, DEFAULT_HINT } from '../data/dialogues'
 const TYPE_MS = 22 // typewriter speed per character
 const AUTO_ADVANCE_MS = 3500 // pause after a line finishes before the next one
 const INTRO_DELAY_MS = 1200
-const TAB_W = 30
+const TAB_W = 26
 const SIDEBAR_W = 72
 
-const FONT = "'JetBrains Mono', 'Fira Code', 'Courier New', monospace"
+// Achievement-card look (solid dark card, hand-lettered title, progress line)
+const CARD_BG = 'rgba(30, 26, 34, 0.96)'
+const TITLE_FONT = "'Amatic SC', cursive"
+const BODY_FONT = "'Nunito', 'Segoe UI', system-ui, sans-serif"
+const MUTED = 'rgba(255, 255, 255, 0.5)'
 
 const KEYFRAMES = `
-@keyframes dlgLineIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes dlgLineIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes dlgBlink  { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
-@keyframes dlgPulse  { 0% { box-shadow: 0 0 0 0 rgba(143, 214, 148, 0.7); } 100% { box-shadow: 0 0 0 7px rgba(143, 214, 148, 0); } }
+@keyframes dlgPulse  { 0% { box-shadow: 0 0 0 0 rgba(205, 234, 138, 0.7); } 100% { box-shadow: 0 0 0 7px rgba(205, 234, 138, 0); } }
 `
 
 const stopAll = {
@@ -21,15 +25,6 @@ const stopAll = {
   onPointerUp: (e) => e.stopPropagation(),
   onClick: (e) => e.stopPropagation(),
   onWheel: (e) => e.stopPropagation(),
-}
-
-function SpeakerLine({ line, text, dim }) {
-  const color = SPEAKERS[line.speaker]?.color ?? '#f2f2f2'
-  return (
-    <div style={{ opacity: dim ? 0.42 : 1, lineHeight: 1.55 }}>
-      <span style={{ color }}>{line.speaker}:</span> {text}
-    </div>
-  )
 }
 
 export default function DialogueBox() {
@@ -49,13 +44,20 @@ export default function DialogueBox() {
 
   // Typewriter state, reset whenever the line changes
   const line = dialogueQueue[index]
-  const prevLine = index > 0 ? dialogueQueue[index - 1] : null
   const lineId = `${dialogueSeq}-${index}`
   const [typing, setTyping] = useState({ id: null, count: 0 })
   if (line && typing.id !== lineId) setTyping({ id: lineId, count: 0 })
   const count = typing.id === lineId ? typing.count : 0
   const done = !line || count >= line.text.length
   const hasNext = index < dialogueQueue.length - 1
+  const total = dialogueQueue.length
+  const completed = !!line && done && !hasNext
+
+  // Progress through the whole exchange: grows right → left, full when the last line is typed
+  const lineFraction = line ? count / line.text.length : 0
+  const progress = total ? (index + lineFraction) / total : 0
+
+  const accent = line ? (SPEAKERS[line.speaker]?.color ?? '#ffffff') : MUTED
 
   // Intro banter once, shortly after load
   useEffect(() => {
@@ -90,7 +92,7 @@ export default function DialogueBox() {
   }
 
   return (
-    // Clipping window flush against the sidebar: the panel slides under it
+    // Clipping window flush against the sidebar: the card slides under it
     <div
       style={{
         position: 'absolute',
@@ -100,6 +102,7 @@ export default function DialogueBox() {
         overflow: 'hidden',
         pointerEvents: 'none',
         maxWidth: `calc(100vw - ${SIDEBAR_W + 16}px)`,
+        textAlign: 'left',
       }}
     >
       <style>{KEYFRAMES}</style>
@@ -112,8 +115,7 @@ export default function DialogueBox() {
           pointerEvents: 'auto',
           transform: collapsed ? `translateX(calc(100% - ${TAB_W}px))` : 'translateX(0)',
           transition: 'transform 0.3s cubic-bezier(0.22, 1, 0.36, 1)',
-          fontFamily: FONT,
-          color: '#f2f2f2',
+          color: '#ffffff',
         }}
       >
         {/* Slide tab */}
@@ -128,15 +130,15 @@ export default function DialogueBox() {
             position: 'relative',
             width: `${TAB_W}px`,
             flexShrink: 0,
-            border: '1px solid rgba(255, 255, 255, 0.14)',
-            borderRight: 'none',
-            borderRadius: '8px 0 0 8px',
-            background: 'rgba(8, 9, 12, 0.9)',
-            backdropFilter: 'blur(10px)',
-            WebkitBackdropFilter: 'blur(10px)',
-            color: 'rgba(255, 255, 255, 0.6)',
-            fontFamily: FONT,
-            fontSize: '18px',
+            border: 'none',
+            borderRight: '1px solid rgba(255, 255, 255, 0.06)',
+            borderRadius: 0,
+            background: CARD_BG,
+            color: MUTED,
+            fontFamily: TITLE_FONT,
+            fontWeight: 700,
+            fontSize: '26px',
+            lineHeight: 1,
             cursor: 'pointer',
             padding: 0,
           }}
@@ -146,7 +148,7 @@ export default function DialogueBox() {
             <span
               style={{
                 position: 'absolute',
-                top: '8px',
+                top: '10px',
                 left: '50%',
                 width: '7px',
                 height: '7px',
@@ -159,71 +161,132 @@ export default function DialogueBox() {
           )}
         </button>
 
-        {/* Panel */}
+        {/* Card */}
         <div
           style={{
-            width: 'min(430px, calc(100vw - 140px))',
-            background: 'rgba(8, 9, 12, 0.9)',
-            backdropFilter: 'blur(10px)',
-            WebkitBackdropFilter: 'blur(10px)',
-            border: '1px solid rgba(255, 255, 255, 0.14)',
-            borderRight: 'none',
-            boxShadow: '0 16px 40px rgba(0, 0, 0, 0.5)',
+            position: 'relative',
+            width: 'min(420px, calc(100vw - 140px))',
+            background: CARD_BG,
+            boxShadow: '0 14px 34px rgba(0, 0, 0, 0.45)',
             display: 'flex',
             flexDirection: 'column',
           }}
         >
-          {/* Top zone: banter */}
+          {/* Progress line along the top edge, anchored right, growing leftward */}
+          <div
+            aria-hidden
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              height: '3px',
+              width: `${progress * 100}%`,
+              background: accent,
+              transition: 'width 0.18s linear, background-color 0.3s ease',
+            }}
+          />
+
+          {/* Banter */}
           <div
             onClick={handleBanterClick}
             style={{
-              position: 'relative',
-              padding: '14px 18px 12px',
-              minHeight: '78px',
-              fontSize: '13px',
+              padding: '16px 22px 14px',
+              minHeight: '92px',
+              boxSizing: 'border-box',
               cursor: line ? 'pointer' : 'default',
             }}
           >
-            {prevLine && <SpeakerLine line={prevLine} text={prevLine.text} dim />}
             {line && (
-              <div key={lineId} style={{ animation: 'dlgLineIn 0.25s ease-out', marginTop: prevLine ? '6px' : 0 }}>
-                <SpeakerLine line={line} text={line.text.slice(0, count)} />
+              <div key={lineId} style={{ animation: 'dlgLineIn 0.25s ease-out' }}>
+                {/* Title row: speaker + counter */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div
+                    style={{
+                      flex: 1,
+                      fontFamily: TITLE_FONT,
+                      fontWeight: 700,
+                      fontSize: '32px',
+                      lineHeight: 1.05,
+                      letterSpacing: '0.5px',
+                      color: accent,
+                    }}
+                  >
+                    {line.speaker}
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      fontFamily: BODY_FONT,
+                      fontWeight: 700,
+                      fontSize: '15px',
+                      color: completed ? accent : MUTED,
+                      transition: 'color 0.3s ease',
+                    }}
+                  >
+                    <span style={{ fontSize: '18px', opacity: completed ? 1 : 0.35 }}>✓</span>
+                    {index + 1}/{total}
+                  </div>
+                </div>
+
+                {/* Line text */}
+                <div
+                  style={{
+                    marginTop: '6px',
+                    fontFamily: BODY_FONT,
+                    fontWeight: 600,
+                    fontSize: '15px',
+                    lineHeight: 1.45,
+                    color: '#ffffff',
+                  }}
+                >
+                  {line.text.slice(0, count)}
+                  {done && hasNext && (
+                    <span
+                      aria-hidden
+                      style={{
+                        marginLeft: '6px',
+                        color: accent,
+                        animation: 'dlgBlink 1s steps(1) infinite',
+                      }}
+                    >
+                      ▾
+                    </span>
+                  )}
+                </div>
               </div>
-            )}
-            {done && hasNext && (
-              <span
-                aria-hidden
-                style={{
-                  position: 'absolute',
-                  right: '12px',
-                  bottom: '6px',
-                  fontSize: '11px',
-                  color: 'rgba(255, 255, 255, 0.7)',
-                  animation: 'dlgBlink 1s steps(1) infinite',
-                }}
-              >
-                ▾
-              </span>
             )}
           </div>
 
-          {/* Bottom zone: permanent hover hint */}
+          {/* Hover hint */}
           <div
             style={{
-              borderTop: '1px solid rgba(255, 255, 255, 0.12)',
-              padding: '8px 18px 10px',
-              fontSize: '11.5px',
-              color: 'rgba(242, 242, 242, 0.62)',
+              borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+              padding: '8px 22px 10px',
+              fontFamily: BODY_FONT,
+              fontWeight: 600,
+              fontSize: '12.5px',
+              color: MUTED,
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
             }}
           >
-            ▸{' '}
             {hoverHint ? (
               <>
-                <span style={{ color: '#f0b86e', letterSpacing: '0.5px' }}>{hoverHint.tag}</span>{' '}
-                <span style={{ color: '#f2f2f2' }}>{hoverHint.text}</span>
+                <span
+                  style={{
+                    fontFamily: TITLE_FONT,
+                    fontWeight: 700,
+                    fontSize: '18px',
+                    letterSpacing: '0.6px',
+                    color: '#f0b86e',
+                  }}
+                >
+                  {hoverHint.tag}
+                </span>{' '}
+                <span style={{ color: 'rgba(255, 255, 255, 0.85)' }}>{hoverHint.text}</span>
               </>
             ) : (
               DEFAULT_HINT

@@ -8,7 +8,7 @@
 
 export const SPEAKERS = {
   Leo: { color: '#7c9cff' }, // me — explains the room, gets defensive
-  'Mr. Koal': { color: '#8fd694' }, // the koala plushie — cheeky, brutally honest
+  'Mr. Koal': { color: '#cdea8a' }, // the koala plushie — cheeky, brutally honest
 }
 
 export const DIALOGUES = {
@@ -43,9 +43,9 @@ export const DIALOGUES = {
   balcony: [
     {
       speaker: 'Mr. Koal',
-      text: "Locked. Probably for the best, it's Patiala weather out there.",
+      text: "Great, you opened it. Now all of Patiala's weather is coming in.",
     },
-    { speaker: 'Leo', text: 'PIN access is coming soon, alright?' },
+    { speaker: 'Leo', text: "It's called fresh air, Mr. Koal. Look it up." },
   ],
 }
 
@@ -55,6 +55,6 @@ export const HOVER_HINTS = {
   monitor: { tag: 'STUDY MONITOR', text: 'Click to zoom into the desktop and explore projects.' },
   switchboard: { tag: 'SWITCHBOARD', text: 'Click the rocker switches to toggle the desk light and fan.' },
   book: { tag: 'SEMESTER 1', text: 'A locked memory book. Click to enter the PIN.' },
-  balcony: { tag: 'BALCONY DOOR', text: 'Leads outside. (PIN access coming soon)' },
+  balcony: { tag: 'BALCONY DOOR', text: 'Click the handle to open or close it.' },
   sidebar: { tag: 'NAVIGATION', text: 'Explore profile info, music player, and room controls.' },
 }
