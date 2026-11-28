@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { DIALOGUES } from '../data/dialogues'
 
 export const useElectricalStore = create((set) => ({
   // Switch 1: Under-desk warm task light
@@ -28,6 +29,41 @@ closeBook: () => set({ isBookOpen: false }),
       s.cameraMode === 'MONITOR_FOCUS' ? { cameraMode: 'ROOM', isTransitioningBack: true } : s
     ),
   finishCameraTransition: () => set({ isTransitioningBack: false }),
+
+  // Dialogue box — bottom line: hover hint ({ tag, text } from HOVER_HINTS)
+  hoverHint: null,
+  setHoverHint: (hint) => set({ hoverHint: hint }),
+  // Pass the hint you set to clear only if it's still showing (avoids
+  // wiping a newer hint when pointer over/out events arrive out of order)
+  clearHoverHint: (hint) =>
+    set((s) => (hint && s.hoverHint !== hint ? s : { hoverHint: null })),
+
+  // Dialogue box — top zone: Leo / Mr. Koal banter
+  dialogueKey: null,
+  dialogueQueue: [],
+  currentDialogueIndex: 0,
+  dialogueSeq: 0, // bumps on every new sequence (drives typewriter reset + unread dot)
+  triggerDialogue: (key) =>
+    set((s) => {
+      const seq = DIALOGUES[key]
+      if (!seq?.length) return s
+      // Don't restart the same exchange while it's still playing
+      const stillPlaying =
+        s.dialogueKey === key && s.currentDialogueIndex < s.dialogueQueue.length - 1
+      if (stillPlaying) return s
+      return {
+        dialogueKey: key,
+        dialogueQueue: seq,
+        currentDialogueIndex: 0,
+        dialogueSeq: s.dialogueSeq + 1,
+      }
+    }),
+  nextDialogue: () =>
+    set((s) =>
+      s.currentDialogueIndex < s.dialogueQueue.length - 1
+        ? { currentDialogueIndex: s.currentDialogueIndex + 1 }
+        : s
+    ),
 
   // Which DesktopOS window is open on the monitor
   desktopActiveWindow: null,

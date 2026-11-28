@@ -8,6 +8,7 @@ import SpotifyModal from './components/SpotifyModal'
 import SecretBookModal from './components/SecretBookModal'
 import CameraRig from './components/CameraRig'
 import MonitorExitHud from './components/MonitorExitHud'
+import DialogueBox from './components/DialogueBox'
 import { useElectricalStore } from './store/useElectricalStore'
 
 // Stable reference so re-renders never re-apply (and snap) the controls target
@@ -43,6 +44,9 @@ export default function App() {
 
       {/* "← Back to Room" while zoomed into the monitor */}
       <MonitorExitHud />
+
+      {/* Leo / Mr. Koal banter + hover hints */}
+      <DialogueBox />
 
       <Canvas
         // 1. Pulled back into the room (X: 2.2), eye-level (Y: 1.15), centered on desk (Z: 0.89)

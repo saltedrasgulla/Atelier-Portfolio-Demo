@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useElectricalStore } from '../store/useElectricalStore'
+import { HOVER_HINTS } from '../data/dialogues'
 
 // 1. Premium Dark Mode Button Styles
 const btnStyle = {
@@ -50,10 +52,15 @@ const NavButton = ({ icon, label, onClick, active }) => (
 
 export default function Sidebar({ onOpenInfo, onOpenSpotify }) {
   const [mode, setMode] = useState('Explore')
-  const [musicOn, setMusicOn] = useState(false)
+  const [musicOn] = useState(false)
+  const setHoverHint = useElectricalStore((s) => s.setHoverHint)
+  const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
 
   return (
-    <div style={{
+    <div
+      onMouseEnter={() => setHoverHint(HOVER_HINTS.sidebar)}
+      onMouseLeave={() => clearHoverHint(HOVER_HINTS.sidebar)}
+      style={{
       position: 'absolute',
       top: '0',       // Anchor to top edge
       bottom: '0',    // Anchor to bottom edge

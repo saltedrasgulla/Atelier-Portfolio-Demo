@@ -2,9 +2,14 @@ import Switchboard from './Switchboard'
 import { useElectricalStore } from '../store/useElectricalStore'
 import Monitor from './Monitor'
 import ShelfBook from './ShelfBook'
+import { HOVER_HINTS } from '../data/dialogues'
 
 export default function DeskWall() {
-  const { taskLightOn, openBook } = useElectricalStore()
+  const taskLightOn = useElectricalStore((s) => s.taskLightOn)
+  const openBook = useElectricalStore((s) => s.openBook)
+  const setHoverHint = useElectricalStore((s) => s.setHoverHint)
+  const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
+  const triggerDialogue = useElectricalStore((s) => s.triggerDialogue)
 
   const deskWood = '#cbb89d'
   //const darkWood = '#8c765c'
@@ -202,7 +207,13 @@ export default function DeskWall() {
             cupboardBottomY + cupboardPly,               // Book origin is its base → flush on the shelf floor
             -0.32                                        // Right partition (-Z side)
           ]}
-          onOpen={openBook}
+          onOpen={() => {
+            openBook()
+            triggerDialogue('book')
+          }}
+          onHoverChange={(isHovering) =>
+            isHovering ? setHoverHint(HOVER_HINTS.book) : clearHoverHint(HOVER_HINTS.book)
+          }
         />
 
 

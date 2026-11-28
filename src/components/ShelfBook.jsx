@@ -193,7 +193,7 @@ function makeTitleTexture() {
 
 /* ---------------------------- component --------------------------- */
 
-export default function ShelfBook({ onOpen, ...props }) {
+export default function ShelfBook({ onOpen, onHoverChange, ...props }) {
   const slideRef = useRef()
   const hovered = useRef(false)
 
@@ -334,10 +334,12 @@ export default function ShelfBook({ onOpen, ...props }) {
           e.stopPropagation()
           hovered.current = true
           document.body.style.cursor = 'pointer'
+          onHoverChange?.(true)
         }}
         onPointerOut={() => {
           hovered.current = false
           document.body.style.cursor = 'auto'
+          onHoverChange?.(false)
         }}
       >
         {/* Front & back cover boards */}

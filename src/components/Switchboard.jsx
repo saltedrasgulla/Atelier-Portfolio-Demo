@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import { useElectricalStore } from '../store/useElectricalStore'
+import { HOVER_HINTS } from '../data/dialogues'
 
 // Helper for realistic 3-pin socket hole cuts
 function SocketHoles({ position = [0, 0, 0] }) {
@@ -45,8 +46,8 @@ function RockerSwitch({ position, isOn, onToggle }) {
           e.stopPropagation()
           onToggle()
         }}
-        onPointerOver={(e) => {
-          e.stopPropagation()
+        // No stopPropagation: lets the faceplate group show the SWITCHBOARD hint
+        onPointerOver={() => {
           document.body.style.cursor = 'pointer'
         }}
         onPointerOut={() => {
@@ -61,12 +62,23 @@ function RockerSwitch({ position, isOn, onToggle }) {
 }
 
 export default function Switchboard({ position = [0, 0, 0], rotation = [0, 0, 0] }) {
-  const { taskLightOn, toggleTaskLight, ceilingFanOn, toggleCeilingFan } = useElectricalStore()
+  const taskLightOn = useElectricalStore((s) => s.taskLightOn)
+  const toggleTaskLight = useElectricalStore((s) => s.toggleTaskLight)
+  const ceilingFanOn = useElectricalStore((s) => s.ceilingFanOn)
+  const toggleCeilingFan = useElectricalStore((s) => s.toggleCeilingFan)
+  const setHoverHint = useElectricalStore((s) => s.setHoverHint)
+  const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
+  const triggerDialogue = useElectricalStore((s) => s.triggerDialogue)
 
   const plateColor = '#f2f2f0'
 
   return (
-    <group position={position} rotation={rotation}>
+    <group
+      position={position}
+      rotation={rotation}
+      onPointerOver={() => setHoverHint(HOVER_HINTS.switchboard)}
+      onPointerOut={() => clearHoverHint(HOVER_HINTS.switchboard)}
+    >
       {/* ===================================================
           1. MODULAR FACEPLATE (North-West Style, Chamfered Edge)
           Width: 22cm, Height: 9cm, Depth: 8mm
@@ -100,14 +112,20 @@ export default function Switchboard({ position = [0, 0, 0], rotation = [0, 0, 0]
       <RockerSwitch
         position={[-0.014, 0, 0.005]}
         isOn={taskLightOn}
-        onToggle={toggleTaskLight}
+        onToggle={() => {
+          toggleTaskLight()
+          triggerDialogue('switchboard')
+        }}
       />
 
       {/* Switch 2 (Right key: Ceiling Fan / Main Light) */}
       <RockerSwitch
         position={[0.014, 0, 0.005]}
         isOn={ceilingFanOn}
-        onToggle={toggleCeilingFan}
+        onToggle={() => {
+          toggleCeilingFan()
+          triggerDialogue('switchboard')
+        }}
       />
 
       {/* ===================================================

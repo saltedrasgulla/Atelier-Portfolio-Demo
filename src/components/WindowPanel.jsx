@@ -1,4 +1,11 @@
+import { useElectricalStore } from '../store/useElectricalStore'
+import { HOVER_HINTS } from '../data/dialogues'
+
 export default function WindowPanel() {
+  const setHoverHint = useElectricalStore((s) => s.setHoverHint)
+  const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
+  const triggerDialogue = useElectricalStore((s) => s.triggerDialogue)
+
   // Shared materials to match your CAD aesthetics
   const frameColor = "#b8bcc2" // Light architectural grey
   const doorColor = "#ffffff"  // Pure white door
@@ -23,18 +30,31 @@ export default function WindowPanel() {
           <meshStandardMaterial color={frameColor} roughness={0.7} />
         </mesh>
 
-        {/* White Door Leaf (720mm wide, 1850mm tall) */}
-        {/* Center Y = 1.85 / 2 = 0.925m */}
-        <mesh position={[0.497, 0.925, 0.01]}>
-          <planeGeometry args={[0.72, 1.85]} />
-          <meshStandardMaterial color={doorColor} roughness={0.4} />
-        </mesh>
+        {/* Interactive door: leaf + handle (hover hint, click banter) */}
+        <group
+          onPointerOver={() => {
+            document.body.style.cursor = 'pointer'
+            setHoverHint(HOVER_HINTS.balcony)
+          }}
+          onPointerOut={() => {
+            document.body.style.cursor = 'auto'
+            clearHoverHint(HOVER_HINTS.balcony)
+          }}
+          onClick={() => triggerDialogue('balcony')}
+        >
+          {/* White Door Leaf (720mm wide, 1850mm tall) */}
+          {/* Center Y = 1.85 / 2 = 0.925m */}
+          <mesh position={[0.497, 0.925, 0.01]}>
+            <planeGeometry args={[0.72, 1.85]} />
+            <meshStandardMaterial color={doorColor} roughness={0.4} />
+          </mesh>
 
-        {/* Door Handle (Standard 1m height from floor) */}
-        <mesh position={[0.80, 1.0, 0.03]}>
-          <boxGeometry args={[0.03, 0.15, 0.02]} />
-          <meshStandardMaterial color="#555555" roughness={0.3} metalness={0.8} />
-        </mesh>
+          {/* Door Handle (Standard 1m height from floor) */}
+          <mesh position={[0.80, 1.0, 0.03]}>
+            <boxGeometry args={[0.03, 0.15, 0.02]} />
+            <meshStandardMaterial color="#555555" roughness={0.3} metalness={0.8} />
+          </mesh>
+        </group>
 
         {/* Top Transom Glass (660mm wide, taking remaining space above 1850mm leaf) */}
         {/* Center Y = 1.85 (door) + (2.45 - 1.85)/2 = 2.15m */}

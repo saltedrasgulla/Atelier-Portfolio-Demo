@@ -8,6 +8,7 @@ import {
   OS_RENDER_SCALE,
   HTML_SCALE,
 } from './monitorConfig'
+import { HOVER_HINTS } from '../data/dialogues'
 
 export default function Monitor({ position = [0, 0, 0] }) {
   // 18-inch Monitor CAD Specs: 457mm total width (0.457m)
@@ -20,6 +21,9 @@ export default function Monitor({ position = [0, 0, 0] }) {
   const isFocused = useElectricalStore((s) => s.cameraMode === 'MONITOR_FOCUS')
   const hoverMonitor = useElectricalStore((s) => s.hoverMonitor)
   const focusMonitor = useElectricalStore((s) => s.focusMonitor)
+  const setHoverHint = useElectricalStore((s) => s.setHoverHint)
+  const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
+  const triggerDialogue = useElectricalStore((s) => s.triggerDialogue)
 
   return (
     <group
@@ -27,7 +31,11 @@ export default function Monitor({ position = [0, 0, 0] }) {
       // Any click on the monitor itself never counts as "clicking outside"
       onClick={(e) => {
         e.stopPropagation()
-        if (!isFocused) focusMonitor()
+        if (isFocused) return
+        focusMonitor()
+        triggerDialogue('monitor')
+        // The hit-plane unmounts on focus, so its pointer-out never fires
+        clearHoverHint(HOVER_HINTS.monitor)
       }}
     >
       {/* 67mm from switchboard wall (x = 0.01), 15mm from left edge (z = 0.13), 60° angle */}
@@ -70,10 +78,12 @@ export default function Monitor({ position = [0, 0, 0] }) {
               e.stopPropagation()
               document.body.style.cursor = 'pointer'
               hoverMonitor(true)
+              setHoverHint(HOVER_HINTS.monitor)
             }}
             onPointerOut={() => {
               document.body.style.cursor = 'auto'
               hoverMonitor(false)
+              clearHoverHint(HOVER_HINTS.monitor)
             }}
           >
             <planeGeometry args={[totalWidth, totalHeight]} />
