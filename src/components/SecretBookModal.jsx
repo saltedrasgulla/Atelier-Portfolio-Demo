@@ -22,12 +22,35 @@ export default function SecretBookModal() {
   const [unlocked, setUnlocked] = useState(false)
   const [error, setError] = useState(false)
   const [page, setPage] = useState(0)
+  const [flip, setFlip] = useState(null) // { dir: 'next' | 'prev', frontIndex, backIndex }
 
   if (!isBookOpen) return null
 
   const totalSpreads = Math.ceil(PHOTOS.length / 2)
-  const leftPhoto = PHOTOS[page * 2]
-  const rightPhoto = PHOTOS[page * 2 + 1]
+  const isNext = flip?.dir === 'next'
+  const canPrev = !flip && page > 0
+  const canNext = !flip && page < totalSpreads - 1
+
+  // What the static pages show. During a flip, the side being turned
+  // already shows what will be revealed underneath the moving leaf.
+  let leftIndex = page * 2
+  let rightIndex = page * 2 + 1
+  if (flip?.dir === 'next') rightIndex = (page + 1) * 2 + 1
+  if (flip?.dir === 'prev') leftIndex = (page - 1) * 2
+
+  const startFlip = (dir) => {
+    if (flip) return
+    if (dir === 'next' && page < totalSpreads - 1) {
+      setFlip({ dir, frontIndex: page * 2 + 1, backIndex: (page + 1) * 2 })
+    } else if (dir === 'prev' && page > 0) {
+      setFlip({ dir, frontIndex: page * 2, backIndex: page * 2 - 1 })
+    }
+  }
+
+  const finishFlip = () => {
+    setPage((p) => (flip?.dir === 'next' ? p + 1 : p - 1))
+    setFlip(null)
+  }
 
   const handleDigit = (digit) => {
     if (pin.length >= 4) return
@@ -55,6 +78,7 @@ export default function SecretBookModal() {
     setUnlocked(false)
     setError(false)
     setPage(0)
+    setFlip(null)
     closeBook()
   }
 
@@ -72,6 +96,7 @@ export default function SecretBookModal() {
         zIndex: 1000,
       }}
     >
+      <style>{FLIP_KEYFRAMES}</style>
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
@@ -204,91 +229,112 @@ export default function SecretBookModal() {
               }}
             />
 
-            {/* Left Cream Page */}
+            {/* Spread: left page + spine + right page (3D stage for the flip) */}
             <div
               style={{
                 flex: 1,
-                background:
-                  'linear-gradient(to right, #e8d8b9 0%, #f5ebd4 12%, #f7eed9 82%, #cbb896 100%)',
-                padding: '24px 26px',
                 display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                color: '#4a3d2d',
-                fontFamily: 'Georgia, serif',
-                boxShadow: 'inset 8px 0 18px rgba(120, 95, 60, 0.14)',
-                overflow: 'hidden',
+                position: 'relative',
+                perspective: '2200px',
               }}
             >
-              <div style={{ fontSize: '13px', opacity: 0.6 }}>Page {page * 2 + 1}</div>
-
-              <div style={photoFrameStyle}>
-                {leftPhoto && (
-                  <img
-                    src={leftPhoto}
-                    alt={`Memory ${page * 2 + 1}`}
-                    style={photoImgStyle}
+              {/* Left Cream Page (static) */}
+              <Page
+                side="left"
+                index={leftIndex}
+                style={{ flex: 1 }}
+                nav={
+                  <NavButton
+                    label="← Prev"
+                    onClick={() => startFlip('prev')}
+                    disabled={!canPrev}
                   />
-                )}
-              </div>
+                }
+              />
 
-              <button
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                disabled={page === 0}
-                style={navBtnStyle(page === 0)}
-              >
-                ← Prev
-              </button>
-            </div>
+              {/* Center Spine Crease */}
+              <div
+                style={{
+                  width: '4px',
+                  height: '100%',
+                  background: 'linear-gradient(to right, #8a7558, #2b2118, #8a7558)',
+                  boxShadow: '0 0 14px rgba(0, 0, 0, 0.45)',
+                  zIndex: 5,
+                }}
+              />
 
-            {/* Center Spine Crease */}
-            <div
-              style={{
-                width: '4px',
-                height: '100%',
-                background: 'linear-gradient(to right, #8a7558, #2b2118, #8a7558)',
-                boxShadow: '0 0 14px rgba(0, 0, 0, 0.45)',
-                zIndex: 5,
-              }}
-            />
-
-            {/* Right Cream Page */}
-            <div
-              style={{
-                flex: 1,
-                background:
-                  'linear-gradient(to left, #e8d8b9 0%, #f5ebd4 12%, #f7eed9 82%, #cbb896 100%)',
-                padding: '24px 26px',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                color: '#4a3d2d',
-                fontFamily: 'Georgia, serif',
-                boxShadow: 'inset -8px 0 18px rgba(120, 95, 60, 0.14)',
-                overflow: 'hidden',
-              }}
-            >
-              <div style={{ fontSize: '13px', opacity: 0.6, textAlign: 'right' }}>
-                Page {page * 2 + 2}
-              </div>
-
-              <div style={photoFrameStyle}>
-                {rightPhoto && (
-                  <img
-                    src={rightPhoto}
-                    alt={`Memory ${page * 2 + 2}`}
-                    style={photoImgStyle}
+              {/* Right Cream Page (static) */}
+              <Page
+                side="right"
+                index={rightIndex}
+                style={{ flex: 1 }}
+                nav={
+                  <NavButton
+                    label="Next →"
+                    onClick={() => startFlip('next')}
+                    disabled={!canNext}
+                    alignEnd
                   />
-                )}
-              </div>
+                }
+              />
 
-              <button
-                onClick={() => setPage((p) => Math.min(totalSpreads - 1, p + 1))}
-                disabled={page >= totalSpreads - 1}
-                style={{ ...navBtnStyle(page >= totalSpreads - 1), alignSelf: 'flex-end' }}
-              >
-                Next →
-              </button>
+              {flip && (
+                <>
+                  {/* Soft shadow cast onto the page being revealed */}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      bottom: 0,
+                      ...(isNext
+                        ? { left: 'calc(50% + 2px)', right: 0 }
+                        : { left: 0, right: 'calc(50% + 2px)' }),
+                      background: `linear-gradient(${isNext ? 'to right' : 'to left'}, rgba(40,28,14,0.45), rgba(40,28,14,0) 70%)`,
+                      opacity: 0,
+                      animation: `bookShade ${FLIP_MS}ms ease-in-out`,
+                      pointerEvents: 'none',
+                      zIndex: 6,
+                    }}
+                  />
+
+                  {/* The turning leaf */}
+                  <div
+                    onAnimationEnd={(e) => {
+                      if (e.animationName === 'bookFlipNext' || e.animationName === 'bookFlipPrev') {
+                        finishFlip()
+                      }
+                    }}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      bottom: 0,
+                      ...(isNext
+                        ? { left: 'calc(50% + 2px)', right: 0, transformOrigin: '-2px 50%' }
+                        : { left: 0, right: 'calc(50% + 2px)', transformOrigin: 'calc(100% + 2px) 50%' }),
+                      transformStyle: 'preserve-3d',
+                      animation: `${isNext ? 'bookFlipNext' : 'bookFlipPrev'} ${FLIP_MS}ms cubic-bezier(0.645, 0.045, 0.355, 1) forwards`,
+                      zIndex: 10,
+                    }}
+                  >
+                    {/* Front face: the page currently being lifted */}
+                    <Page
+                      side={isNext ? 'right' : 'left'}
+                      index={flip.frontIndex}
+                      style={faceStyle}
+                      shade={isNext ? 'to right' : 'to left'}
+                      nav={<NavButton label={isNext ? 'Next →' : '← Prev'} hidden alignEnd={isNext} />}
+                    />
+                    {/* Back face: the page that lands on the other side */}
+                    <Page
+                      side={isNext ? 'left' : 'right'}
+                      index={flip.backIndex}
+                      style={{ ...faceStyle, transform: 'rotateY(180deg)' }}
+                      shade={isNext ? 'to left' : 'to right'}
+                      nav={<NavButton label={isNext ? '← Prev' : 'Next →'} hidden alignEnd={!isNext} />}
+                    />
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Right Stacked Paper Edge */}
@@ -306,6 +352,95 @@ export default function SecretBookModal() {
         )}
       </div>
     </div>
+  )
+}
+
+const FLIP_MS = 850
+
+const FLIP_KEYFRAMES = `
+@keyframes bookFlipNext {
+  from { transform: rotateY(0deg); }
+  to   { transform: rotateY(-180deg); }
+}
+@keyframes bookFlipPrev {
+  from { transform: rotateY(0deg); }
+  to   { transform: rotateY(180deg); }
+}
+@keyframes bookShade {
+  0%   { opacity: 0; }
+  50%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+`
+
+const faceStyle = {
+  position: 'absolute',
+  inset: 0,
+  backfaceVisibility: 'hidden',
+  WebkitBackfaceVisibility: 'hidden',
+}
+
+function Page({ side, index, style, nav, shade }) {
+  const isLeft = side === 'left'
+  const photo = PHOTOS[index]
+  return (
+    <div
+      style={{
+        background: `linear-gradient(${isLeft ? 'to right' : 'to left'}, #e8d8b9 0%, #f5ebd4 12%, #f7eed9 82%, #cbb896 100%)`,
+        padding: '24px 26px',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        color: '#4a3d2d',
+        fontFamily: 'Georgia, serif',
+        boxShadow: `inset ${isLeft ? 8 : -8}px 0 18px rgba(120, 95, 60, 0.14)`,
+        overflow: 'hidden',
+        boxSizing: 'border-box',
+        minWidth: 0,
+        ...style,
+      }}
+    >
+      <div style={{ fontSize: '13px', opacity: 0.6, textAlign: isLeft ? 'left' : 'right' }}>
+        Page {index + 1}
+      </div>
+
+      <div style={photoFrameStyle}>
+        {photo && <img src={photo} alt={`Memory ${index + 1}`} style={photoImgStyle} />}
+      </div>
+
+      {nav}
+
+      {/* Darkening while the leaf is mid-turn */}
+      {shade && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background: `linear-gradient(${shade}, rgba(30,20,10,0.35), rgba(30,20,10,0.05))`,
+            opacity: 0,
+            animation: `bookShade ${FLIP_MS}ms ease-in-out`,
+            pointerEvents: 'none',
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function NavButton({ label, onClick, disabled, hidden, alignEnd }) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled || hidden}
+      tabIndex={hidden ? -1 : undefined}
+      style={{
+        ...navBtnStyle(disabled),
+        ...(alignEnd ? { alignSelf: 'flex-end' } : { alignSelf: 'flex-start' }),
+        ...(hidden ? { visibility: 'hidden' } : {}),
+      }}
+    >
+      {label}
+    </button>
   )
 }
 
