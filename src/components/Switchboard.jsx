@@ -40,7 +40,7 @@ function RockerSwitch({ position, isOn, onToggle }) {
       <mesh
         ref={switchRef}
         position={[0, 0, 0.004]}
-        rotation={[isOn ? -0.15 : 0.15, 0, 0]}
+        rotation={[isOn ? 0.15 : -0.15, 0, 0]}
         onClick={(e) => {
           e.stopPropagation()
           onToggle()

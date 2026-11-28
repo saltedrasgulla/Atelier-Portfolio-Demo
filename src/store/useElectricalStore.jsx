@@ -8,4 +8,10 @@ export const useElectricalStore = create((set) => ({
   // Switch 2: Ceiling fan / overhead light
   ceilingFanOn: false,
   toggleCeilingFan: () => set((state) => ({ ceilingFanOn: !state.ceilingFanOn })),
+
+
+  // Book state
+  isBookOpen: false,
+openBook: () => set({ isBookOpen: true }),
+closeBook: () => set({ isBookOpen: false }),
 }))
