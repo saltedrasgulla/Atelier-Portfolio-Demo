@@ -11,21 +11,25 @@ const ROOM_DIMS = {
   floorColor: '#96897b'
 }
 
+// Render-only offset for wall planes that furniture sits flush against (avoids z-fighting)
+const WALL_GAP = 0.002
+
 // Balcony doorway in the Window Wall — must match the door opening in WindowPanel.jsx
 // (720mm leaf centred at x = 0.497, 1850mm tall)
 const DOORWAY = { x0: 0.137, x1: 0.857, top: 1.85 }
 
-// Window Wall outline in its own plane (x right, y up, z = 0) with a notch for the doorway
+// Window Wall outline in its own plane (x right, y up, z = 0) with a notch for the doorway.
+// Starts at x = -WALL_GAP so it still meets the (offset) Desk Wall at the corner.
 function makeWindowWallGeometry(width, height) {
   const s = new THREE.Shape()
-  s.moveTo(0, 0)
+  s.moveTo(-WALL_GAP, 0)
   s.lineTo(DOORWAY.x0, 0)
   s.lineTo(DOORWAY.x0, DOORWAY.top)
   s.lineTo(DOORWAY.x1, DOORWAY.top)
   s.lineTo(DOORWAY.x1, 0)
   s.lineTo(width, 0)
   s.lineTo(width, height)
-  s.lineTo(0, height)
+  s.lineTo(-WALL_GAP, height)
   s.closePath()
   return new THREE.ShapeGeometry(s)
 }
@@ -40,13 +44,13 @@ export default function Room() {
 
   return (
     <group position={[0, 0, 0]}>
-      {/* 1. Floor Plane */}
-      <mesh 
-        rotation={[-Math.PI / 2, 0, 0]} 
-        position={[windowWallWidth / 2, 0, deskWallLength / 2]} 
+      {/* 1. Floor Plane (extends WALL_GAP under the offset Desk Wall so there's no seam) */}
+      <mesh
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[(windowWallWidth - WALL_GAP) / 2, 0, deskWallLength / 2]}
         receiveShadow
       >
-        <planeGeometry args={[windowWallWidth, deskWallLength]} />
+        <planeGeometry args={[windowWallWidth + WALL_GAP, deskWallLength]} />
         <meshStandardMaterial 
           color={floorColor} 
           roughness={0.4} 
@@ -63,9 +67,12 @@ export default function Room() {
         />
       </mesh>
 
-      {/* 3. Desk Wall (Left Wall - at X = 0) */}
-      <mesh 
-        position={[0, height / 2, deskWallLength / 2]} 
+      {/* 3. Desk Wall (Left Wall - at X = 0).
+          Drawn WALL_GAP behind x = 0: the desk, backing ply, light box and cupboard backs
+          all sit exactly at x = 0, and a coplanar wall z-fights with them (stripy furniture
+          outline visible from outside). Furniture positions are untouched. */}
+      <mesh
+        position={[-WALL_GAP, height / 2, deskWallLength / 2]}
         rotation={[0, Math.PI / 2, 0]} 
         receiveShadow
       >

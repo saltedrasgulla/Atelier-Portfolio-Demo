@@ -22,7 +22,7 @@
 
 ## 3. Directory & Asset Conventions
 - `public/book/` — Contains `pic1.jpeg` through `pic9.jpeg` (note: `.jpeg`, not `.jpg`).
-- `public/fonts/` — Self-hosted fonts (`AmaticSC-Bold.ttf`, `AmaticSC-Regular.ttf`, used by the shelf-book spine). Web fonts (Amatic SC, Gaegu, JetBrains Mono) load from Google Fonts in `index.html`.
+- `public/fonts/` — Self-hosted fonts (`AmaticSC-Bold.ttf`, `AmaticSC-Regular.ttf`, used by the shelf-book spine). Web fonts (Amatic SC, JetBrains Mono, Nunito) load from Google Fonts in `index.html`.
 - `public/models/` — Final web-ready `.glb` 3D assets.
 - `public/` — Textures & static images (`poster.jpg`, `wallpaper.jpg`, `profile.png`, `music.jpg`, etc.).
 - `src/store/useElectricalStore.jsx` (note `.jsx`) — Global Zustand store: electrical states (`taskLightOn`, `ceilingFanOn`), book modal (`isBookOpen`), monitor camera state machine (`cameraMode`, `isTransitioningBack`), dialogue/hover-hint state, `desktopActiveWindow`.
@@ -41,7 +41,7 @@
 - `src/components/WindowPanel.jsx` — CAD-accurate left balcony door (`0.80m` frame, `0.72m x 2.45m` white door leaf, `0.66m` transom glass), `0.06m` gap, and right multi-pane window unit (`1.35m x 1.60m`, sill at `0.85m`).
 - `src/components/Monitor.jsx` & `DesktopOS.jsx` — 3D monitor with embedded HTML desktop (`<Html transform occlude="blending">`, rendered at 2× for sharpness); only interactive once zoomed in.
 - `src/components/SecretBookModal.jsx` — 2D overlay triggered by clicking the shelf book.
-  - **PIN Screen:** Translucent dark glass keypad in Gaegu Bold, PIN `2580`, physical keyboard input (digits, Backspace, Enter).
+  - **PIN Screen:** Translucent dark glass keypad in Amatic SC (temporary), PIN `2580`, physical keyboard input (digits, Backspace, Enter).
   - **Unlocked State:** Realistic `1.45:1` open book spread with dark navy cover, cream pages, stacked paper edges, 3D page-flip animation, Prev/Next through `/book/pic1.jpeg`–`pic9.jpeg`.
 
 ---
@@ -58,7 +58,7 @@
    - Support wide-angle interior FOV or back-face culling (`THREE.FrontSide`) if additional walls are enclosed.
 4. **Pinboard & Desk Polish:**
    - Add the `"Slow Down You're Doing Fine"` poster (`/poster.jpg`) cleanly onto the grey pinboard without clipping.
-   - ~~LittlePumpkin font on the PIN keypad~~ — replaced by Gaegu Bold (licence); done.
+   - ~~LittlePumpkin font on the PIN keypad~~ — replaced (licence) — keypad uses Amatic SC for now, final font TBD.
    - Populate `InfoModal` copy, polish `SpotifyModal` / persistent music bar, and finalize for Vercel production deployment.
 
 ---

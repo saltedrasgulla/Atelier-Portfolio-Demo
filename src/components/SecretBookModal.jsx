@@ -219,7 +219,7 @@ export default function SecretBookModal() {
                 border: `1.5px solid ${error ? 'rgba(255, 90, 90, 0.8)' : 'rgba(255, 255, 255, 0.32)'}`,
                 borderRadius: '8px',
                 color: error ? '#ff9999' : '#f5f5f5',
-                fontSize: '24px',
+                fontSize: '32px',
                 letterSpacing: '10px',
                 display: 'flex',
                 alignItems: 'center',
@@ -388,7 +388,8 @@ export default function SecretBookModal() {
 const FLIP_MS = 850
 
 // PIN keypad digits + display — Gaegu Bold (Google Fonts, OFL; loaded in index.html)
-const KEYPAD_FONT = "'Gaegu', Georgia, serif"
+// Temporary: Amatic SC (same as the ESC keycap / book spine) until a final keypad font is chosen
+const KEYPAD_FONT = "'Amatic SC', Georgia, serif"
 
 const FLIP_KEYFRAMES = `
 @keyframes bookFlipNext {
@@ -503,7 +504,7 @@ function keyStyle(bg) {
     border: '1.5px solid rgba(255, 255, 255, 0.35)',
     borderRadius: '8px',
     color: '#ffffff',
-    fontSize: '26px',
+    fontSize: '34px',
     fontFamily: KEYPAD_FONT,
     fontWeight: 700,
     cursor: 'pointer',

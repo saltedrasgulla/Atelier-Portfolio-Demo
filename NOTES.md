@@ -21,6 +21,7 @@ A running handover log so any Claude session (or any machine) can pick up exactl
 
 ### Room shell — `src/components/Room.jsx`
 Floor, Window Wall (Z = 0), Desk Wall (X = 0), grid helper; composes `WindowPanel` + `DeskWall`. Positive-quadrant origin (see `CLAUDE.md`).
+- The Desk Wall plane is drawn `WALL_GAP` (2 mm) behind x = 0, because the desk/ply/light-box/cupboard backs sit exactly at x = 0 and z-fought with it (stripy pattern seen from outside the room). Render-only offset; furniture coordinates are unchanged. The Window Wall shape and the floor are extended by the same `WALL_GAP` so the corner and floor edge still meet (otherwise a 2 mm slit shows).
 
 ### Desk / storage unit — `src/components/DeskWall.jsx`
 CAD-accurate desk, backing ply, pinboard, task-light box (5 spot lights when `taskLightOn`), overhead 2-partition cupboard, `Switchboard`, `Monitor`, `ShelfBook`.
@@ -38,7 +39,7 @@ Realistic upright hardcover titled **"Semester 1"**, right cupboard partition, s
 ### PIN screen + photo book — `src/components/SecretBookModal.jsx`
 2D overlay (outside `<Canvas>`), opened via `openBook()`.
 - **PIN: `2580`** (was 2008).
-- Keypad digits + display in **Gaegu Bold** (Google Fonts, OFL). *Little Pumpkin was rejected — FontSpace licence is likely personal-use only; the site is a public portfolio.*
+- Keypad digits + display **temporarily in Amatic SC** (34px keys / 32px display) until Vibhu picks a final font. Gaegu Bold was tried before that. *Little Pumpkin was rejected — FontSpace licence is likely personal-use only; the site is a public portfolio.*
 - **Physical keyboard:** 0–9 (top row + numpad) type, Backspace deletes one digit, Enter submits (only while the PIN screen shows). On-screen ✕ clears all.
 - Unlocked: 1.45:1 open book, `/book/pic1.jpeg`–`pic9.jpeg`, **3D CSS page-flip** animation on Prev/Next (`FLIP_MS`), clicks ignored mid-flip.
 - Still uses a whole-store destructure (`useElectricalStore()`) — fine for now.
@@ -89,8 +90,17 @@ Right-edge 72 px glass sidebar (`zIndex 100`): profile, Explore/Tour toggle (lab
 Electrical (`taskLightOn`, `ceilingFanOn`), book (`isBookOpen`), camera state machine, dialogue/hover state, `desktopActiveWindow`.
 
 ### Fonts
-- Google Fonts in `index.html`: Amatic SC 700, Gaegu 700, JetBrains Mono 400/600.
+- Google Fonts in `index.html`: Amatic SC 700, JetBrains Mono 400/600, Nunito 600/700 (dialogue card).
 - Self-hosted: `public/fonts/AmaticSC-Bold.ttf` / `-Regular.ttf` (used by the shelf-book spine). **Don't overwrite these** (one session accidentally did and restored from git).
+
+---
+
+## Performance rules (the room is ~10% built — keep it light)
+
+Applied after Vibhu noticed sluggish panning:
+- **Pixel ratio capped** at `dpr={[1, 1.5]}`; `<AdaptiveDpr />` + `OrbitControls regress` drop it to 60% while the camera moves and restore it when still (`performance={{ min: 0.6 }}` on `<Canvas>`). `powerPreference: 'high-performance'` requests the dGPU.
+- **Not applied (Vibhu chose to keep the look for now), but next levers if it's still slow:** the 4 window/transom panes use `meshPhysicalMaterial` with `transmission`, which re-renders the whole scene into an extra buffer every frame (a plain transparent `meshStandardMaterial` was tried and reverted); the sidebar's `backdrop-filter: blur(20px)` over the live canvas (re-blurred every frame while panning) and the DesktopOS taskbar/window blurs; and the task light's 5 spot lights (could be 3 with higher intensity — each light costs per lit pixel).
+- **Long-term plan as the room grows:** model in Blender and **bake lighting into textures** (the standard approach for room portfolios), merge static meshes, share materials, consider `frameloop="demand"`. Measure with Chrome DevTools → Performance (or add `r3f-perf`) before/after big additions.
 
 ---
 
@@ -102,7 +112,7 @@ Electrical (`taskLightOn`, `ceilingFanOn`), book (`isBookOpen`), camera state ma
 | `DesktopModal` — 2D overlay version of the OS | Replaced by the in-world 3D monitor zoom. Deleted. |
 | Round half-cylinder book spine | Too curved → now a shallow arc. |
 | Paper-note / torn-notebook style dialogue box | Built and reverted — Vibhu preferred the dark box. |
-| Little Pumpkin font | Licence concern → Gaegu Bold instead. |
+| Little Pumpkin font | Licence concern → Gaegu Bold, then temporarily Amatic SC. |
 
 ---
 
@@ -137,4 +147,5 @@ Short-term ideas offered: left-align the text (Vite's default `text-align: cente
 | 2026-11-28 | `c786113` | Monitor screen zoom (camera state machine, CameraRig, hit-plane, ESC HUD) |
 | 2026-11-28 | `9c35b5e` | Dialogue box structure (Leo / Mr. Koal banter + hover hints) |
 | 2026-11-28 | `e3d686b` | ESC keycap button |
-| 2026-11-28 | *(uncommitted)* | PIN → 2580, Gaegu keypad font, physical keyboard input on the PIN screen |
+| 2026-11-28 | `d3b13e7` | "kuch toh chal raha hai" — PIN → 2580 + Gaegu keypad font + physical keyboard input; hinged balcony door (fitted frame, doorway cut in the wall, sky moved back); achievement-card dialogue box; NOTES.md + CLAUDE.md refresh |
+| 2026-11-28 | *signing off* | "signing off Nov28,2026" — Desk Wall z-fight fix (`WALL_GAP`) + corner/floor seam fix; perf: `dpr` cap 1.5 + `AdaptiveDpr`/`regress` + `powerPreference`; keypad font temporarily Amatic SC. Glass/blur/light perf changes tried and reverted (kept the look). Open question: Vibhu noticed the task-light highlight on the window glass seemed gone — suspected cause is the new resolution cap/AdaptiveDpr; test by removing them. |

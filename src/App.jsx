@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { OrbitControls } from '@react-three/drei'
+import { AdaptiveDpr, OrbitControls } from '@react-three/drei'
 import Room from './components/Room'
 import Sidebar from './components/Sidebar'
 import InfoModal from './components/InfoModal'
@@ -51,7 +51,11 @@ export default function App() {
       <Canvas
         // 1. Pulled back into the room (X: 2.2), eye-level (Y: 1.15), centered on desk (Z: 0.89)
         camera={{ position: [2.2, 1.15, 0.89], fov: 45 }}
-        gl={{ antialias: true, alpha: false }}
+        gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
+        // Performance: cap pixel ratio at 1.5x (default goes up to 2x = up to 4x the pixels on
+        // hi-DPI screens), and let <AdaptiveDpr> drop to 60% of that while the camera moves
+        dpr={[1, 1.5]}
+        performance={{ min: 0.6 }}
         onPointerMissed={exitIfFocused}
       >
         <color attach="background" args={['#0a0a0c']} />
@@ -68,8 +72,12 @@ export default function App() {
         </group>
 
         {/* Orbit Controls */}
+        {/* Lowers resolution while the camera is moving, restores it when still */}
+        <AdaptiveDpr />
+
         <OrbitControls
           makeDefault
+          regress // tells AdaptiveDpr "camera is moving"
           enabled={controlsEnabled}
           // 2. Focal target looking exactly at the monitor's center on the left wall
           target={ORBIT_TARGET}
