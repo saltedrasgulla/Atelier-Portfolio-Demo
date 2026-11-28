@@ -1,6 +1,7 @@
 import Switchboard from './Switchboard'
 import { useElectricalStore } from '../store/useElectricalStore'
 import Monitor from './Monitor'
+import ShelfBook from './ShelfBook'
 
 export default function DeskWall() {
   const { taskLightOn, openBook } = useElectricalStore()
@@ -194,37 +195,15 @@ export default function DeskWall() {
         </mesh>
 
 
-        {/* --- SECRET RED BOOK (Right Shelf Partition) --- */}
-<group
-  position={[
-    -(deskDepth / 2 - cupboardDepth / 2) + 0.02, // Slightly forward on the shelf
-    cupboardBottomY + cupboardPly + 0.10,        // Resting flush on the shelf floor (book height = 0.20)
-    -0.32                                        // Right partition (-Z side); tweak between -0.05 and -0.40 to slide
-  ]}
-  onClick={(e) => {
-    e.stopPropagation()
-    openBook()
-  }}
-  onPointerOver={(e) => {
-    e.stopPropagation()
-    document.body.style.cursor = 'pointer'
-  }}
-  onPointerOut={() => {
-    document.body.style.cursor = 'auto'
-  }}
->
-  {/* Dark Blue Hardcover (Spine + Front/Back) */}
-  <mesh castShadow receiveShadow>
-    <boxGeometry args={[0.16, 0.20, 0.036]} />
-    <meshStandardMaterial color="#18263a" roughness={0.65} />
-  </mesh>
-
-  {/* Cream Pages Block */}
-  <mesh position={[-0.004, 0, 0]}>
-    <boxGeometry args={[0.154, 0.19, 0.03]} />
-    <meshStandardMaterial color="#f5ebd6" roughness={0.9} />
-  </mesh>
-</group>
+        {/* --- SECRET BOOK "Semester 1" (Right Shelf Partition) --- */}
+        <ShelfBook
+          position={[
+            -(deskDepth / 2 - cupboardDepth / 2) + 0.02, // Slightly forward on the shelf
+            cupboardBottomY + cupboardPly,               // Book origin is its base → flush on the shelf floor
+            -0.32                                        // Right partition (-Z side)
+          ]}
+          onOpen={openBook}
+        />
 
 
 
