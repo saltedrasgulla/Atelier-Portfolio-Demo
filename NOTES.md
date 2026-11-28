@@ -25,6 +25,9 @@ A running handover log so any Claude session (or any machine) can pick up exactl
 - [ ] **PIN keypad font.** Temporarily Amatic SC (`KEYPAD_FONT` in `SecretBookModal.jsx`, 34 px keys / 32 px display). Tried: Little Pumpkin (licence risk), Gaegu Bold. Pick the final one (free/OFL).
 - [ ] **Font clean-up.** `index.html` still loads **JetBrains Mono**, which nothing uses since the dialogue card switched to Amatic SC + Nunito → remove it (or use it). Decide the site's font set overall (Amatic SC for titles/keys, Nunito for body?).
 
+- [ ] **Fill in `src/data/portfolio.js`** — intro, About/Experience/Projects text, resume file (`public/resume.pdf` + `resumeUrl`), **Instagram URL** (the one given was the LinkedIn link by mistake), photos for the figures. *Done: role (Engineering Student), Contact intro, email (guptavibhu18336@gmail.com — also used by the contact form's mailto), LinkedIn, GitHub (github.com/saltedrasgulla).*
+
+- [ ] **Dialogue box covers the portfolio window's title-bar buttons** (top-right) when zoomed into the monitor, in the window's default position. Options: auto-collapse the dialogue box during monitor focus, or open the window lower/left.
 **Visual / feel**
 - [ ] **Task-light highlight on the window glass seems gone** (Vibhu noticed). Suspect: the resolution cap / `AdaptiveDpr` in `App.jsx` — test by temporarily removing `dpr`, `performance`, `<AdaptiveDpr />`, `regress`.
 - [ ] **Dialogue box → Mr. Koal's speech bubble** in the room (long-term look). Current achievement-card style is the interim.
@@ -100,7 +103,7 @@ Henry-Heffernan-style 3D zoom into the monitor (no 2D modal).
 - Interactive meshes that stop propagation (switches, book) still act while focused and don't exit — known/accepted.
 
 ### Desktop OS — `src/components/DesktopOS.jsx`
-Wallpaper (cat), Papers/Photos icons, a simple window, taskbar with a static `18:30 IST` label. Open window is shared via the store (`desktopActiveWindow`). Icon/window/taskbar clicks stop DOM propagation.
+Wallpaper (cat), Papers/Photos icons, a simple window, taskbar with a **live IST clock** (`IstClock`: device clock → `Asia/Kolkata` via `Intl.DateTimeFormat`, 24 h `HH:MM IST`, checked every second, re-renders only when the minute changes — correct for visitors in any timezone, no network call). Open window is shared via the store (`desktopActiveWindow`). Icon/window/taskbar clicks stop DOM propagation.
 
 ### Dialogue & status box — `src/components/DialogueBox.jsx` + `src/data/dialogues.js`
 Top-right, flush against the sidebar (`right: 72px`), above modals (`zIndex 1100`).
@@ -111,6 +114,27 @@ Top-right, flush against the sidebar (`right: 72px`), above modals (`zIndex 1100
 - **All lines/hints/colours are in `src/data/dialogues.js`** — edit there. Sequences: `intro` (1.2 s after load), `book`, `switchboard`, `monitor`, `balcony`.
 - **Look (current):** game "achievement card" style from a reference Vibhu liked — solid dark card (`rgba(30,26,34,.96)`, square corners, no blur), speaker name as a big Amatic SC title in the speaker colour (Mr. Koal lime `#cdea8a`, Leo `#7c9cff`), line text in Nunito, `✓ n/N` counter on the right (✓ lights up when the exchange is done), and a 3 px **progress line on the top edge anchored right that grows leftward** as the exchange plays (full when the last line finishes typing). One line shown at a time. Text is left-aligned.
 - Previous look (dark glass + JetBrains Mono) was felt to be too generic/"Claude coded".
+
+### DesktopOS Start menu + power cycle — `DesktopOS.jsx`, `os/StartMenu.jsx`, `os/PowerScreen.jsx`
+- **Start** (taskbar) toggles a Win95-style Start menu: vertical **AtelierOS** banner, shortcuts (My Portfolio / Papers / Photos), etched separator, **Shut down…**. Closes on click elsewhere on the desktop, on Escape (Escape also exits monitor focus), or after choosing an item. Button shows a pressed state while open.
+- **Shut down…** closes windows, plays the `shutdown` banter, then: teal "AtelierOS · Shutting down…" (1.6 s) → orange-on-black "It's now safe to turn off your computer." (2.6 s) → **dark screen** with a pulsing "⏻ click to power on" (the monitor looks off from the room too) → click → **boot** screen (AtelierOS logo, segmented progress bar, 2.4 s) → desktop. State machine `power` in `DesktopOS` (`NEXT_POWER` timings); overlays cover desktop + taskbar.
+- Verified in a real-app headless-Chrome test (menu open/close, every phase, boot back to desktop).
+
+### "My Portfolio" window — `os/RetroWindow.jsx`, `os/PortfolioWindow.jsx`, `data/portfolio.js`
+Folder icon **My Portfolio** on the monitor desktop opens a Windows-95-style window containing a retro personal-site layout (inspired by the *layout* of henryheffernan.com — our own name/content/fonts, not his).
+- **All content lives in `src/data/portfolio.js`**: name, role, window title, resume URL, email, socials, About intro/sections/figures, Experience entries, Projects categories (Software / Music / Art) + items, Contact intro. Placeholders are in `[brackets]`; empty URLs/emails show a "coming soon" note in the window's **status bar** (3 s) instead of breaking.
+- Pages: **Home** (big name + ABOUT/EXPERIENCE/PROJECTS/CONTACT) → inner pages with a left sidebar (○ marks the active page; PROJECTS expands to SOFTWARE/MUSIC/ART). Only the content column scrolls.
+- **Sidebar nav matches the reference** (measured, as fractions of window width): letters ≈ 0.012 (`.pf-nav.pf-side` = 10.75 px; Home's centred links keep 12 px), row pitch ≈ 0.049 (15 px gaps ≈ 30 px rows), nav starts 34 px below the name block; sub-links 9.5 px.
+- **Contact form spacing matches the reference** (measured as fractions of the input width): label→box ≈ 0.01, input height ≈ 0.041, box→next label ≈ 0.030, message box ≈ 0.20 (6 rows); Send button same height as inputs; note lines tight. Done with a `field()` wrapper + explicit line-heights (`index.css`'s inherited ~26 px line-height was the cause).
+- **Contact form**: required name/email/message; with `email` set it opens the visitor's mail app (`mailto:`) prefilled; without it, shows a friendly "not connected yet" message. No backend.
+- **Title bar matches the reference** (measured from a henryheffernan.com screenshot with a pixel script, scaled ×0.69 to our 620 px window): 12 px tall, 7.5 px bold Tahoma, near-flat indigo `#464ab8 → #4b50bc`, 11×9 buttons with 0.5 px bevels (= 1 px in the 2× raster), min + max touching, 1.5 px gap before close. Ratios verified within ~3 % of the reference. (Status bar not yet slimmed to match.)
+- **RetroWindow** (reusable): drag by title bar (converts screen px → desktop layout px using the desktop's on-screen width, because the desktop is CSS-zoomed 2× inside a 3D transform), double-click title or □ to maximize/restore, _ minimizes to the **taskbar button** (click again to restore), × closes. Status bar at the bottom.
+- Fonts (style helpers at the top of `PortfolioWindow.jsx`): **`display()` = Khand Regular, CAPITALS** for the Home name (70 px), the About title "Welcome" (48 px, `<PageTitle khand>`) and the sidebar name (32 px, **Khand Bold 700**); **`subheadBold()` = Amatic SC Bold** for the Home role line, About subheads (I'm …, About Me, My Hobbies), the resume-box title and the sidebar "Portfolio '26"; `heading()` = Amatic SC Bold and `subheading()` = Amatic SC Regular for the **other pages (Projects, Experience, Contact, categories) — not converted yet**. Heading→subhead gaps tightened to ~¼ of the heading's cap height (Home 11 px, About 9.5 px, sidebar 6 px; stacked name lines 4 px) using line-height < 1 (all-caps never uses descender space). IBM Plex Serif for body text and nav links.
+- Shielded from Vite's starter CSS in `index.css` (`.pf-root` resets `text-align`/h1 letter-spacing; sidebar sets its own `font-size`/`line-height` — inherited defaults made nav rows ~40 px tall).
+- Opening it plays the `portfolio` banter (Mr. Koal / Leo).
+- **Scrolling** is driven by `os/useScrollAssist.js` because **native scrolling does not work inside the monitor's `<Html>`** (verified in real Chrome: the wheel event reaches the scroller un-cancelled, yet nothing scrolls; arrow keys go to the document). While zoomed in with the portfolio open: two-finger/wheel anywhere on screen scrolls the element under the cursor (e.g. the textarea) or the page; ↑/↓ (48 px), PageUp/PageDown, Home/End scroll the page; keys are ignored while typing. Touchpad deltas apply instantly, mouse-wheel notches ease. Finger-to-content ratio uses `rect.height / clientHeight`. Verified with a headless-Chrome DevTools-protocol test.
+- `PortfolioWindow` accepts `initialPage` (default `'home'`) — handy for previews/screenshots.
+- Layout was checked with headless-Chrome screenshots of every page; drag/minimize/maximize/taskbar/form were **not** click-tested yet.
 
 ### Room music — `RoomBGM.jsx`, `MusicToggle.jsx`, `keycapStyles.js`
 - Plays **"Daydream" by Johnny Orlando** (YouTube `w-UEn6P0B5Y`, official lyric video) through a **hidden 1×1 YouTube IFrame player** off-screen; loops via `loop: 1` + `playlist`. Volume 38/100. API script loaded once (module-level promise, StrictMode-safe).
@@ -127,7 +151,7 @@ Right-edge 72 px glass sidebar (`zIndex 100`): profile, Explore/Tour toggle (lab
 Electrical (`taskLightOn`, `ceilingFanOn`), book (`isBookOpen`), camera state machine, dialogue/hover state, `desktopActiveWindow`.
 
 ### Fonts
-- Google Fonts in `index.html`: Amatic SC 700, JetBrains Mono 400/600, Nunito 600/700 (dialogue card).
+- Google Fonts in `index.html`: Amatic SC 400/700, Khand 400/700 (portfolio names/titles; 700 = sidebar name), IBM Plex Serif 400/600/700 (portfolio window body), JetBrains Mono 400/600 (unused), Nunito 600/700 (dialogue card).
 - Self-hosted: `public/fonts/AmaticSC-Bold.ttf` / `-Regular.ttf` (used by the shelf-book spine). **Don't overwrite these** (one session accidentally did and restored from git).
 
 ---
@@ -171,6 +195,9 @@ Short-term ideas offered: left-align the text (Vite's default `text-align: cente
 - **drei `OrbitControls`** only calls `controls.update()` while `enabled`. Keep the `target` prop a stable constant (`ORBIT_TARGET`) so re-renders never re-apply it.
 - **ESLint `react-hooks/immutability`:** don't mutate `camera`/`controls` from `useThree()` — use the `state` argument of `useFrame(({ camera, controls }) => …)`.
 - **Windows / PowerShell 5.1:** `git commit -m "…"` breaks on embedded double quotes → write the message to a file and use `git commit -F <file>`. Source files have CRLF line endings, so string replaces that assume `\n` can silently miss — prefer the editor's Edit tool.
+- **Native scrolling doesn't work inside `<Html transform occlude="blending">`** (monitor OS). Use `useScrollAssist` for any scrollable OS window.
+- **Real-app browser tests:** headless Chrome + DevTools protocol from a Node 24 script (global `WebSocket`) works, incl. WebGL via `--use-angle=swiftshader --enable-unsafe-swiftshader`. Drive app state with `Runtime.evaluate` + `import('/src/store/useElectricalStore.jsx')` (same module instance as the app in Vite dev). Software-rendered 3D is slow — allow ~2–3 s for animations; screenshots can take several seconds (use a long timeout). **Click elements inside the 3D monitor via DOM (.click(), dispatched `PointerEvent`s) rather than screen coordinates** — rects measured mid-glide don't match the settled camera framing. Put a timeout on every protocol call, and kill leftover Chrome/`node` by port afterwards.
+- **Stopping a background `npx vite`** with the task-stop tool can leave the child `node` process running (port stays busy). Free it by port: `Get-NetTCPConnection -LocalPort <port> -State Listen` → `Stop-Process` on that PID.
 - Pre-existing lint warning in `SpotifyModal.jsx` (missing `playlist` dependency) — not ours, left alone.
 
 ---
@@ -186,4 +213,6 @@ Short-term ideas offered: left-align the text (Vite's default `text-align: cente
 | 2026-11-28 | `9c35b5e` | Dialogue box structure (Leo / Mr. Koal banter + hover hints) |
 | 2026-11-28 | `e3d686b` | ESC keycap button |
 | 2026-11-28 | `d3b13e7` | "kuch toh chal raha hai" — PIN → 2580 + Gaegu keypad font + physical keyboard input; hinged balcony door (fitted frame, doorway cut in the wall, sky moved back); achievement-card dialogue box; NOTES.md + CLAUDE.md refresh |
-| 2026-11-28 | *signing off* | "signing off Nov28,2026" — Desk Wall z-fight fix (`WALL_GAP`) + corner/floor seam fix; perf: `dpr` cap 1.5 + `AdaptiveDpr`/`regress` + `powerPreference`; keypad font temporarily Amatic SC. Glass/blur/light perf changes tried and reverted (kept the look). Open question: Vibhu noticed the task-light highlight on the window glass seemed gone — suspected cause is the new resolution cap/AdaptiveDpr; test by removing them. |
+| 2026-11-28 | `25afc76` | "signing off Nov28,2026" — Desk Wall z-fight fix (`WALL_GAP`) + corner/floor seam fix; perf: `dpr` cap 1.5 + `AdaptiveDpr`/`regress` + `powerPreference`; keypad font temporarily Amatic SC. Glass/blur/light perf changes tried and reverted (kept the look). Open question: Vibhu noticed the task-light highlight on the window glass seemed gone — suspected cause is the new resolution cap/AdaptiveDpr; test by removing them. |
+| 2026-11-28 | `465881c` | "room music, M/ESC key presses, todo list" — hidden YouTube "Daydream" room music (policy trade-offs noted above), speaker keycap + M key, press-down animation on M / Escape, "Figure out next session" checklist |
+| 2026-11-29 | *"build a hell lot on the monitor"* | Live IST taskbar clock; **My Portfolio** window (Win95 `RetroWindow` with a title bar measured from the reference; retro site from `portfolio.js`: Home / About / Experience / Projects / Contact, working links + mailto form); touchpad/wheel + arrow-key scrolling inside the 3D monitor (`useScrollAssist`); Start menu + shut down / power-on cycle; one-line desktop icon labels; Khand (sidebar name Bold) + Amatic SC type system; contact info (email, LinkedIn, GitHub — Instagram pending); contact-form and sidebar-nav spacing matched to the reference |

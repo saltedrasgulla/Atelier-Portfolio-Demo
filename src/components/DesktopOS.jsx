@@ -1,6 +1,76 @@
+import { useEffect, useRef, useState } from 'react'
 import { useElectricalStore } from '../store/useElectricalStore'
+import { OS_WIDTH_PX, OS_HEIGHT_PX } from './monitorConfig'
+import PortfolioWindow from './os/PortfolioWindow'
+import StartMenu from './os/StartMenu'
+import PowerScreen from './os/PowerScreen'
 
-const TIME_LABEL = '18:30 IST'
+const TASKBAR_H = 36
+
+// Power cycle: on → shuttingDown → safe → off --click--> booting → on
+const SHUTDOWN_MS = 1600
+const SAFE_MS = 2600
+const BOOT_MS = 2400
+const NEXT_POWER = {
+  shuttingDown: ['safe', SHUTDOWN_MS],
+  safe: ['off', SAFE_MS],
+  booting: ['on', BOOT_MS],
+}
+// Desktop area above the taskbar, in DesktopOS layout px (windows live in here)
+const DESK_BOUNDS = { w: OS_WIDTH_PX, h: OS_HEIGHT_PX - TASKBAR_H }
+
+const WINDOW_TITLES = { portfolio: 'My Portfolio', papers: 'Papers', photos: 'Photos' }
+
+function DesktopIcon({ icon, label, onOpen }) {
+  return (
+    <div
+      onClick={onOpen}
+      style={{
+        display: 'flex', flexDirection: 'column', alignItems: 'center',
+        cursor: 'pointer', width: '76px', textAlign: 'center',
+        padding: '6px', borderRadius: '6px', transition: 'background 0.2s'
+      }}
+      onMouseOver={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.1)'}
+      onMouseOut={(e) => e.currentTarget.style.background = 'transparent'}
+    >
+      <div style={{ fontSize: '32px', lineHeight: 1, marginBottom: '5px' }}>{icon}</div>
+      {/* One line, compact: explicit lineHeight overrides the large inherited page default */}
+      <span
+        style={{
+          fontSize: '10.5px',
+          lineHeight: 1.25,
+          whiteSpace: 'nowrap',
+          textShadow: '0 1px 3px rgba(0,0,0,0.8)',
+          fontWeight: '500',
+        }}
+      >
+        {label}
+      </span>
+    </div>
+  )
+}
+
+// Real Indian Standard Time, whatever the visitor's own timezone is
+// (device clock → Asia/Kolkata via Intl; no network call needed)
+const istFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+})
+const istNow = () => `${istFormatter.format(new Date())} IST`
+
+function IstClock() {
+  const [label, setLabel] = useState(istNow)
+
+  useEffect(() => {
+    // Check every second; React skips the re-render when the minute hasn't changed
+    const iv = setInterval(() => setLabel(istNow()), 1000)
+    return () => clearInterval(iv)
+  }, [])
+
+  return label
+}
 
 // Keeps clicks on OS widgets inside the OS (they never reach the 3D scene)
 const stop = (e) => e.stopPropagation()
@@ -8,14 +78,75 @@ const stop = (e) => e.stopPropagation()
 export default function DesktopOS() {
   const activeWindow = useElectricalStore((s) => s.desktopActiveWindow)
   const setActiveWindow = useElectricalStore((s) => s.setDesktopActiveWindow)
+  const triggerDialogue = useElectricalStore((s) => s.triggerDialogue)
+  const [minimized, setMinimized] = useState(false)
+  const [startOpen, setStartOpen] = useState(false)
+  const [power, setPower] = useState('on')
+  const desktopRef = useRef(null)
+  const menuRef = useRef(null)
+  const startBtnRef = useRef(null)
 
+  const open = (name) => {
+    if (name === 'portfolio' && activeWindow !== 'portfolio') triggerDialogue('portfolio')
+    setActiveWindow(name)
+    setMinimized(false)
+  }
   const openWindow = (name) => (e) => {
     e.stopPropagation()
-    setActiveWindow(name)
+    open(name)
   }
+
+  const closeWindow = () => {
+    setActiveWindow(null)
+    setMinimized(false)
+  }
+
+  const shutDown = () => {
+    setStartOpen(false)
+    closeWindow()
+    setPower('shuttingDown')
+    triggerDialogue('shutdown')
+  }
+
+  const startItems = [
+    { icon: '📁', label: 'My Portfolio', name: 'portfolio' },
+    { icon: '📁', label: 'Papers', name: 'papers' },
+    { icon: '🖼️', label: 'Photos', name: 'photos' },
+  ].map((it) => ({
+    ...it,
+    onClick: () => {
+      open(it.name)
+      setStartOpen(false)
+    },
+  }))
+
+  // Advance the power cycle on a timer (booting only starts when the dark screen is clicked)
+  useEffect(() => {
+    const next = NEXT_POWER[power]
+    if (!next) return
+    const t = setTimeout(() => setPower(next[0]), next[1])
+    return () => clearTimeout(t)
+  }, [power])
+
+  // Escape closes the Start menu
+  useEffect(() => {
+    if (!startOpen) return
+    const onKey = (e) => {
+      if (e.key === 'Escape') setStartOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [startOpen])
 
   return (
     <div
+      ref={desktopRef}
+      // Clicking anywhere outside the Start menu (and its button) closes it
+      onPointerDown={(e) => {
+        if (!startOpen) return
+        if (menuRef.current?.contains(e.target) || startBtnRef.current?.contains(e.target)) return
+        setStartOpen(false)
+      }}
       style={{
         width: '100%',
         height: '100%',
@@ -37,40 +168,25 @@ export default function DesktopOS() {
       {/* Desktop Workspace / Icons Area */}
       <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px', alignItems: 'flex-start' }}>
 
-        {/* Papers / Folder Icon */}
-        <div
-          onClick={openWindow('papers')}
-          style={{
-            display: 'flex', flexDirection: 'column', alignItems: 'center',
-            cursor: 'pointer', width: '64px', textAlign: 'center',
-            padding: '6px', borderRadius: '6px', transition: 'background 0.2s'
-          }}
-          onMouseOver={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.1)'}
-          onMouseOut={(e) => e.currentTarget.style.background = 'transparent'}
-        >
-          <div style={{ fontSize: '32px', marginBottom: '4px' }}>📁</div>
-          <span style={{ fontSize: '12px', textShadow: '0 1px 3px rgba(0,0,0,0.8)', fontWeight: '500' }}>Papers</span>
-        </div>
-
-        {/* Photos Icon */}
-        <div
-          onClick={openWindow('photos')}
-          style={{
-            display: 'flex', flexDirection: 'column', alignItems: 'center',
-            cursor: 'pointer', width: '64px', textAlign: 'center',
-            padding: '6px', borderRadius: '6px', transition: 'background 0.2s'
-          }}
-          onMouseOver={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.1)'}
-          onMouseOut={(e) => e.currentTarget.style.background = 'transparent'}
-        >
-          <div style={{ fontSize: '32px', marginBottom: '4px' }}>🖼️</div>
-          <span style={{ fontSize: '12px', textShadow: '0 1px 3px rgba(0,0,0,0.8)', fontWeight: '500' }}>Photos</span>
-        </div>
+        <DesktopIcon icon="📁" label="My Portfolio" onOpen={openWindow('portfolio')} />
+        <DesktopIcon icon="📁" label="Papers" onOpen={openWindow('papers')} />
+        <DesktopIcon icon="🖼️" label="Photos" onOpen={openWindow('photos')} />
 
       </div>
 
-      {/* Simple Active Window Modal (if opened) */}
-      {activeWindow && (
+      {/* My Portfolio — retro site in a Win95-style window */}
+      {activeWindow === 'portfolio' && (
+        <PortfolioWindow
+          bounds={DESK_BOUNDS}
+          desktopRef={desktopRef}
+          hidden={minimized}
+          onMinimize={() => setMinimized(true)}
+          onClose={closeWindow}
+        />
+      )}
+
+      {/* Simple Active Window Modal (Papers / Photos) */}
+      {activeWindow && activeWindow !== 'portfolio' && !minimized && (
         <div
           onClick={stop}
           style={{
@@ -89,7 +205,7 @@ export default function DesktopOS() {
             <button
               onClick={(e) => {
                 e.stopPropagation()
-                setActiveWindow(null)
+                closeWindow()
               }}
               style={{ background: 'none', border: 'none', color: '#ff4d4f', cursor: 'pointer', fontSize: '14px', fontWeight: 'bold' }}
             >
@@ -106,25 +222,94 @@ export default function DesktopOS() {
       <div
         onClick={stop}
         style={{
-          height: '36px',
+          position: 'relative',
+          zIndex: 20, // above windows dragged down over it
+          height: `${TASKBAR_H}px`,
           background: 'rgba(10, 10, 15, 0.75)',
           backdropFilter: 'blur(12px)',
           borderTop: '1px solid rgba(255,255,255,0.1)',
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          gap: '14px',
           padding: '0 12px',
           fontSize: '12px',
           cursor: 'default'
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontWeight: '600' }}>
+        <button
+          ref={startBtnRef}
+          onClick={(e) => {
+            e.stopPropagation()
+            setStartOpen((o) => !o)
+          }}
+          aria-haspopup="menu"
+          aria-expanded={startOpen}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            margin: '0 0 0 -8px', // keeps the label where it was before it became a button
+            padding: '4px 8px',
+            borderRadius: '4px',
+            border: '1px solid',
+            borderColor: startOpen ? 'rgba(255,255,255,0.15)' : 'transparent',
+            background: startOpen ? 'rgba(255,255,255,0.16)' : 'transparent',
+            color: '#ffffff',
+            font: 'inherit',
+            fontSize: '12px',
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
           <span style={{ fontSize: '14px' }}>❖</span> Start
+        </button>
+
+        {/* Open window: click to minimize / restore */}
+        <div style={{ flex: 1, minWidth: 0, display: 'flex' }}>
+          {activeWindow && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                setMinimized((m) => !m)
+              }}
+              title={minimized ? 'Restore' : 'Minimize'}
+              style={{
+                maxWidth: '170px',
+                padding: '4px 10px',
+                borderRadius: '4px',
+                border: '1px solid rgba(255,255,255,0.15)',
+                background: minimized ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.16)',
+                color: '#ffffff',
+                font: 'inherit',
+                fontSize: '11px',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {activeWindow === 'photos' ? '🖼️' : '📁'} {WINDOW_TITLES[activeWindow] ?? activeWindow}
+            </button>
+          )}
         </div>
+
         <div style={{ color: '#b3b3b3', fontFamily: 'monospace' }}>
-          {TIME_LABEL}
+          <IstClock />
         </div>
       </div>
+
+      {/* Start menu (just above the taskbar) */}
+      {startOpen && (
+        <StartMenu
+          menuRef={menuRef}
+          items={startItems}
+          onShutDown={shutDown}
+          style={{ left: '2px', bottom: `${TASKBAR_H}px` }}
+        />
+      )}
+
+      {/* Shut down / dark screen / boot overlays (cover everything while not 'on') */}
+      <PowerScreen phase={power} onPowerOn={() => setPower('booting')} bootMs={BOOT_MS} />
 
     </div>
   )

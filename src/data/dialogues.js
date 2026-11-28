@@ -40,6 +40,17 @@ export const DIALOGUES = {
     },
     { speaker: 'Leo', text: "It's a real React OS! Click around, it works." },
   ],
+  portfolio: [
+    {
+      speaker: 'Mr. Koal',
+      text: "Ah, the portfolio. This is where he pretends he's organised.",
+    },
+    { speaker: 'Leo', text: 'I AM organised. Click around — every button works.' },
+  ],
+  shutdown: [
+    { speaker: 'Mr. Koal', text: 'Finally. Even his computer needed a nap.' },
+    { speaker: 'Leo', text: 'It boots right back up — just click the screen.' },
+  ],
   balcony: [
     {
       speaker: 'Mr. Koal',
