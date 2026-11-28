@@ -1,0 +1,20 @@
+// Shared by Monitor.jsx (renders the screen) and CameraRig.jsx (frames it).
+
+// Name of the Object3D placed at the screen centre, facing local +Z
+export const MONITOR_SCREEN_ANCHOR = 'monitor-screen-anchor'
+
+// DesktopOS is laid out at this CSS size...
+export const OS_WIDTH_PX = 880
+export const OS_HEIGHT_PX = 495
+// ...but rasterised at this multiple, so it stays crisp when the camera is close
+export const OS_RENDER_SCALE = 2
+
+// World size the screen should occupy (unchanged from the original calibration)
+const ORIGINAL_HTML_SCALE = 0.0195
+const DREI_METERS_PER_PX = 10 / 400 // drei <Html transform> default distanceFactor ratio
+export const HTML_SCALE = ORIGINAL_HTML_SCALE / OS_RENDER_SCALE
+
+export const MONITOR_SCREEN_SIZE = {
+  width: OS_WIDTH_PX * DREI_METERS_PER_PX * ORIGINAL_HTML_SCALE, // ≈ 0.429 m
+  height: OS_HEIGHT_PX * DREI_METERS_PER_PX * ORIGINAL_HTML_SCALE, // ≈ 0.241 m
+}

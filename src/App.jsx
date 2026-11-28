@@ -6,17 +6,34 @@ import Sidebar from './components/Sidebar'
 import InfoModal from './components/InfoModal'
 import SpotifyModal from './components/SpotifyModal'
 import SecretBookModal from './components/SecretBookModal'
+import CameraRig from './components/CameraRig'
+import MonitorExitHud from './components/MonitorExitHud'
+import { useElectricalStore } from './store/useElectricalStore'
+
+// Stable reference so re-renders never re-apply (and snap) the controls target
+const ORBIT_TARGET = [0, 0.95, 0.89]
+
+// Clicking anything that isn't the monitor while zoomed in returns to the room
+const exitIfFocused = () => {
+  const { cameraMode, exitMonitor } = useElectricalStore.getState()
+  if (cameraMode === 'MONITOR_FOCUS') exitMonitor()
+}
 
 export default function App() {
   const [isInfoOpen, setIsInfoOpen] = useState(false)
   const [isSpotifyOpen, setIsSpotifyOpen] = useState(false)
 
+  // OrbitControls stay off while focused AND while gliding back, so they never fight CameraRig
+  const controlsEnabled = useElectricalStore(
+    (s) => s.cameraMode !== 'MONITOR_FOCUS' && !s.isTransitioningBack
+  )
+
   return (
     <div style={{ width: '100vw', height: '100vh', background: '#0a0a0c', position: 'relative' }}>
       {/* Sidebar with modal triggers */}
-      <Sidebar 
-        onOpenInfo={() => setIsInfoOpen(true)} 
-        onOpenSpotify={() => setIsSpotifyOpen(true)} 
+      <Sidebar
+        onOpenInfo={() => setIsInfoOpen(true)}
+        onOpenSpotify={() => setIsSpotifyOpen(true)}
       />
 
       {/* Modals */}
@@ -24,10 +41,14 @@ export default function App() {
       <SpotifyModal isOpen={isSpotifyOpen} onClose={() => setIsSpotifyOpen(false)} />
       <SecretBookModal />
 
+      {/* "← Back to Room" while zoomed into the monitor */}
+      <MonitorExitHud />
+
       <Canvas
         // 1. Pulled back into the room (X: 2.2), eye-level (Y: 1.15), centered on desk (Z: 0.89)
         camera={{ position: [2.2, 1.15, 0.89], fov: 45 }}
         gl={{ antialias: true, alpha: false }}
+        onPointerMissed={exitIfFocused}
       >
         <color attach="background" args={['#0a0a0c']} />
 
@@ -37,18 +58,24 @@ export default function App() {
         {/* Studio fill light */}
         <directionalLight position={[6, 8, 5]} intensity={1.2} />
 
-        {/* Loads the Room geometry */}
-        <Room />
+        {/* Loads the Room geometry (clicks on non-monitor meshes exit monitor focus) */}
+        <group onClick={exitIfFocused}>
+          <Room />
+        </group>
 
         {/* Orbit Controls */}
-        <OrbitControls 
-          makeDefault 
+        <OrbitControls
+          makeDefault
+          enabled={controlsEnabled}
           // 2. Focal target looking exactly at the monitor's center on the left wall
-          target={[0, 0.95, 0.89]} 
-          maxPolarAngle={Math.PI / 2 - 0.05} 
-          minDistance={0.5} 
-          maxDistance={5.0} 
+          target={ORBIT_TARGET}
+          maxPolarAngle={Math.PI / 2 - 0.05}
+          minDistance={0.5}
+          maxDistance={5.0}
         />
+
+        {/* Hover lean-in / monitor focus / return glide */}
+        <CameraRig />
       </Canvas>
     </div>
   )
