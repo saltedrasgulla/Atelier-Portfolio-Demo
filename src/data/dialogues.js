@@ -63,9 +63,9 @@ export const DIALOGUES = {
 export const DEFAULT_HINT = 'Hover over objects in the room to inspect.'
 
 export const HOVER_HINTS = {
-  monitor: { tag: 'STUDY MONITOR', text: 'Click to zoom into the desktop and explore projects.' },
-  switchboard: { tag: 'SWITCHBOARD', text: 'Click the rocker switches to toggle the desk light and fan.' },
-  book: { tag: 'CHILDHOOD', text: 'A locked book of childhood pics. Click to enter the PIN.' },
+  monitor: { tag: 'MONITOR', text: 'Click on it' },
+  switchboard: { tag: 'SWITCHBOARD', text: 'Click the left switch' },
+  book: { tag: 'CHILDHOOD', text: 'A locked book of childhood pics. Click to enter' },
   balcony: { tag: 'BALCONY DOOR', text: 'Click the handle to open or close it.' },
   sidebar: { tag: 'NAVIGATION', text: 'Explore profile info, music player, and room controls.' },
   music: { tag: 'MUSIC', text: 'Toggle room music — Daydream (Johnny Orlando). Press M.' },

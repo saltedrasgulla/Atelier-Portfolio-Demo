@@ -83,14 +83,6 @@ export default function WindowPanel() {
   
   return (
     <group position={[0, 0, 0]}>
-      {/* 0. Outdoor Sky backdrop — far behind the Window Wall and large, so it reads as
-          distant sky through the doorway instead of a sheet stuck behind the wall.
-          Front-face only (faces the room), so it's invisible when orbiting outside. */}
-      <mesh position={[1.33, 1.5, -3]}>
-        <planeGeometry args={[14, 10]} />
-        <meshBasicMaterial color="#e6f4ff" />
-      </mesh>
-
       {/* ========================================================
           1. BALCONY DOOR UNIT 
           Left Gap: 97mm -> Starts at X: 0.097m

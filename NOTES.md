@@ -89,8 +89,8 @@ Faceplate, 2 sockets, 2 `RockerSwitch` toggles (task light, ceiling fan). Tilt `
 - Handles on **both faces**; while open, clicking anywhere on the leaf also closes it.
 - Doorway is a real 3D frame in world coords (`OPEN_*`, `FRAME_*` constants): 40 mm posts + head, 100 mm deep, front face 20 mm proud of the wall; thin sill; transom panel + glass above. The 35 mm leaf sits inside with a 3 mm gap all round, its face recessed 10 mm behind the frame face.
 - **No coplanar faces** anywhere in the doorway — an earlier version had the reveal/sill faces in the same plane as the frame/door and z-fought ("shimmer" at top and bottom).
-- Sky backdrop is a big plane 3 m behind the Window Wall (front-face only). It used to sit 5 cm behind the wall and showed as a "white layer" when orbiting — fixed.
-- The Window Wall in `Room.jsx` is a `ShapeGeometry` with a doorway notch (`DOORWAY` — keep in sync with `DOOR_*` in `WindowPanel.jsx`). The sky plane reaches the floor.
+- Sky backdrop plane removed (2026-11-30) — Vibhu will add weather/outdoors a different way (details TBD). An open door now shows the scene background.
+- The Window Wall in `Room.jsx` is a `ShapeGeometry` with a doorway notch (`DOORWAY` — keep in sync with `DOOR_*` in `WindowPanel.jsx`).
 - No PIN lock yet (original plan in `CLAUDE.md` §5 wants one); open state is local `useState` — move to the store if the PIN / tour mode needs it.
 
 ### Monitor + in-world zoom — `Monitor.jsx`, `CameraRig.jsx`, `MonitorExitHud.jsx`, `monitorConfig.js`
@@ -219,4 +219,5 @@ Short-term ideas offered: left-align the text (Vite's default `text-align: cente
 | 2026-11-29 | `43246cd` | "build a hell lot on the monitor" — Live IST taskbar clock; **My Portfolio** window (Win95 `RetroWindow` with a title bar measured from the reference; retro site from `portfolio.js`: Home / About / Experience / Projects / Contact, working links + mailto form); touchpad/wheel + arrow-key scrolling inside the 3D monitor (`useScrollAssist`); Start menu + shut down / power-on cycle; one-line desktop icon labels; Khand (sidebar name Bold) + Amatic SC type system; contact info (email, LinkedIn, GitHub; Instagram added after); contact-form and sidebar-nav spacing matched to the reference |
 | 2026-11-29 | *"about me synced, photo, title"* | Site published at **saltedrasgulla.com** (Vercel, deploys from GitHub). `about-me.md` content file + sync workflow; About intro/now (Thapar, B.E. ECE, Noida, 2030); full-width About Me photo (`public/portfolio/about.png`); tighter resume box; Instagram link; grey/smaller "safe to turn off" text; page title "Vibhu Gupta" |
 | 2026-11-29 | `71e005f` | "icon removed" — blank (transparent) favicon, `public/favicon.svg` deleted |
-| 2026-11-29 | *"worked on book pics"* | Shelf book renamed **CHILDHOOD** (spine, hover tag, Koal line); book now 8 childhood photos (pic2 AC, pic3 teddy, pic4 bear, pic5 bro, pic6 all three, old pic6 → pic7, pic9 removed) |
+| 2026-11-29 | `27e97a2` | "worked on book pics" — Shelf book renamed **CHILDHOOD** (spine, hover tag, Koal line); book now 8 childhood photos (pic2 AC, pic3 teddy, pic4 bear, pic5 bro, pic6 all three, old pic6 → pic7, pic9 removed) |
+| 2026-11-30 | *"no comment"* | Removed the white sky backdrop plane behind the Window Wall (weather to be done differently, TBD); shorter hover hints: MONITOR "Click on it", SWITCHBOARD "Click the left switch", CHILDHOOD "…Click to enter" |
