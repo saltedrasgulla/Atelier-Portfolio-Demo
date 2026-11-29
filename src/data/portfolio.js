@@ -20,14 +20,13 @@ export const PORTFOLIO = {
   socials: [
     { label: 'GitHub', short: 'GH', url: 'https://github.com/saltedrasgulla' },
     { label: 'LinkedIn', short: 'in', url: 'https://www.linkedin.com/in/vibhu-gupta-846654342' },
-    // The Instagram link given was the LinkedIn URL (copy-paste slip?) — add the real one here
-    { label: 'Instagram', short: 'IG', url: '' },
+    { label: 'Instagram', short: 'IG', url: 'https://www.instagram.com/saltedrasgulla' },
   ],
 
   // ---- About ----
   about: {
     intro: [
-      "Welcome to my little corner of the internet — a 1:1 digital twin of my hostel room in Patiala, built in 3D. [Write a short intro: who you are, what you study, and what you're into.]",
+      "Welcome to my little corner of the internet — a 1:1 digital twin of my hostel room in Patiala, built in 3D. I'm a first-year B.E. Electronics & Computer Engineering student at Thapar Institute of Engineering & Technology, originally from Noida. [Add what you're into.]",
       "Thanks for taking the time to poke around the room. [Add a line inviting people to say hi — and point them to the Contact page.]",
     ],
     sections: [
@@ -35,9 +34,10 @@ export const PORTFOLIO = {
         heading: 'About Me',
         paragraphs: [
           '[Your story — how you got into building things, what got you curious.]',
-          "[What you're doing now — your college, your branch, what you're learning.]",
+          "Right now I'm in my first year at Thapar, graduating in 2030. [What you're learning or building these days.]",
         ],
-        figure: { image: '', caption: '[Add a photo of you at work]' },
+        // wide: full-width photo under the text (like the reference)
+        figure: { image: '/portfolio/about.png', caption: '[Add a caption]', wide: true },
       },
       {
         heading: 'My Hobbies',

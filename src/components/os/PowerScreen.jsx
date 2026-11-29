@@ -47,9 +47,9 @@ export default function PowerScreen({ phase, onPowerOn, bootMs = 2400 }) {
           style={{
             fontFamily: "'Courier New', monospace",
             fontWeight: 700,
-            fontSize: '22px',
+            fontSize: '13px',
             lineHeight: 1.5,
-            color: '#ff9a1f',
+            color: '#8a8a8a',
             animation: 'psFade 0.4s ease-out',
           }}
         >

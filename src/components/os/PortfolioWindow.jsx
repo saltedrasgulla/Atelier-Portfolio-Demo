@@ -139,22 +139,23 @@ function ResumeBox({ notify }) {
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: '14px',
+        gap: '12px',
         margin: '14px 0',
-        padding: '8px 4px',
+        padding: '6px 4px',
         borderTop: '1px solid #3a3a3a',
         borderBottom: '1px solid #3a3a3a',
       }}
     >
-      <span style={{ fontSize: '26px' }} aria-hidden>
+      <span style={{ fontSize: '24px', lineHeight: 1 }} aria-hidden>
         📄
       </span>
-      <div>
-        <div style={subheadBold('23px', { marginBottom: '2px' })}>Need a copy of my resume?</div>
+      {/* Explicit lineHeight: otherwise index.css's ~26px line height pushes the link far below */}
+      <div style={{ lineHeight: 1.2 }}>
+        <div style={subheadBold('23px', { lineHeight: 1 })}>Need a copy of my resume?</div>
         <ExtLink
           url={P.resumeUrl}
           onMissing={() => notify('Resume coming soon — check back later!')}
-          style={{ fontSize: '11px' }}
+          style={{ fontSize: '11px', display: 'inline-block', marginTop: '2px' }}
         >
           Click here to download it!
         </ExtLink>
@@ -163,11 +164,22 @@ function ResumeBox({ notify }) {
   )
 }
 
+// `wide` figures span the column under the text (About Me photo); others float right
 function Figure({ figure, index }) {
   return (
-    <figure style={{ float: 'right', width: '150px', margin: '2px 0 8px 14px' }}>
+    <figure
+      style={
+        figure.wide
+          ? { width: '100%', margin: '4px 0 12px' }
+          : { float: 'right', width: '150px', margin: '2px 0 8px 14px' }
+      }
+    >
       {figure.image ? (
-        <img src={figure.image} alt={figure.caption} style={{ width: '100%', display: 'block' }} />
+        <img
+          src={figure.image}
+          alt={figure.caption}
+          style={{ width: '100%', display: 'block', border: figure.wide ? '1px solid #b5b5b5' : 'none' }}
+        />
       ) : (
         <div
           style={{
@@ -239,12 +251,13 @@ function AboutPage({ notify }) {
       {a.sections.map((s, i) => (
         <section key={s.heading} style={{ overflow: 'hidden', marginBottom: '6px' }}>
           <h2 style={subheadBold('26px', { margin: '6px 0 8px' })}>{s.heading}</h2>
-          {s.figure && <Figure figure={s.figure} index={i + 1} />}
+          {s.figure && !s.figure.wide && <Figure figure={s.figure} index={i + 1} />}
           {s.paragraphs.map((t, j) => (
             <p key={j} className="pf-p">
               {t}
             </p>
           ))}
+          {s.figure?.wide && <Figure figure={s.figure} index={i + 1} />}
         </section>
       ))}
       <p className="pf-p" style={{ marginTop: '8px' }}>
