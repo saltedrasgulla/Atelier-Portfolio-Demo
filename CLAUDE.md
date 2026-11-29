@@ -21,7 +21,7 @@
 ---
 
 ## 3. Directory & Asset Conventions
-- `public/book/` — Contains `pic1.jpeg` through `pic9.jpeg` (note: `.jpeg`, not `.jpg`).
+- `public/book/` — Contains `pic1.jpeg` through `pic8.jpeg` (note: `.jpeg`, not `.jpg`).
 - `public/fonts/` — Self-hosted fonts (`AmaticSC-Bold.ttf`, `AmaticSC-Regular.ttf`, used by the shelf-book spine). Web fonts (Amatic SC, JetBrains Mono, Nunito) load from Google Fonts in `index.html`.
 - `public/models/` — Final web-ready `.glb` 3D assets.
 - `public/` — Textures & static images (`poster.jpg`, `wallpaper.jpg`, `profile.png`, `music.jpg`, etc.).
@@ -34,7 +34,7 @@
 - `src/App.jsx` — Main `<Canvas>`, lighting, `<OrbitControls>` (disabled during monitor focus/return), `<CameraRig>`, `<Sidebar>`, `<DialogueBox>`, `<MonitorExitHud>`, and 2D modals (`InfoModal`, `SpotifyModal`, `SecretBookModal`).
 - `src/components/Room.jsx` — Base room shell (floor, walls, lighting) composing `DeskWall` and `WindowPanel`.
 - `src/components/DeskWall.jsx` — CAD-accurate desk (`0.90m` width, `0.60m` depth, `0.75m` height, `0.035m` `topThickness`), pinboard (`pinboardGrey`), overhead 2-partition hollow cupboard (`cupboardDepth: 0.30`, `cupboardH: 0.30`), under-cabinet task light, `<Switchboard />`, `<Monitor />`, and `<ShelfBook />` in the right cupboard partition.
-- `src/components/ShelfBook.jsx` — Realistic navy hardcover "Semester 1" (multi-part covers, flat-ish spine, page block, Amatic SC spine title, hover pull-out); click opens the PIN screen.
+- `src/components/ShelfBook.jsx` — Realistic navy hardcover "CHILDHOOD" (childhood photos) (multi-part covers, flat-ish spine, page block, Amatic SC spine title, hover pull-out); click opens the PIN screen.
 - `src/components/CameraRig.jsx` + `MonitorExitHud.jsx` + `monitorConfig.js` — In-world camera zoom into the monitor (hover lean, focus glide, return glide) and the ESC keycap exit button.
 - `src/components/DialogueBox.jsx` — Top-right Leo / Mr. Koal banter box with typewriter text + permanent hover-hint line.
 - `src/components/Switchboard.jsx` — Modular North-West style faceplate with 3-pin sockets and 2 clickable `RockerSwitch` toggles (task light & ceiling fan). Tilt logic: `rotation={[isOn ? 0.15 : -0.15, 0, 0]}`.
@@ -42,7 +42,7 @@
 - `src/components/Monitor.jsx` & `DesktopOS.jsx` — 3D monitor with embedded HTML desktop (`<Html transform occlude="blending">`, rendered at 2× for sharpness); only interactive once zoomed in.
 - `src/components/SecretBookModal.jsx` — 2D overlay triggered by clicking the shelf book.
   - **PIN Screen:** Translucent dark glass keypad in Amatic SC (temporary), PIN `2580`, physical keyboard input (digits, Backspace, Enter).
-  - **Unlocked State:** Realistic `1.45:1` open book spread with dark navy cover, cream pages, stacked paper edges, 3D page-flip animation, Prev/Next through `/book/pic1.jpeg`–`pic9.jpeg`.
+  - **Unlocked State:** Realistic `1.45:1` open book spread with dark navy cover, cream pages, stacked paper edges, 3D page-flip animation, Prev/Next through `/book/pic1.jpeg`–`pic8.jpeg`.
 
 ---
 

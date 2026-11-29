@@ -62,7 +62,7 @@ CAD-accurate desk, backing ply, pinboard, task-light box (5 spot lights when `ta
 - Passes a `rotation` prop to `<Monitor>`, but `Monitor` **ignores it** (only uses `position`). The real monitor angle is inside `Monitor.jsx`.
 
 ### Secret book on the shelf — `src/components/ShelfBook.jsx`
-Realistic upright hardcover titled **"Semester 1"**, right cupboard partition, spine facing the room (+X).
+Realistic upright hardcover titled **"CHILDHOOD"** (childhood photos), right cupboard partition, spine facing the room (+X).
 - Footprint 0.16 × 0.20 × 0.036 m; local origin = base centre, placed at `cupboardBottomY + cupboardPly` (flush on the shelf).
 - Front/back 3 mm boards, 3.5 mm overhang, **nearly flat spine** (shallow arc, `SPINE_BULGE = 0.0025`, Vibhu didn't want a round spine), square-backed page block with procedural paper-line `CanvasTexture`s, navy `#1e324d` woven bookcloth (procedural bump/roughness), gold foil frame/bands, hinge grooves.
 - Spine title drawn on a canvas in **Amatic SC Bold**, loaded from the self-hosted `public/fonts/AmaticSC-Bold.ttf` via the `FontFace` API (Google-CSS loading caused an Arial fallback race). Size: `TITLE_EM`.
@@ -74,7 +74,7 @@ Realistic upright hardcover titled **"Semester 1"**, right cupboard partition, s
 - **PIN: `2580`** (was 2008).
 - Keypad digits + display **temporarily in Amatic SC** (34px keys / 32px display) until Vibhu picks a final font. Gaegu Bold was tried before that. *Little Pumpkin was rejected — FontSpace licence is likely personal-use only; the site is a public portfolio.*
 - **Physical keyboard:** 0–9 (top row + numpad) type, Backspace deletes one digit, Enter submits (only while the PIN screen shows). On-screen ✕ clears all.
-- Unlocked: 1.45:1 open book, `/book/pic1.jpeg`–`pic9.jpeg`, **3D CSS page-flip** animation on Prev/Next (`FLIP_MS`), clicks ignored mid-flip.
+- Unlocked: 1.45:1 open book, `/book/pic1.jpeg`–`pic8.jpeg` (8 childhood photos), **3D CSS page-flip** animation on Prev/Next (`FLIP_MS`), clicks ignored mid-flip.
 - Still uses a whole-store destructure (`useElectricalStore()`) — fine for now.
 
 ### Switchboard — `src/components/Switchboard.jsx`
@@ -218,3 +218,5 @@ Short-term ideas offered: left-align the text (Vite's default `text-align: cente
 | 2026-11-28 | `465881c` | "room music, M/ESC key presses, todo list" — hidden YouTube "Daydream" room music (policy trade-offs noted above), speaker keycap + M key, press-down animation on M / Escape, "Figure out next session" checklist |
 | 2026-11-29 | `43246cd` | "build a hell lot on the monitor" — Live IST taskbar clock; **My Portfolio** window (Win95 `RetroWindow` with a title bar measured from the reference; retro site from `portfolio.js`: Home / About / Experience / Projects / Contact, working links + mailto form); touchpad/wheel + arrow-key scrolling inside the 3D monitor (`useScrollAssist`); Start menu + shut down / power-on cycle; one-line desktop icon labels; Khand (sidebar name Bold) + Amatic SC type system; contact info (email, LinkedIn, GitHub; Instagram added after); contact-form and sidebar-nav spacing matched to the reference |
 | 2026-11-29 | *"about me synced, photo, title"* | Site published at **saltedrasgulla.com** (Vercel, deploys from GitHub). `about-me.md` content file + sync workflow; About intro/now (Thapar, B.E. ECE, Noida, 2030); full-width About Me photo (`public/portfolio/about.png`); tighter resume box; Instagram link; grey/smaller "safe to turn off" text; page title "Vibhu Gupta" |
+| 2026-11-29 | `71e005f` | "icon removed" — blank (transparent) favicon, `public/favicon.svg` deleted |
+| 2026-11-29 | *"worked on book pics"* | Shelf book renamed **CHILDHOOD** (spine, hover tag, Koal line); book now 8 childhood photos (pic2 AC, pic3 teddy, pic4 bear, pic5 bro, pic6 all three, old pic6 → pic7, pic9 removed) |

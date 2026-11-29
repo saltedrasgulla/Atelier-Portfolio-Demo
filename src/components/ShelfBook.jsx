@@ -46,7 +46,7 @@ const NAVY = '#1e324d'
 const NAVY_DARK = '#0e1828'
 const GOLD = '#d8be85'
 const TITLE_COLOR = '#e8d8b0'
-const TITLE_TEXT = 'Semester 1'
+const TITLE_TEXT = 'CHILDHOOD'
 const TITLE_EM = 0.026 // font size on the spine, in meters
 // Self-hosted Amatic SC Bold, registered under its own name so the canvas
 // never silently falls back to Arial
@@ -383,7 +383,7 @@ export default function ShelfBook({ onOpen, onHoverChange, ...props }) {
           <mesh key={`foil-${y}`} geometry={geo.foil} material={m.gold} position={[0, y, 0]} />
         ))}
 
-        {/* Spine title: "Semester 1" */}
+        {/* Spine title: "CHILDHOOD" */}
         <mesh
           geometry={geo.title}
           material={m.title}

@@ -13,7 +13,6 @@ const PHOTOS = [
   '/book/pic6.jpeg',
   '/book/pic7.jpeg',
   '/book/pic8.jpeg',
-  '/book/pic9.jpeg',
 ]
 
 export default function SecretBookModal() {

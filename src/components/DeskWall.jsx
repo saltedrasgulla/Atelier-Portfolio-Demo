@@ -200,7 +200,7 @@ export default function DeskWall() {
         </mesh>
 
 
-        {/* --- SECRET BOOK "Semester 1" (Right Shelf Partition) --- */}
+        {/* --- SECRET BOOK "CHILDHOOD" (Right Shelf Partition) --- */}
         <ShelfBook
           position={[
             -(deskDepth / 2 - cupboardDepth / 2) + 0.02, // Slightly forward on the shelf
