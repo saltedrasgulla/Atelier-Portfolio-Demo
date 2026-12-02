@@ -18,7 +18,7 @@ import GhostCatHud from './components/GhostCatHud'
 import CatContextMenu from './components/CatContextMenu'
 import PhysicsLetters, { RoomColliders } from './components/PhysicsLetters'
 import { useElectricalStore } from './store/useElectricalStore'
-import { ROOM_TWIN, DEVELOPERS_DESK, CONTACT, CONTROLS } from './data/infoBoxes'
+import { ROOM_TWIN, DEVELOPERS_DESK, CONTACT, CONTROLS, SHOW_LOVE } from './data/infoBoxes'
 import ContactLinks from './components/ContactLinks'
 import ControlsList from './components/ControlsList'
 
@@ -37,6 +37,7 @@ export default function App() {
   const [isContactOpen, setIsContactOpen] = useState(false)
   const [isSpotifyOpen, setIsSpotifyOpen] = useState(false)
   const [isControlsOpen, setIsControlsOpen] = useState(false)
+  const [isLoveOpen, setIsLoveOpen] = useState(false)
 
   // OrbitControls stay off while focused AND while gliding back, so they never fight CameraRig
   const isCatPopped = useElectricalStore((s) => s.isCatPopped)
@@ -53,6 +54,7 @@ export default function App() {
         onOpenContact={() => setIsContactOpen(true)}
         onOpenSpotify={() => setIsSpotifyOpen(true)}
         onOpenControls={() => setIsControlsOpen(true)}
+        onOpenLove={() => setIsLoveOpen(true)}
       />
 
       {/* Modals */}
@@ -64,6 +66,7 @@ export default function App() {
       <InfoModal isOpen={isControlsOpen} onClose={() => setIsControlsOpen(false)} title={CONTROLS.title}>
         <ControlsList />
       </InfoModal>
+      <InfoModal isOpen={isLoveOpen} onClose={() => setIsLoveOpen(false)} {...SHOW_LOVE} />
       <SpotifyModal isOpen={isSpotifyOpen} onClose={() => setIsSpotifyOpen(false)} />
       <SecretBookModal />
       <DiaryModal />
@@ -115,7 +118,7 @@ export default function App() {
           <Physics gravity={[0, -9.81, 0]}>
             <RoomColliders />
             <PhysicsLetters />
-            {isCatPopped && <GhostCat paused={isInfoOpen || isDeskOpen || isContactOpen || isSpotifyOpen || isControlsOpen} />}
+            {isCatPopped && <GhostCat paused={isInfoOpen || isDeskOpen || isContactOpen || isSpotifyOpen || isControlsOpen || isLoveOpen} />}
           </Physics>
         </Suspense>
 

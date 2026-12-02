@@ -215,7 +215,7 @@ Bruno-Simon-style "saltedrasgulla" on top of the overhead cupboard (top y = 1.85
 - Not coordinated with `SpotifyModal`'s player (expects `public/music/*.mp3` files that aren't in the repo) — both could play at once.
 
 ### Sidebar / other modals — `Sidebar.jsx`, `InfoModal.jsx`, `SpotifyModal.jsx`
-Right-edge 72 px glass sidebar (`zIndex 100`), icon-only buttons top → bottom: explore.jpg → **Room Twin** box; bulb.jpg → **How to Explore** controls box (`ControlsList.jsx`, list lives in `CONTROLS` in `src/data/infoBoxes.js` — update it when a new interaction lands); music2.jpg → Spotify; profile.png → **Developer's Desk** box; mail.jpg → **Contact** box (`ContactLinks.jsx`). All box text lives in `src/data/infoBoxes.js`; `InfoModal` takes `title` / `paragraphs` / `children`. Explore/Tour toggle was removed (2026-12-02). Sidebar shows the NAVIGATION hover hint. Spotify polish still TODO. `src/components/demo.jsx` exists — purpose unknown, not referenced by us.
+Right-edge 72 px glass sidebar (`zIndex 100`), icon-only buttons top → bottom: cat.jpg → **Room Twin** box; wheel.jpg → **How to Explore** controls box (`ControlsList.jsx`, list lives in `CONTROLS` in `src/data/infoBoxes.js` — update it when a new interaction lands); headphones.jpg → Spotify; profile.png → **Developer's Desk** box; mail.jpg → **Contact** box (`ContactLinks.jsx`); heart.jpg → **Show Love** box (`SHOW_LOVE`, asks visitors to share the room). All box text lives in `src/data/infoBoxes.js`; `InfoModal` takes `title` / `paragraphs` / `children`. Explore/Tour toggle was removed (2026-12-02). Sidebar shows the NAVIGATION hover hint. Spotify polish still TODO. `src/components/demo.jsx` exists — purpose unknown, not referenced by us.
 
 ### Store — `src/store/useElectricalStore.jsx` (note: `.jsx`, not `.js`)
 Electrical (`taskLightOn`, `isFairyLightsOn`), book (`isBookOpen`), camera state machine, dialogue/hover state, `desktopActiveWindow`.
@@ -304,3 +304,4 @@ Short-term ideas offered: left-align the text (Vite's default `text-align: cente
 | 2026-12-02 | *(uncommitted)* | Book hover pull-out 15 → 45 mm. **Fairy string lights** on the cupboard front, right switch (replaces unused `ceilingFanOn`) |
 | 2026-12-02 | *(uncommitted)* | Window Wall made solid 80 mm (matches balcony door frame depth; frame flush outside) |
 | 2026-12-02 | *(uncommitted)* | Leather diary on the desk + DiaryModal (6 blank pages, iPad-PNG ready via `diaryPages.js`) |
+| 2026-12-02 | *(uncommitted)* | Sidebar: new **Show Love** button (`/heart.jpg`) under Contact → InfoModal asking visitors to share the room (text in `infoBoxes.js` `SHOW_LOVE`) |

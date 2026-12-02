@@ -28,6 +28,15 @@ export const CONTACT = {
   paragraphs: ["Say hi! I'd love to hear from you."],
 }
 
+// Sidebar button under Contact (heart.jpg)
+export const SHOW_LOVE = {
+  title: 'Show Love',
+  paragraphs: [
+    'Folks, engage! If you liked wandering around this room, share it with as many of your friends as you can.',
+    '💗',
+  ],
+}
+
 // Info (ⓘ) sidebar button: every control in the room. [what you do, what happens]
 export const CONTROLS = {
   title: 'How to Explore',

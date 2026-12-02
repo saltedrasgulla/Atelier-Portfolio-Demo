@@ -49,7 +49,7 @@ const NavButton = ({ icon, label, onClick, active }) => (
 
 // ... (keep btnStyle and NavButton exactly as they are)
 
-export default function Sidebar({ onOpenInfo, onOpenDesk, onOpenContact, onOpenSpotify, onOpenControls }) {
+export default function Sidebar({ onOpenInfo, onOpenDesk, onOpenContact, onOpenSpotify, onOpenControls, onOpenLove }) {
   const musicOn = false
   const setHoverHint = useElectricalStore((s) => s.setHoverHint)
   const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
@@ -86,11 +86,15 @@ export default function Sidebar({ onOpenInfo, onOpenDesk, onOpenContact, onOpenS
         {/* Hooked up to open the modal */}
         <NavButton
           icon={
-            <img 
-              src="/explore.jpg"
-              alt="Room Twin"
-              style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} 
-            />
+            // cat.jpg has lots of white around the face: clip to the circle and zoom in on
+            // the face (centred slightly up-left of the image centre) so it nearly fills it
+            <span style={{ display: 'block', width: '40px', height: '40px', borderRadius: '50%', overflow: 'hidden', background: '#fff' }}>
+              <img
+                src="/cat.jpg"
+                alt="Room Twin"
+                style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transform: 'scale(1.85)', transformOrigin: '47.5% 48%' }}
+              />
+            </span>
           }
          
           active={false}
@@ -101,7 +105,7 @@ export default function Sidebar({ onOpenInfo, onOpenDesk, onOpenContact, onOpenS
         <NavButton
           icon={
             <img
-              src="/bulb.jpg"
+              src="/wheel.jpg"
               alt="How to Explore"
               style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }}
             />
@@ -114,7 +118,7 @@ export default function Sidebar({ onOpenInfo, onOpenDesk, onOpenContact, onOpenS
         <NavButton
           icon={
             <img 
-              src="/music2.jpg" 
+              src="/headphones.jpg" 
               alt="Music" 
               style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} 
             />
@@ -147,6 +151,19 @@ export default function Sidebar({ onOpenInfo, onOpenDesk, onOpenContact, onOpenS
           }
           active={false}
           onClick={onOpenContact}
+        />
+
+        {/* Show Love: ask visitors to share the room */}
+        <NavButton
+          icon={
+            <img
+              src="/heart.jpg"
+              alt="Show Love"
+              style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }}
+            />
+          }
+          active={false}
+          onClick={onOpenLove}
         />
       </div>
 
