@@ -15,13 +15,6 @@ const PHOTOS = [
   '/book/pic8.jpeg',
 ]
 
-// Page paper: paper5 everywhere, except the first two pages use paper 10
-const PAPERS = ['/book/paper/paper5.jpg', '/book/paper/paper 10.jpg']
-const paperFor = (index) => (index < 2 ? PAPERS[1] : PAPERS[0])
-const PAPER_FALLBACK = '#cfa465' // shown until a texture loads
-const INK = '#3a2210' // sepia ink for the page labels
-const INK_HALO = '0 0 6px rgba(240, 214, 160, 0.75)' // keeps ink readable on the burnt corners
-
 export default function SecretBookModal() {
   const { isBookOpen, closeBook } = useElectricalStore()
   const [pin, setPin] = useState('')
@@ -58,12 +51,6 @@ export default function SecretBookModal() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [isBookOpen, unlocked, pin])
-
-  // Warm the paper textures while the PIN screen is up, so pages never flash in
-  useEffect(() => {
-    if (!isBookOpen) return
-    for (const src of PAPERS) new Image().src = encodeURI(src)
-  }, [isBookOpen])
 
   if (!isBookOpen) return null
 
@@ -250,8 +237,8 @@ export default function SecretBookModal() {
               width: 'min(72vw, 840px)',
               aspectRatio: '1.45 / 1',
               maxHeight: '78vh',
-              background: '#000000', // pure black cover (was navy, then dark brown)
-              borderRadius: '4px', // crisp hardcover corners
+              background: 'linear-gradient(145deg, #0f1a2c 0%, #070d18 100%)', // dark navy
+              borderRadius: 0, // sharp cover corners
               padding: '14px 16px',
               boxSizing: 'border-box',
               display: 'flex',
@@ -265,7 +252,7 @@ export default function SecretBookModal() {
                 width: '10px',
                 height: '100%',
                 background:
-                  'repeating-linear-gradient(to right, #a87a44 0px, #a87a44 1px, #d4ae74 2px, #94663a 3px)',
+                  'repeating-linear-gradient(to right, #d8c7a8 0px, #d8c7a8 1px, #efe2c8 2px, #c9b592 3px)',
                 borderRadius: '4px 0 0 4px',
                 boxShadow: 'inset 2px 0 4px rgba(0,0,0,0.25)',
               }}
@@ -280,7 +267,7 @@ export default function SecretBookModal() {
                 perspective: '2200px',
               }}
             >
-              {/* Left page (static) */}
+              {/* Left Cream Page (static) */}
               <Page
                 side="left"
                 index={leftIndex}
@@ -305,7 +292,7 @@ export default function SecretBookModal() {
                 }}
               />
 
-              {/* Right page (static) */}
+              {/* Right Cream Page (static) */}
               <Page
                 side="right"
                 index={rightIndex}
@@ -385,7 +372,7 @@ export default function SecretBookModal() {
                 width: '10px',
                 height: '100%',
                 background:
-                  'repeating-linear-gradient(to left, #a87a44 0px, #a87a44 1px, #d4ae74 2px, #94663a 3px)',
+                  'repeating-linear-gradient(to left, #d8c7a8 0px, #d8c7a8 1px, #efe2c8 2px, #c9b592 3px)',
                 borderRadius: '0 4px 4px 0',
                 boxShadow: 'inset -2px 0 4px rgba(0,0,0,0.25)',
               }}
@@ -432,32 +419,26 @@ function Page({ side, index, style, nav, shade }) {
   return (
     <div
       style={{
-        // Aged paper + a soft gutter shadow toward the spine
-        background: `linear-gradient(${isLeft ? 'to right' : 'to left'}, rgba(48, 26, 10, 0) 82%, rgba(48, 26, 10, 0.36) 100%), url("${encodeURI(paperFor(index))}") center / 100% 100% no-repeat, ${PAPER_FALLBACK}`,
+        background: `linear-gradient(${isLeft ? 'to right' : 'to left'}, #e8d8b9 0%, #f5ebd4 12%, #f7eed9 82%, #cbb896 100%)`,
         padding: '24px 26px',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        color: INK,
+        color: '#4a3d2d',
         fontFamily: 'Georgia, serif',
+        boxShadow: `inset ${isLeft ? 8 : -8}px 0 18px rgba(120, 95, 60, 0.14)`,
         overflow: 'hidden',
         boxSizing: 'border-box',
         minWidth: 0,
         ...style,
       }}
     >
-      <div style={{ fontSize: '13px', opacity: 0.8, textShadow: INK_HALO, textAlign: isLeft ? 'left' : 'right' }}>
+      <div style={{ fontSize: '13px', opacity: 0.6, textAlign: isLeft ? 'left' : 'right' }}>
         Page {index + 1}
       </div>
 
       <div style={photoFrameStyle}>
-        {photo && (
-          // Polaroid glued in at a slight tilt; the thick bottom strip takes a caption
-          <div style={{ ...polaroidStyle, transform: `rotate(${isLeft ? -1.2 : 1}deg)` }}>
-            <img src={photo} alt={`Memory ${index + 1}`} style={photoImgStyle} />
-            {CAPTIONS[index] && <div style={captionStyle}>{CAPTIONS[index]}</div>}
-          </div>
-        )}
+        {photo && <img src={photo} alt={`Memory ${index + 1}`} style={photoImgStyle} />}
       </div>
 
       {nav}
@@ -503,51 +484,17 @@ const photoFrameStyle = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  containerType: 'size', // lets the photo size itself to this box (cqw / cqh)
-}
-
-// Polaroid / scrapbook print: thin 6px sides + top, thick 34px bottom for a caption
-const POLAROID_BOTTOM = 34
-
-// Short handwritten captions under each photo (by page index); '' = none
-const CAPTIONS = ['RUDOLF READY', 'THANDI THANDI HAWA', '', '', '', '', '', '']
-
-const polaroidStyle = {
-  position: 'relative',
-  lineHeight: 0,
 }
 
 const photoImgStyle = {
-  display: 'block',
-  boxSizing: 'border-box',
-  maxWidth: '96cqw', // a little room so the tilted corners never clip
-  maxHeight: '96cqh',
+  maxWidth: '100%',
+  maxHeight: '100%',
   objectFit: 'contain',
-  borderRadius: 0, // sharp corners, like real printed photos
-  padding: `6px 6px ${POLAROID_BOTTOM}px`,
-  background: '#111111', // black polaroid frame
-  boxShadow: '0 6px 14px rgba(0, 0, 0, 0.35)',
+  borderRadius: '3px',
+  padding: '6px',
+  background: '#fdfaf3',
+  boxShadow: '0 4px 14px rgba(60, 42, 20, 0.28)',
 }
-
-const captionStyle = {
-  position: 'absolute',
-  left: '8px',
-  right: '8px',
-  bottom: 0,
-  height: `${POLAROID_BOTTOM}px`,
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  fontFamily: "'Amatic SC', cursive",
-  fontWeight: 700,
-  fontSize: '20px',
-  lineHeight: 1,
-  color: '#ffffff',
-  whiteSpace: 'nowrap',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-}
-
 
 function keyStyle(bg) {
   return {
@@ -570,17 +517,13 @@ function navBtnStyle(disabled) {
   return {
     background: 'transparent',
     border: 'none',
-    // Black Amatic SC caps; a soft light halo keeps it readable on darker paper
     color: '#000000',
-    textShadow: '0 0 6px rgba(240, 214, 160, 0.7)',
     fontFamily: "'Amatic SC', cursive",
     fontWeight: 700,
-    textTransform: 'uppercase',
-    letterSpacing: '1px',
-    fontSize: '22px',
+    fontSize: '24px',
     lineHeight: 1,
     cursor: disabled ? 'default' : 'pointer',
-    opacity: disabled ? 0.4 : 1,
+    opacity: disabled ? 0.3 : 1,
     padding: '4px 0',
   }
 }

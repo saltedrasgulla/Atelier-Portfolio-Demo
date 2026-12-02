@@ -21,7 +21,7 @@
 ---
 
 ## 3. Directory & Asset Conventions
-- `public/book/` — Contains `pic1.jpeg` through `pic8.jpeg` (note: `.jpeg`, not `.jpg`), and `paper/` (the book's page paper: `paper5.jpg` on every page).
+- `public/book/` — Contains `pic1.jpeg` through `pic8.jpeg` (note: `.jpeg`, not `.jpg`). `paper/` holds paper-texture images from a rejected restyle — not used.
 - `public/fonts/` — Self-hosted fonts (`AmaticSC-Bold.ttf`, `AmaticSC-Regular.ttf`, used by the shelf-book spine). Web fonts (Amatic SC, JetBrains Mono, Nunito) load from Google Fonts in `index.html`.
 - `public/models/` — Final web-ready `.glb` 3D assets.
 - `public/` — Textures & static images (`poster.jpg`, `wallpaper.jpg`, `profile.png`, `music.jpg`, etc.).
@@ -45,7 +45,7 @@
 - `src/components/PhysicsLetters.jsx` — Rapier physics letters "saltedrasgulla" (Yanone Kaffeesatz Bold, TTFLoader → TextGeometry) standing on the overhead cupboard top; hover wobbles, click knocks them off, the ghost cat's kinematic ball collider scatters them, **R** glides them back. Also exports `RoomColliders` (invisible floor/walls/ceiling/desk/cupboard). Both mounted inside `<Suspense><Physics>` in `App.jsx`, with `GhostCat`.
 - `src/components/SecretBookModal.jsx` — 2D overlay triggered by clicking the shelf book.
   - **PIN Screen:** Translucent dark glass keypad in Amatic SC (temporary), PIN `2580`, physical keyboard input (digits, Backspace, Enter).
-  - **Unlocked State:** Realistic `1.45:1` open book spread with pure black cover, aged-paper pages (`public/book/paper/paper5.jpg`), stacked paper edges, 3D page-flip animation, Prev/Next through `/book/pic1.jpeg`–`pic8.jpeg`.
+  - **Unlocked State:** Realistic `1.45:1` open book spread with navy cover, cream pages, white photo borders, "Page N" labels, stacked paper edges, 3D page-flip animation, Prev/Next through `/book/pic1.jpeg`–`pic8.jpeg`.
 
 ---
 
@@ -72,5 +72,5 @@
 - Keep 2D overlays/modals outside `<Canvas>` in `App.jsx` and sync 3D click triggers via Zustand (`useElectricalStore`).
 - Run `npm run build` after multi-file edits to verify there are zero Vite or ESLint errors.
 - Read Zustand with selectors (`useElectricalStore((s) => s.x)`) in 3D components — whole-store reads re-render the scene on every hover/dialogue change.
-- Don't commit or push unless Vibhu asks; Vibhu picks the commit message.
+- Don't commit or push unless Vibhu asks; Vibhu picks the commit message, used exactly as given — **no `Co-Authored-By: Claude` or any other attribution line**.
 - Keep `NOTES.md` up to date (element sections, rejected ideas, session log).
