@@ -25,7 +25,7 @@
 - `public/fonts/` — Self-hosted fonts (`AmaticSC-Bold.ttf`, `AmaticSC-Regular.ttf`, used by the shelf-book spine). Web fonts (Amatic SC, JetBrains Mono, Nunito) load from Google Fonts in `index.html`.
 - `public/models/` — Final web-ready `.glb` 3D assets.
 - `public/` — Textures & static images (`poster.jpg`, `wallpaper.jpg`, `profile.png`, `music.jpg`, etc.).
-- `src/store/useElectricalStore.jsx` (note `.jsx`) — Global Zustand store: electrical states (`taskLightOn`, `ceilingFanOn`), book modal (`isBookOpen`), monitor camera state machine (`cameraMode`: `ROOM` | `MONITOR_FOCUS`, `isTransitioningBack`), dialogue/hover-hint state, `desktopActiveWindow`.
+- `src/store/useElectricalStore.jsx` (note `.jsx`) — Global Zustand store: electrical states (`taskLightOn`, `isFairyLightsOn`), book modal (`isBookOpen`), monitor camera state machine (`cameraMode`: `ROOM` | `MONITOR_FOCUS`, `isTransitioningBack`), dialogue/hover-hint state, `desktopActiveWindow`.
 - `src/data/dialogues.js` — All Leo / Mr. Koal banter lines, speaker colours and hover hints (edit text here, not in components).
 
 ---
@@ -34,11 +34,12 @@
 - `src/App.jsx` — Main `<Canvas>`, lighting, `<OrbitControls>` (disabled during monitor focus/return), `<CameraRig>`, `<Sidebar>`, `<DialogueBox>`, `<MonitorExitHud>`, and 2D modals (`InfoModal`, `SpotifyModal`, `SecretBookModal`).
 - `src/components/Room.jsx` — Base room shell (floor, walls, lighting) composing `DeskWall`, `WindowPanel` and `EntranceDoor`.
 - `src/components/EntranceDoor.jsx` — Entrance Wall (200 mm solid, room face z = 3.40) + green "EE 305" door directly opposite the balcony door (720 × 1850 × 40 mm leaf, frame top 1918, set 60 mm back from the room face); click to swing open.
-- `src/components/DeskWall.jsx` — CAD-accurate desk (`0.90m` width, `0.60m` depth, `0.75m` height, `0.035m` `topThickness`), pinboard (`pinboardGrey`), overhead 2-partition hollow cupboard (`cupboardDepth: 0.30`, `cupboardH: 0.30`), under-cabinet task light, `<Switchboard />`, `<Monitor />`, and `<ShelfBook />` in the right cupboard partition.
-- `src/components/ShelfBook.jsx` — Realistic navy hardcover "CHILDHOOD" (childhood photos) (multi-part covers, flat-ish spine, page block, Amatic SC spine title, hover pull-out); click opens the PIN screen.
+- `src/components/DeskWall.jsx` — CAD-accurate desk (`0.90m` width, `0.60m` depth, `0.75m` height, `0.035m` `topThickness`), pinboard (`pinboardGrey`), overhead 2-partition hollow cupboard (`cupboardDepth: 0.30`, `cupboardH: 0.30`), under-cabinet task light, `<Switchboard />`, `<Monitor />`, and three numbered `<ShelfBook />`s in the right cupboard partition.
+- `src/components/FairyLights.jsx` — Warm fairy string lights draped over the cupboard front (black wire tube, instanced sockets/bulbs, additive halo points, 3 low warm point lights); right switch toggles `isFairyLightsOn`.
+- `src/components/ShelfBook.jsx` + `src/data/books.js` — Realistic hardcovers (multi-part covers, flat-ish spine, page block, Amatic SC spine title, hover pull-out), **numbered**: left → right from the room: **Book 1** navy "CHILDHOOD" (PIN → childhood photos), **Book 2** orange (blank, no PIN), **Book 3** red (blank, no PIN). `openBook(id)` → `SecretBookModal` opens that book.
 - `src/components/CameraRig.jsx` + `MonitorExitHud.jsx` + `monitorConfig.js` — In-world camera zoom into the monitor (click → focus glide, return glide; no hover lean) and the ESC keycap exit button.
 - `src/components/DialogueBox.jsx` — Top-right Leo / Mr. Koal banter box with typewriter text + permanent hover-hint line.
-- `src/components/Switchboard.jsx` — Modular North-West style faceplate with 3-pin sockets and 2 clickable `RockerSwitch` toggles (task light & ceiling fan). Tilt logic: `rotation={[isOn ? 0.15 : -0.15, 0, 0]}`.
+- `src/components/Switchboard.jsx` — Modular North-West style faceplate with 3-pin sockets and 2 clickable `RockerSwitch` toggles (left: task light, right: fairy lights). Tilt logic: `rotation={[isOn ? 0.15 : -0.15, 0, 0]}`.
 - `src/components/WindowPanel.jsx` — CAD-accurate left balcony door (`0.80m` frame, `0.72m x 2.45m` white door leaf, `0.66m` transom glass), `0.06m` gap, and right multi-pane window unit (`1.35m x 1.60m`, sill at `0.85m`).
 - `src/components/Monitor.jsx` & `DesktopOS.jsx` — 3D monitor with embedded HTML desktop (`<Html transform occlude="blending">`, rendered at 2× for sharpness); only interactive once zoomed in.
 - `src/components/GhostCat.jsx` + `ghostCatArt.js` + `GhostCatHud.jsx` — Ghost cat easter egg: right-click the wallpaper cat on the monitor (room view or zoomed in) → `CatContextMenu.jsx` → Pop; it flies around the room (arrows + W/S), with eye gestures and a scared pose. Must fit a 6 × 6 × 8 inch box. Store: `isCatPopped`, `startleCat`.

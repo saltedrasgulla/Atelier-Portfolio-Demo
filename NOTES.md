@@ -61,12 +61,28 @@ CAD-accurate desk, backing ply, pinboard, task-light box (5 spot lights when `ta
 - Reads the store **with selectors** (`useElectricalStore((s) => s.x)`), not a whole-store destructure — otherwise every hover-hint change re-renders the whole desk + monitor.
 - Passes a `rotation` prop to `<Monitor>`, but `Monitor` **ignores it** (only uses `position`). The real monitor angle is inside `Monitor.jsx`.
 
-### Secret book on the shelf — `src/components/ShelfBook.jsx`
+### Fairy string lights — `src/components/FairyLights.jsx`
+Warm mini-bulb string draped over the overhead cupboard front (from Vibhu's cozy-bookshelf reference). **Right switchboard rocker** toggles it (`isFairyLightsOn`, default ON).
+- Mounted in DeskWall's desk-local group; gets the cupboard dims as props (`frontX`, `bottomY`, `height`, `halfWidth`, `ply`), no duplicated constants.
+- Path: `CatmullRomCurve3` (centripetal) starting part-way down the left side → top front edge with a gentle dip per cubby → down the right side → bottom edge sagging just below the lip → slack tail round the left side panel toward the wall. Wire 8 mm in front of the wood, `TubeGeometry` r = 2 mm, `#141414`.
+- 26 bulbs at even arc length: dark sockets + capsule bulbs as two `instancedMesh`es (seeded jitter, point out/down at varied angles). Halos = one additive `points` draw with a canvas radial-gradient texture; per-bulb breathing via vertex colours.
+- 3 warm `pointLight`s (left cubby, right cubby, under the bottom edge), **always mounted** (toggling the light count recompiles shaders), intensity faded ~0.15 s. Physical units: 0.45–0.7 washed the cupboard out → `LIGHT_INTENSITY = [0.09, 0.09, 0.07]`.
+- Lint: per-frame changes go through refs (`bulbsRef.material`, `haloRef`), never the memoised `data` (react-hooks/immutability).
+
+### Shelf books (numbered) — `src/components/ShelfBook.jsx` + `src/data/books.js`
+**Refer to them by number.** Three identical-style hardcovers side by side in the right cupboard partition, all defined in `src/data/books.js` (colours, spine title, PIN, photos, page count, `zOffset` along the shelf):
+Order on the shelf, **left → right from the room: blue, orange, red** (Vibhu's pick). Middle slot is z = −0.32 (desk-local), books 0.038 apart.
+- **Book 1**: blue `#4D5E8A` "CHILDHOOD" (PIN `2580`, 8 childhood photos), **left** (+Z).
+- **Book 2**: orange `#D85B0A` "BYSHAS" (white spine title), blank (8 blank pages), no PIN, **middle**.
+- **Book 3**: red `#A11A23` "ARTS" (white spine title), blank, no PIN, **right** (−Z).
+- Gold foil spine rules removed from all three (Vibhu, 2026-12-02); cover frames and raised bands stay. Blank books have no hover hint and no Koal dialogue. Store: `openBook(id)` sets `openBookId`; `SecretBookModal` reads it, skips the keypad when `pin` is null, uses the book's `modalCover` gradient and `photos` (missing photo = blank page).
+
+Book 1 detail:
 Realistic upright hardcover titled **"CHILDHOOD"** (childhood photos), right cupboard partition, spine facing the room (+X).
 - Footprint 0.16 × 0.20 × 0.036 m; local origin = base centre, placed at `cupboardBottomY + cupboardPly` (flush on the shelf).
 - Front/back 3 mm boards, 3.5 mm overhang, **nearly flat spine** (shallow arc, `SPINE_BULGE = 0.0025`, Vibhu didn't want a round spine), square-backed page block with procedural paper-line `CanvasTexture`s, navy `#1e324d` woven bookcloth (procedural bump/roughness), gold foil frame/bands, hinge grooves.
 - Spine title drawn on a canvas in **Amatic SC Bold**, loaded from the self-hosted `public/fonts/AmaticSC-Bold.ttf` via the `FontFace` API (Google-CSS loading caused an Arial fallback race). Size: `TITLE_EM`.
-- Hover slides it 15 mm out (`useFrame` damping on an inner group so parent re-renders don't snap it). Props: `onOpen`, `onHoverChange`.
+- Hover slides it 45 mm out (`HOVER_PULL`, was 15 mm — too subtle) (`useFrame` damping on an inner group so parent re-renders don't snap it). Props: `book` (entry from books.js), `onOpen`, `onHoverChange`.
 - Textures/geometries/materials disposed on unmount.
 
 ### PIN screen + photo book — `src/components/SecretBookModal.jsx`
@@ -80,7 +96,7 @@ Realistic upright hardcover titled **"CHILDHOOD"** (childhood photos), right cup
 - Still uses a whole-store destructure (`useElectricalStore()`) — fine for now.
 
 ### Switchboard — `src/components/Switchboard.jsx`
-Faceplate, 2 sockets, 2 `RockerSwitch` toggles (task light, ceiling fan). Tilt `isOn ? 0.15 : -0.15`.
+Faceplate, 2 sockets, 2 `RockerSwitch` toggles: left = task light (`taskLightOn`), right = **fairy lights** (`isFairyLightsOn`, replaced the unused `ceilingFanOn`). Tilt `isOn ? 0.15 : -0.15`.
 - Faceplate group shows the SWITCHBOARD hover hint; toggling triggers the `switchboard` banter.
 - Rocker `onPointerOver` intentionally does **not** stopPropagation (so the faceplate hint shows when landing directly on a rocker).
 
@@ -103,7 +119,7 @@ The black cat from the desktop wallpaper pops out of the monitor and flies aroun
 - **Emerge:** waits for the camera glide to finish, then slides 0.4 m out of the screen (anchor `MONITOR_SCREEN_ANCHOR`, its +Z) over 0.6 s with an ease-out-back scale pop.
 - **Fly:** arrow keys = horizontal, **relative to the camera** (↑ = away from you); **W / S** = up / down. Damped velocity (`DAMPING`), sway tilt toward travel, mirrors to face its direction, sine bob. Clamped inside the room with ~0.2 m padding; it's a ghost so it passes through furniture. Paused (keys ignored) while zoomed into the monitor, during the camera glide, with the book / Info / Spotify modals open, or while typing in an input.
 - **Size:** must fit a **6 × 6 × 8 inch** box (Vibhu's rule). Canvas art on a 0.235 m billboard plane: sitting ≈ 12 × 19.5 cm, scared ≈ 19.5 × 13.5 cm.
-- **Art (`ghostCatArt.js`, procedural canvas, no image files):** sitting cat from Vibhu's 2nd reference pic; scared = puffed/spiky/arched pose from the 3rd. Eye gestures: `normal`, `blink` (random every 2.5–5.5 s), `bored` (flat half lids, after 12 s idle), `angry` (slanted lids + red 💢 mark, when it bumps a wall), `love` (heart eyes, click it — plays `catPet`). **Scared** pose + shake + hop when a switch is flipped or a door opens (`startleCat()` in the store; doors call it, GhostCat also watches `taskLightOn` / `ceilingFanOn`).
+- **Art (`ghostCatArt.js`, procedural canvas, no image files):** sitting cat from Vibhu's 2nd reference pic; scared = puffed/spiky/arched pose from the 3rd. Eye gestures: `normal`, `blink` (random every 2.5–5.5 s), `bored` (flat half lids, after 12 s idle), `angry` (slanted lids + red 💢 mark, when it bumps a wall), `love` (heart eyes, click it — plays `catPet`). **Scared** pose + shake + hop when a switch is flipped or a door opens (`startleCat()` in the store; doors call it, GhostCat also watches `taskLightOn` / `isFairyLightsOn`).
 - Ghostly look: 0.88 opacity, pale outer glow baked into the texture, additive breathing halo, faint `pointLight`.
 - HUD pill (bottom centre) with the keys while it's out. **z-index ≥ 1000** — at 30 it was hidden under the 3D layer.
 - Store: `isCatPopped`, `popCat`, `returnCat`, `catStartleSeq`, `startleCat`. Hover hint `cat`.
@@ -111,7 +127,7 @@ The black cat from the desktop wallpaper pops out of the monitor and flies aroun
 - Ideas not built yet: the cat flying back into the screen on Call Cat Back (it just disappears), more moods (e.g. scared in the dark when both lights are off).
 
 ### Ceiling — `Room.jsx`
-Plain plane at y = 2.90 covering the room (x 0 → 2.67, z 0 → 3.40), same `wallColor`. **Faces down only** (FrontSide) so orbiting above the room still looks in. The ceiling fan goes on it later (switch already exists: `ceilingFanOn`).
+Plain plane at y = 2.90 covering the room (x 0 → 2.67, z 0 → 3.40), same `wallColor`. **Faces down only** (FrontSide) so orbiting above the room still looks in. A ceiling fan could go on it later (its old switch now drives the fairy lights).
 
 ### Entrance wall + door ("EE 305") — `src/components/EntranceDoor.jsx` (wall + door), wired in `Room.jsx`
 Built from Vibhu's photos + AutoCAD (2026-12-01):
@@ -158,6 +174,7 @@ Top-right, flush against the sidebar (`right: 72px`), above modals (`zIndex 1100
 ### "My Portfolio" window — `os/RetroWindow.jsx`, `os/PortfolioWindow.jsx`, `data/portfolio.js`
 Folder icon **My Portfolio** on the monitor desktop opens a Windows-95-style window containing a retro personal-site layout (inspired by the *layout* of henryheffernan.com — our own name/content/fonts, not his).
 - **All content lives in `src/data/portfolio.js`**: name, role, window title, resume URL, email, socials, About intro/sections/figures, Experience entries, Projects categories (Software / Music / Art) + items, Contact intro. Placeholders are in `[brackets]`; empty URLs/emails show a "coming soon" note in the window's **status bar** (3 s) instead of breaking.
+- **Contact page social squares** (top-right, bevelled `.pf-square`) show Vibhu's hand-drawn icons `public/github.jpg`, `linkedn.jpg` (sic), `instagram.jpg` via `icon` + `zoom` on each `socials` entry: the image is clipped to 22 px and scaled up to hide the padding around the drawing. Falls back to the `short` text if `icon` is missing.
 - Pages: **Home** (big name + ABOUT/EXPERIENCE/PROJECTS/CONTACT) → inner pages with a left sidebar (○ marks the active page; PROJECTS expands to SOFTWARE/MUSIC/ART). Only the content column scrolls.
 - **Sidebar nav matches the reference** (measured, as fractions of window width): letters ≈ 0.012 (`.pf-nav.pf-side` = 10.75 px; Home's centred links keep 12 px), row pitch ≈ 0.049 (15 px gaps ≈ 30 px rows), nav starts 34 px below the name block; sub-links 9.5 px.
 - **Contact form spacing matches the reference** (measured as fractions of the input width): label→box ≈ 0.01, input height ≈ 0.041, box→next label ≈ 0.030, message box ≈ 0.20 (6 rows); Send button same height as inputs; note lines tight. Done with a `field()` wrapper + explicit line-heights (`index.css`'s inherited ~26 px line-height was the cause).
@@ -192,7 +209,7 @@ Bruno-Simon-style "saltedrasgulla" on top of the overhead cupboard (top y = 1.85
 Right-edge 72 px glass sidebar (`zIndex 100`), icon-only buttons top → bottom: explore.jpg → **Room Twin** box; bulb.jpg → **How to Explore** controls box (`ControlsList.jsx`, list lives in `CONTROLS` in `src/data/infoBoxes.js` — update it when a new interaction lands); music2.jpg → Spotify; profile.png → **Developer's Desk** box; mail.jpg → **Contact** box (`ContactLinks.jsx`). All box text lives in `src/data/infoBoxes.js`; `InfoModal` takes `title` / `paragraphs` / `children`. Explore/Tour toggle was removed (2026-12-02). Sidebar shows the NAVIGATION hover hint. Spotify polish still TODO. `src/components/demo.jsx` exists — purpose unknown, not referenced by us.
 
 ### Store — `src/store/useElectricalStore.jsx` (note: `.jsx`, not `.js`)
-Electrical (`taskLightOn`, `ceilingFanOn`), book (`isBookOpen`), camera state machine, dialogue/hover state, `desktopActiveWindow`.
+Electrical (`taskLightOn`, `isFairyLightsOn`), book (`isBookOpen`), camera state machine, dialogue/hover state, `desktopActiveWindow`.
 
 ### Fonts
 - Google Fonts in `index.html`: Amatic SC 400/700, Khand 400/700 (portfolio names/titles; 700 = sidebar name), IBM Plex Serif 400/600/700 (portfolio window body), JetBrains Mono 400/600 (unused), Nunito 600/700 (dialogue card).
@@ -269,4 +286,10 @@ Short-term ideas offered: left-align the text (Vite's default `text-align: cente
 | 2026-12-02 | `94e873e` "heck lot of more work done" | Cupboard letters → SALTEDRASGULLA all caps, Yanone Kaffeesatz Bold, black faces / ivory sides, thicker + spaced; door sign back to "No Muggles" on dark walnut, ivory text; cat lines removed from How to Explore; sidebar icons explore.jpg (Room Twin) + bulb.jpg (How to Explore); **dialogue box starts minimised**; **music defaults ON** (starts on first click / key press) |
 | 2026-12-02 | `94e873e` "heck lot of more work done" | New default camera: `[3.1, 1.25, 1.7]` → target `[0, 1.05, 1.7]` (was `[2.2, 1.15, 0.89]` → `[0, 0.95, 0.89]`, leaned toward the balcony). Desk centred, both doors equally visible |
 | 2026-12-02 | `94e873e` "heck lot of more work done" | Default camera again, matched to Vibhu's screenshot: `[2.75, 1.68, 1.86]` → target `[0, 1.12, 1.73]` (closer + higher than `[3.1, 1.25, 1.7]`). Cupboard letters: translucent (opacity 0.6), 1.3x size, tighter in-word spacing |
-| 2026-12-02 | *(uncommitted)* | Book modal reverted to the `eee74d1` look (navy cover, cream pages, white photo borders) — paper/polaroid restyle rejected. No more Co-Authored-By lines in commits |
+| 2026-12-02 | `2b175e2` "book back to normal" | Book modal reverted to the `eee74d1` look (navy cover, cream pages, white photo borders) — paper/polaroid restyle rejected. No more Co-Authored-By lines in commits |
+| 2026-12-02 | *(uncommitted)* | OS Contact page: GH / in / IG squares now show the hand-drawn github / linkedin / instagram icon images |
+| 2026-12-02 | *(uncommitted)* | Shelf books numbered: Book 1 CHILDHOOD (navy, PIN) + new **Book 2** (orange, right) and **Book 3** (red, left): same style, blank pages, no PIN. Data in `src/data/books.js` |
+| 2026-12-02 | *(uncommitted)* | Shelf order changed to blue · orange · red, left → right (Book 1 · 2 · 3) |
+| 2026-12-02 | *(uncommitted)* | Book colours set by Vibhu: blue `#4D5E8A`, orange `#D85B0A`, red `#A11A23` (shelf cloth + open-book covers) |
+| 2026-12-02 | *(uncommitted)* | Gold spine rules removed; Book 2 spine "BYSHAS", Book 3 "ARTS" in white Amatic SC Bold |
+| 2026-12-02 | *(uncommitted)* | Book hover pull-out 15 → 45 mm. **Fairy string lights** on the cupboard front, right switch (replaces unused `ceilingFanOn`) |

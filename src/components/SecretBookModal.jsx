@@ -1,24 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useElectricalStore } from '../store/useElectricalStore'
+import { BOOKS } from '../data/books'
 
-const CORRECT_PIN = '2580'
-
-// Update extensions (.jpg / .png / .webp) if needed
-const PHOTOS = [
-  '/book/pic1.jpeg',
-  '/book/pic2.jpeg',
-  '/book/pic3.jpeg',
-  '/book/pic4.jpeg',
-  '/book/pic5.jpeg',
-  '/book/pic6.jpeg',
-  '/book/pic7.jpeg',
-  '/book/pic8.jpeg',
-]
-
+// Opens whichever shelf book was clicked (src/data/books.js). Books with a PIN
+// (Book 1) show the keypad first; the others open straight to their pages.
 export default function SecretBookModal() {
-  const { isBookOpen, closeBook } = useElectricalStore()
+  const isBookOpen = useElectricalStore((s) => s.isBookOpen)
+  const openBookId = useElectricalStore((s) => s.openBookId)
+  const closeBook = useElectricalStore((s) => s.closeBook)
+  const book = BOOKS[openBookId] ?? BOOKS[1]
   const [pin, setPin] = useState('')
-  const [unlocked, setUnlocked] = useState(false)
+  const [pinOk, setPinOk] = useState(false)
+  const unlocked = pinOk || !book.pin
   const [error, setError] = useState(false)
   const [page, setPage] = useState(0)
   const [flip, setFlip] = useState(null) // { dir: 'next' | 'prev', frontIndex, backIndex }
@@ -39,8 +32,8 @@ export default function SecretBookModal() {
       } else if (e.key === 'Enter') {
         // preventDefault also stops Enter from "clicking" a focused keypad button
         e.preventDefault()
-        if (pin === CORRECT_PIN) {
-          setUnlocked(true)
+        if (pin === book.pin) {
+          setPinOk(true)
           setError(false)
         } else {
           setError(true)
@@ -50,11 +43,11 @@ export default function SecretBookModal() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [isBookOpen, unlocked, pin])
+  }, [isBookOpen, unlocked, pin, book.pin])
 
   if (!isBookOpen) return null
 
-  const totalSpreads = Math.ceil(PHOTOS.length / 2)
+  const totalSpreads = Math.ceil(Math.max(book.pageCount, book.photos.length) / 2)
   const isNext = flip?.dir === 'next'
   const canPrev = !flip && page > 0
   const canNext = !flip && page < totalSpreads - 1
@@ -92,8 +85,8 @@ export default function SecretBookModal() {
   }
 
   const handleSubmit = () => {
-    if (pin === CORRECT_PIN) {
-      setUnlocked(true)
+    if (pin === book.pin) {
+      setPinOk(true)
       setError(false)
     } else {
       setError(true)
@@ -103,7 +96,7 @@ export default function SecretBookModal() {
 
   const handleClose = () => {
     setPin('')
-    setUnlocked(false)
+    setPinOk(false)
     setError(false)
     setPage(0)
     setFlip(null)
@@ -237,7 +230,7 @@ export default function SecretBookModal() {
               width: 'min(72vw, 840px)',
               aspectRatio: '1.45 / 1',
               maxHeight: '78vh',
-              background: 'linear-gradient(145deg, #0f1a2c 0%, #070d18 100%)', // dark navy
+              background: book.modalCover, // per-book cover colour
               borderRadius: 0, // sharp cover corners
               padding: '14px 16px',
               boxSizing: 'border-box',
@@ -269,6 +262,7 @@ export default function SecretBookModal() {
             >
               {/* Left Cream Page (static) */}
               <Page
+                photos={book.photos}
                 side="left"
                 index={leftIndex}
                 style={{ flex: 1 }}
@@ -294,6 +288,7 @@ export default function SecretBookModal() {
 
               {/* Right Cream Page (static) */}
               <Page
+                photos={book.photos}
                 side="right"
                 index={rightIndex}
                 style={{ flex: 1 }}
@@ -347,6 +342,7 @@ export default function SecretBookModal() {
                   >
                     {/* Front face: the page currently being lifted */}
                     <Page
+                      photos={book.photos}
                       side={isNext ? 'right' : 'left'}
                       index={flip.frontIndex}
                       style={faceStyle}
@@ -355,6 +351,7 @@ export default function SecretBookModal() {
                     />
                     {/* Back face: the page that lands on the other side */}
                     <Page
+                      photos={book.photos}
                       side={isNext ? 'left' : 'right'}
                       index={flip.backIndex}
                       style={{ ...faceStyle, transform: 'rotateY(180deg)' }}
@@ -413,9 +410,9 @@ const faceStyle = {
   WebkitBackfaceVisibility: 'hidden',
 }
 
-function Page({ side, index, style, nav, shade }) {
+function Page({ photos, side, index, style, nav, shade }) {
   const isLeft = side === 'left'
-  const photo = PHOTOS[index]
+  const photo = photos[index] // undefined → blank page
   return (
     <div
       style={{

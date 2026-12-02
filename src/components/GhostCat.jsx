@@ -151,7 +151,7 @@ export default function GhostCat({ paused = false }) {
       useElectricalStore.subscribe((st, prev) => {
         if (
           st.taskLightOn !== prev.taskLightOn ||
-          st.ceilingFanOn !== prev.ceilingFanOn ||
+          st.isFairyLightsOn !== prev.isFairyLightsOn ||
           st.catStartleSeq !== prev.catStartleSeq
         ) {
           sim.current.startle = true

@@ -35,7 +35,7 @@ export const CONTROLS = {
     ['Drag / scroll', 'Look around the room and zoom in or out'],
     ['Click the monitor', 'Zoom into the desktop and use it'],
     ['Esc', 'Leave the monitor and go back to the room'],
-    ['Click the switchboard rockers', 'Turn the desk light and the ceiling fan on / off'],
+    ['Click the switchboard rockers', 'Left: desk light · Right: fairy lights on the shelf'],
     ['Click the book in the cupboard', 'Open the CHILDHOOD photo book (needs a PIN)'],
     ['Click the balcony door handle', 'Swing the balcony door open / shut'],
     ['Click the EE 305 door', 'Swing the entrance door open / shut'],

@@ -64,8 +64,8 @@ function RockerSwitch({ position, isOn, onToggle }) {
 export default function Switchboard({ position = [0, 0, 0], rotation = [0, 0, 0] }) {
   const taskLightOn = useElectricalStore((s) => s.taskLightOn)
   const toggleTaskLight = useElectricalStore((s) => s.toggleTaskLight)
-  const ceilingFanOn = useElectricalStore((s) => s.ceilingFanOn)
-  const toggleCeilingFan = useElectricalStore((s) => s.toggleCeilingFan)
+  const isFairyLightsOn = useElectricalStore((s) => s.isFairyLightsOn)
+  const toggleFairyLights = useElectricalStore((s) => s.toggleFairyLights)
   const setHoverHint = useElectricalStore((s) => s.setHoverHint)
   const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
   const triggerDialogue = useElectricalStore((s) => s.triggerDialogue)
@@ -118,12 +118,12 @@ export default function Switchboard({ position = [0, 0, 0], rotation = [0, 0, 0]
         }}
       />
 
-      {/* Switch 2 (Right key: Ceiling Fan / Main Light) */}
+      {/* Switch 2 (Right key: fairy lights on the overhead cupboard) */}
       <RockerSwitch
         position={[0.014, 0, 0.005]}
-        isOn={ceilingFanOn}
+        isOn={isFairyLightsOn}
         onToggle={() => {
-          toggleCeilingFan()
+          toggleFairyLights()
           triggerDialogue('switchboard')
         }}
       />

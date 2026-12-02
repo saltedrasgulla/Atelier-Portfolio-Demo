@@ -2,6 +2,8 @@ import Switchboard from './Switchboard'
 import { useElectricalStore } from '../store/useElectricalStore'
 import Monitor from './Monitor'
 import ShelfBook from './ShelfBook'
+import FairyLights from './FairyLights'
+import { BOOKS } from '../data/books'
 import { HOVER_HINTS } from '../data/dialogues'
 
 export default function DeskWall() {
@@ -200,21 +202,38 @@ export default function DeskWall() {
         </mesh>
 
 
-        {/* --- SECRET BOOK "CHILDHOOD" (Right Shelf Partition) --- */}
-        <ShelfBook
-          position={[
-            -(deskDepth / 2 - cupboardDepth / 2) + 0.02, // Slightly forward on the shelf
-            cupboardBottomY + cupboardPly,               // Book origin is its base → flush on the shelf floor
-            -0.32                                        // Right partition (-Z side)
-          ]}
-          onOpen={() => {
-            openBook()
-            triggerDialogue('book')
-          }}
-          onHoverChange={(isHovering) =>
-            isHovering ? setHoverHint(HOVER_HINTS.book) : clearHoverHint(HOVER_HINTS.book)
-          }
+        {/* --- FAIRY STRING LIGHTS draped across the cupboard front (right switch) --- */}
+        <FairyLights
+          frontX={-(deskDepth / 2 - cupboardDepth / 2) + cupboardDepth / 2}
+          bottomY={cupboardBottomY}
+          height={cupboardH}
+          halfWidth={deskWidth / 2}
+          ply={cupboardPly}
         />
+
+        {/* --- SHELF BOOKS (Right Shelf Partition), numbered — see src/data/books.js ---
+            Left → right from the room: Book 1 "CHILDHOOD" (blue, PIN), Book 2 (orange), Book 3 (red) */}
+        {Object.values(BOOKS).map((book) => (
+          <ShelfBook
+            key={book.id}
+            book={book}
+            position={[
+              -(deskDepth / 2 - cupboardDepth / 2) + 0.02, // Slightly forward on the shelf
+              cupboardBottomY + cupboardPly,               // Book origin is its base → flush on the shelf floor
+              -0.32 + book.zOffset                         // Right partition (-Z side)
+            ]}
+            onOpen={() => {
+              openBook(book.id)
+              if (book.id === 1) triggerDialogue('book')
+            }}
+            onHoverChange={
+              book.id === 1
+                ? (isHovering) =>
+                    isHovering ? setHoverHint(HOVER_HINTS.book) : clearHoverHint(HOVER_HINTS.book)
+                : undefined
+            }
+          />
+        ))}
 
 
 

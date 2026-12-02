@@ -12,15 +12,17 @@ export const useElectricalStore = create((set) => ({
   taskLightOn: true,
   toggleTaskLight: () => set((state) => ({ taskLightOn: !state.taskLightOn })),
 
-  // Switch 2: Ceiling fan / overhead light
-  ceilingFanOn: false,
-  toggleCeilingFan: () => set((state) => ({ ceilingFanOn: !state.ceilingFanOn })),
+  // Switch 2 (right rocker): fairy string lights on the overhead cupboard (FairyLights.jsx)
+  isFairyLightsOn: true,
+  toggleFairyLights: () => set((s) => ({ isFairyLightsOn: !s.isFairyLightsOn })),
 
 
   // Book state
+  // Which shelf book is open (1 = CHILDHOOD, 2 = orange, 3 = red — see src/data/books.js)
   isBookOpen: false,
-openBook: () => set({ isBookOpen: true }),
-closeBook: () => set({ isBookOpen: false }),
+  openBookId: 1,
+  openBook: (id = 1) => set({ isBookOpen: true, openBookId: id }),
+  closeBook: () => set({ isBookOpen: false }),
 
   // Camera focus state machine: 'ROOM' | 'MONITOR_FOCUS' (click the monitor to zoom in;
   // there's no hover lean any more — it shook the whole frame)

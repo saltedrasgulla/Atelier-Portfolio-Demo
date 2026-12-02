@@ -76,7 +76,7 @@ export const DEFAULT_HINT = 'Hover over objects in the room to inspect.'
 
 export const HOVER_HINTS = {
   monitor: { tag: 'MONITOR', text: 'Click on it' },
-  switchboard: { tag: 'SWITCHBOARD', text: 'Click the left switch' },
+  switchboard: { tag: 'SWITCHBOARD', text: 'Left: desk light · Right: fairy lights' },
   book: { tag: 'CHILDHOOD', text: 'A locked book of childhood pics. Click to enter' },
   entrance: { tag: 'ENTRANCE DOOR', text: 'Click on it' },
   cat: { tag: 'GHOST CAT', text: 'Click to pet it' },

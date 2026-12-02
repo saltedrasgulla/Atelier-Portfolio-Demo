@@ -18,9 +18,9 @@ export const PORTFOLIO = {
   resumeUrl: '', // e.g. '/resume.pdf' (put the file in public/)
   email: 'guptavibhu18336@gmail.com', // also where the contact form sends (opens the visitor's mail app)
   socials: [
-    { label: 'GitHub', short: 'GH', url: 'https://github.com/saltedrasgulla' },
-    { label: 'LinkedIn', short: 'in', url: 'https://www.linkedin.com/in/vibhu-gupta-846654342' },
-    { label: 'Instagram', short: 'IG', url: 'https://www.instagram.com/saltedrasgulla' },
+    { label: 'GitHub', short: 'GH', icon: '/github.jpg', zoom: 1.05, url: 'https://github.com/saltedrasgulla' },
+    { label: 'LinkedIn', short: 'in', icon: '/linkedn.jpg', zoom: 1.75, url: 'https://www.linkedin.com/in/vibhu-gupta-846654342' },
+    { label: 'Instagram', short: 'IG', icon: '/instagram.jpg', zoom: 1.85, url: 'https://www.instagram.com/saltedrasgulla' },
   ],
 
   // ---- About ----

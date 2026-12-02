@@ -396,7 +396,19 @@ function ContactPage({ notify }) {
               title={s.label}
               onMissing={() => notify(`${s.label} link coming soon!`)}
             >
-              {s.short}
+              {s.icon ? (
+                // Icon art has padding around it: clip to the square and zoom in on the drawing
+                <span style={{ width: '22px', height: '22px', overflow: 'hidden', display: 'block' }}>
+                  <img
+                    src={s.icon}
+                    alt={s.label}
+                    draggable={false}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transform: `scale(${s.zoom || 1})` }}
+                  />
+                </span>
+              ) : (
+                s.short
+              )}
             </ExtLink>
           ))}
         </div>

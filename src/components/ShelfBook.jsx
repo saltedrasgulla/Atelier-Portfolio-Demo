@@ -35,18 +35,13 @@ const PAGE_LEN = PAGE_BACK_X - PAGE_FORE_X
 // Spine decoration layout (y measured from the bottom)
 const RIB_H = 0.004
 const RIB_YS = [0.014, 0.024, BOOK_H - 0.028, BOOK_H - 0.018]
-const FOIL_H = 0.0012
-const FOIL_YS = [0.036, BOOK_H - 0.037]
 const TITLE_Y0 = 0.05
 const TITLE_H = 0.105
 
-const HOVER_PULL = 0.015
+const HOVER_PULL = 0.045 // hover slides the book this far out toward the room (was 0.015, too subtle)
 
-const NAVY = '#1e324d'
-const NAVY_DARK = '#0e1828'
 const GOLD = '#d8be85'
-const TITLE_COLOR = '#e8d8b0'
-const TITLE_TEXT = 'CHILDHOOD'
+const DEFAULT_TITLE_COLOR = '#e8d8b0'
 const TITLE_EM = 0.026 // font size on the spine, in meters
 // Self-hosted Amatic SC Bold, registered under its own name so the canvas
 // never silently falls back to Arial
@@ -147,7 +142,7 @@ function makePaperTexture(alongU) {
 const TITLE_R = SPINE_R + 0.0003
 const TITLE_ARC = TITLE_R * SPINE_ANGLE * 2
 
-function makeTitleTexture() {
+function makeTitleTexture(text, color) {
   const canvas = document.createElement('canvas')
   canvas.height = 1024
   canvas.width = Math.round((canvas.height * TITLE_ARC) / TITLE_H) // keep true aspect
@@ -165,7 +160,7 @@ function makeTitleTexture() {
     let size = Math.round(TITLE_EM * pxPerMeter)
     ctx.font = `700 ${size}px "${TITLE_FONT_FAMILY}", cursive`
     const maxLen = h * 0.92
-    const measured = ctx.measureText(TITLE_TEXT).width
+    const measured = ctx.measureText(text).width
     if (measured > maxLen) {
       size = Math.floor((size * maxLen) / measured)
       ctx.font = `700 ${size}px "${TITLE_FONT_FAMILY}", cursive`
@@ -180,8 +175,8 @@ function makeTitleTexture() {
     ctx.shadowColor = 'rgba(0, 0, 0, 0.45)'
     ctx.shadowBlur = 3
     ctx.shadowOffsetY = 2
-    ctx.fillStyle = TITLE_COLOR
-    ctx.fillText(TITLE_TEXT, 0, 0)
+    ctx.fillStyle = color
+    ctx.fillText(text, 0, 0)
     ctx.restore()
 
     tex.needsUpdate = true
@@ -193,7 +188,11 @@ function makeTitleTexture() {
 
 /* ---------------------------- component --------------------------- */
 
-export default function ShelfBook({ onOpen, onHoverChange, ...props }) {
+// `book` comes from src/data/books.js (cloth colours + spine title)
+export default function ShelfBook({ book, onOpen, onHoverChange, ...props }) {
+  const { cloth, clothDark, clothGlow, spineTitle } = book
+  const customTitle = Boolean(book.titleColor)
+  const titleColor = book.titleColor ?? DEFAULT_TITLE_COLOR
   const slideRef = useRef()
   const hovered = useRef(false)
 
@@ -208,23 +207,23 @@ export default function ShelfBook({ onOpen, onHoverChange, ...props }) {
     const paperCap = makePaperTexture(false)
     const paperEdge = makePaperTexture(true)
 
-    const title = makeTitleTexture()
+    const title = makeTitleTexture(spineTitle, titleColor)
 
     const clothProps = (tex) => ({
-      color: NAVY,
+      color: cloth,
       map: tex,
       bumpMap: tex,
       bumpScale: 0.35,
       roughnessMap: tex,
       roughness: 0.72,
       metalness: 0.05,
-      emissive: new THREE.Color('#08101c'),
+      emissive: new THREE.Color(clothGlow),
     })
 
     const materials = {
       cover: new THREE.MeshStandardMaterial(clothProps(coverCloth)),
       spine: new THREE.MeshStandardMaterial(clothProps(spineCloth)),
-      groove: new THREE.MeshStandardMaterial({ color: NAVY_DARK, roughness: 0.85 }),
+      groove: new THREE.MeshStandardMaterial({ color: clothDark, roughness: 0.85 }),
       gold: new THREE.MeshStandardMaterial({
         color: GOLD,
         metalness: 0.35,
@@ -239,7 +238,8 @@ export default function ShelfBook({ onOpen, onHoverChange, ...props }) {
         depthWrite: false,
         roughness: 0.4,
         metalness: 0.25,
-        emissive: new THREE.Color('#3a3020'),
+        // Cream title keeps its warm lift; custom colours (white) glow toward their own colour
+        emissive: customTitle ? new THREE.Color(titleColor).multiplyScalar(0.5) : new THREE.Color('#3a3020'),
         emissiveMap: title.tex,
       }),
     }
@@ -247,7 +247,6 @@ export default function ShelfBook({ onOpen, onHoverChange, ...props }) {
     const geometries = {
       spine: spineArcGeometry(SPINE_R, SPINE_R - BOARD_T, BOOK_H),
       rib: spineArcGeometry(SPINE_R + 0.0015, SPINE_R - BOARD_T, RIB_H),
-      foil: spineArcGeometry(SPINE_R + 0.0005, SPINE_R - BOARD_T, FOIL_H),
       pages: new THREE.BoxGeometry(PAGE_LEN, PAGE_H, PAGE_T),
       // Arc patch hugging the spine; Î¸ = Ï€/2 faces +X
       title: new THREE.CylinderGeometry(
@@ -264,7 +263,7 @@ export default function ShelfBook({ onOpen, onHoverChange, ...props }) {
 
     const textures = [coverCloth, spineCloth, paperCap, paperEdge, title.tex]
     return { materials, geometries, textures, redrawTitle: title.draw }
-  }, [])
+  }, [cloth, clothDark, clothGlow, spineTitle, titleColor, customTitle])
 
   // Redraw the title once Amatic SC has actually loaded (avoids Arial fallback)
   useEffect(() => {
@@ -378,17 +377,14 @@ export default function ShelfBook({ onOpen, onHoverChange, ...props }) {
           <mesh key={`rib-${y}`} geometry={geo.rib} material={m.spine} position={[0, y, 0]} castShadow />
         ))}
 
-        {/* Gold foil spine rules */}
-        {FOIL_YS.map((y) => (
-          <mesh key={`foil-${y}`} geometry={geo.foil} material={m.gold} position={[0, y, 0]} />
-        ))}
-
-        {/* Spine title: "CHILDHOOD" */}
-        <mesh
-          geometry={geo.title}
-          material={m.title}
-          position={[SPINE_CX, TITLE_Y0 + TITLE_H / 2, 0]}
-        />
+        {/* Spine title (e.g. "CHILDHOOD"); blank books have none */}
+        {spineTitle && (
+          <mesh
+            geometry={geo.title}
+            material={m.title}
+            position={[SPINE_CX, TITLE_Y0 + TITLE_H / 2, 0]}
+          />
+        )}
 
         {/* Recessed page block â€” box faces: +x, -x (fore-edge), +y, -y, +z, -z */}
         <mesh
