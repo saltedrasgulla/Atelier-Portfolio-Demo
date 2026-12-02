@@ -47,7 +47,7 @@ export default function StartMenu({ menuRef, items, onShutDown, style }) {
         style={{
           width: '24px',
           flexShrink: 0,
-          background: 'linear-gradient(0deg, #000080 0%, #1084d0 100%)',
+          background: '#494dba', // Vibhu's pick (was the Win95 navy → blue gradient)
           display: 'flex',
           alignItems: 'flex-end',
           justifyContent: 'center',
@@ -58,14 +58,16 @@ export default function StartMenu({ menuRef, items, onShutDown, style }) {
           style={{
             writingMode: 'vertical-rl',
             transform: 'rotate(180deg)',
-            fontFamily: MENU_FONT,
-            fontSize: '15px',
-            letterSpacing: '0.5px',
+            fontFamily: "'Amatic SC', cursive",
+            fontWeight: 700,
+            fontSize: '21px',
+            lineHeight: 1,
+            letterSpacing: '1px',
             color: '#ffffff',
             whiteSpace: 'nowrap',
           }}
         >
-          <b>Atelier</b>
+          Atelier
           <span style={{ opacity: 0.85 }}>OS</span>
         </span>
       </div>

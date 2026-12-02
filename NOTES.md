@@ -162,7 +162,7 @@ Henry-Heffernan-style 3D zoom into the monitor (no 2D modal).
 - Interactive meshes that stop propagation (switches, book) still act while focused and don't exit — known/accepted.
 
 ### Desktop OS — `src/components/DesktopOS.jsx`
-Wallpaper (cat), Papers/Photos icons, a simple window, taskbar with a **live IST clock** (`IstClock`: device clock → `Asia/Kolkata` via `Intl.DateTimeFormat`, 24 h `HH:MM IST`, checked every second, re-renders only when the minute changes — correct for visitors in any timezone, no network call). Open window is shared via the store (`desktopActiveWindow`). Icon/window/taskbar clicks stop DOM propagation.
+Wallpaper (cat), **Something** (was Papers; store key still `papers`) / Photos icons, a simple window showing **"Coming soon"** in Amatic SC (title from `WINDOW_TITLES`), taskbar with a **live IST clock** (`IstClock`: device clock → `Asia/Kolkata` via `Intl.DateTimeFormat`, 24 h `HH:MM IST`, checked every second, re-renders only when the minute changes — correct for visitors in any timezone, no network call). Open window is shared via the store (`desktopActiveWindow`). Icon/window/taskbar clicks stop DOM propagation.
 
 ### Dialogue & status box — `src/components/DialogueBox.jsx` + `src/data/dialogues.js`
 Starts **minimised** (`collapsed` initial `true`, 2026-12-02); the unread dot on the tab shows when there are lines to read.
@@ -176,7 +176,7 @@ Top-right, flush against the sidebar (`right: 72px`), above modals (`zIndex 1100
 - Previous look (dark glass + JetBrains Mono) was felt to be too generic/"Claude coded".
 
 ### DesktopOS Start menu + power cycle — `DesktopOS.jsx`, `os/StartMenu.jsx`, `os/PowerScreen.jsx`
-- **Start** (taskbar) toggles a Win95-style Start menu: vertical **AtelierOS** banner, shortcuts (My Portfolio / Papers / Photos), etched separator, **Shut down…**. Closes on click elsewhere on the desktop, on Escape (Escape also exits monitor focus), or after choosing an item. Button shows a pressed state while open.
+- **Start** (taskbar) toggles a Win95-style Start menu: vertical **AtelierOS** banner (Amatic SC Bold, solid `#494dba`), shortcuts (My Portfolio / Something / Photos), etched separator, **Shut down…**. Closes on click elsewhere on the desktop, on Escape (Escape also exits monitor focus), or after choosing an item. Button shows a pressed state while open.
 - **Shut down…** closes windows, plays the `shutdown` banter, then: teal "AtelierOS · Shutting down…" (1.6 s) → orange-on-black "It's now safe to turn off your computer." (2.6 s) → **dark screen** with a pulsing "⏻ click to power on" (the monitor looks off from the room too) → click → **boot** screen (AtelierOS logo, segmented progress bar, 2.4 s) → desktop. State machine `power` in `DesktopOS` (`NEXT_POWER` timings); overlays cover desktop + taskbar.
 - Verified in a real-app headless-Chrome test (menu open/close, every phase, boot back to desktop).
 
@@ -305,3 +305,4 @@ Short-term ideas offered: left-align the text (Vite's default `text-align: cente
 | 2026-12-02 | *(uncommitted)* | Window Wall made solid 80 mm (matches balcony door frame depth; frame flush outside) |
 | 2026-12-02 | *(uncommitted)* | Leather diary on the desk + DiaryModal (6 blank pages, iPad-PNG ready via `diaryPages.js`) |
 | 2026-12-02 | *(uncommitted)* | Sidebar: new **Show Love** button (`/heart.jpg`) under Contact → InfoModal asking visitors to share the room (text in `infoBoxes.js` `SHOW_LOVE`) |
+| 2026-12-03 | *(uncommitted)* | OS: Papers → **Something**, Something/Photos windows say "Coming soon" (Amatic SC); Start banner Amatic SC Bold on `#494dba`. **Resume linked**: `public/Vibhu Gupta Resume.pdf` → `resumeUrl`, all 3 "download it" links save it (`download` attr on `ExtLink`) |

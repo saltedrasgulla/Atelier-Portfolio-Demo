@@ -19,7 +19,7 @@ const NEXT_POWER = {
 // Desktop area above the taskbar, in DesktopOS layout px (windows live in here)
 const DESK_BOUNDS = { w: OS_WIDTH_PX, h: OS_HEIGHT_PX - TASKBAR_H }
 
-const WINDOW_TITLES = { portfolio: 'My Portfolio', papers: 'Papers', photos: 'Photos' }
+const WINDOW_TITLES = { portfolio: 'My Portfolio', papers: 'Something', photos: 'Photos' }
 
 // Ghost cat easter egg: the wallpaper's background grey, for after the cat leaves
 // (CAT_ZONE — where the cat sits in the wallpaper — lives in monitorConfig)
@@ -116,7 +116,7 @@ export default function DesktopOS() {
 
   const startItems = [
     { icon: '📁', label: 'My Portfolio', name: 'portfolio' },
-    { icon: '📁', label: 'Papers', name: 'papers' },
+    { icon: '📁', label: 'Something', name: 'papers' },
     { icon: '🖼️', label: 'Photos', name: 'photos' },
   ].map((it) => ({
     ...it,
@@ -203,7 +203,7 @@ export default function DesktopOS() {
       <div data-desktop-bg="1" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px', alignItems: 'flex-start' }}>
 
         <DesktopIcon icon="📁" label="My Portfolio" onOpen={openWindow('portfolio')} />
-        <DesktopIcon icon="📁" label="Papers" onOpen={openWindow('papers')} />
+        <DesktopIcon icon="📁" label="Something" onOpen={openWindow('papers')} />
         <DesktopIcon icon="🖼️" label="Photos" onOpen={openWindow('photos')} />
 
       </div>
@@ -219,7 +219,7 @@ export default function DesktopOS() {
         />
       )}
 
-      {/* Simple Active Window Modal (Papers / Photos) */}
+      {/* Simple Active Window Modal (Something / Photos) — "Coming soon" for now */}
       {activeWindow && activeWindow !== 'portfolio' && !minimized && (
         <div
           onClick={stop}
@@ -235,7 +235,7 @@ export default function DesktopOS() {
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
             padding: '8px 12px', borderBottom: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)'
           }}>
-            <span style={{ fontSize: '13px', fontWeight: '600', textTransform: 'capitalize' }}>{activeWindow} Explorer</span>
+            <span style={{ fontSize: '13px', fontWeight: '600' }}>{WINDOW_TITLES[activeWindow] ?? activeWindow}</span>
             <button
               onClick={(e) => {
                 e.stopPropagation()
@@ -246,8 +246,20 @@ export default function DesktopOS() {
               ✕
             </button>
           </div>
-          <div style={{ padding: '16px', fontSize: '13px', color: '#b3b3b3' }}>
-            Contents of {activeWindow} will appear here...
+          <div
+            style={{
+              flex: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontFamily: "'Amatic SC', cursive",
+              fontWeight: 700,
+              fontSize: '40px',
+              letterSpacing: '1px',
+              color: '#f4efe4',
+            }}
+          >
+            Coming soon
           </div>
         </div>
       )}

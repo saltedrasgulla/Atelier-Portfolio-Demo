@@ -108,10 +108,11 @@ const PF_CSS = `
 // ---------------------------------------------------------------------------
 
 // External link that works once a URL is added; until then it reports "coming soon"
-function ExtLink({ url, children, onMissing, className = 'pf-link', style, title }) {
+// `download` (a filename) makes the browser save the file instead of opening it
+function ExtLink({ url, children, onMissing, className = 'pf-link', style, title, download }) {
   if (url) {
     return (
-      <a href={url} target="_blank" rel="noreferrer" className={className} style={style} title={title}>
+      <a href={url} target="_blank" rel="noreferrer" className={className} style={style} title={title} download={download}>
         {children}
       </a>
     )
@@ -154,6 +155,7 @@ function ResumeBox({ notify }) {
         <div style={subheadBold('23px', { lineHeight: 1 })}>Need a copy of my resume?</div>
         <ExtLink
           url={P.resumeUrl}
+          download="Vibhu Gupta Resume.pdf"
           onMissing={() => notify('Resume coming soon — check back later!')}
           style={{ fontSize: '11px', display: 'inline-block', marginTop: '2px' }}
         >

@@ -15,7 +15,7 @@ export const PORTFOLIO = {
   windowTitle: 'Vibhu Gupta - Portfolio 2026',
 
   // ---- Links & documents (add later) ----
-  resumeUrl: '', // e.g. '/resume.pdf' (put the file in public/)
+  resumeUrl: '/Vibhu%20Gupta%20Resume.pdf', // public/Vibhu Gupta Resume.pdf (%20 = the spaces) — every "download my resume" link uses this
   email: 'guptavibhu18336@gmail.com', // also where the contact form sends (opens the visitor's mail app)
   socials: [
     { label: 'GitHub', short: 'GH', icon: '/github.jpg', zoom: 1.05, url: 'https://github.com/saltedrasgulla' },
@@ -26,14 +26,14 @@ export const PORTFOLIO = {
   // ---- About ----
   about: {
     intro: [
-      "Welcome to my little corner of the internet — a 1:1 digital twin of my hostel room in Patiala, built in 3D. I'm a first-year B.E. Electronics & Computer Engineering student at Thapar Institute of Engineering & Technology, originally from Noida. [Add what you're into.]",
+      "Welcome to my little corner of the internet — a 1:1 digital twin of my hostel room in Patiala, built in 3D. I'm a first-year B.E. Electronics & Computer Engineering student at Thapar Institute of Engineering & Technology, originally from Noida. I'm into ...",
       "Thanks for taking the time to poke around the room. [Add a line inviting people to say hi — and point them to the Contact page.]",
     ],
     sections: [
       {
         heading: 'About Me',
         paragraphs: [
-          '[Your story — how you got into building things, what got you curious.]',
+          '[My story — how I got into building things, what got me curious.]',
           "Right now I'm in my first year at Thapar, graduating in 2030. [What you're learning or building these days.]",
         ],
         // wide: full-width photo under the text (like the reference)
@@ -41,7 +41,7 @@ export const PORTFOLIO = {
       },
       {
         heading: 'My Hobbies',
-        paragraphs: ['[The things you love doing outside of work and study.]'],
+        paragraphs: ['[The things I love doing outside of work and study.]'],
         figure: { image: '', caption: '[Add a photo]' },
       },
     ],
