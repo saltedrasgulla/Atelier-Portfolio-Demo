@@ -125,7 +125,7 @@ export default function GhostCat({ paused = false }) {
     const s = sim.current
     const blocked = () => {
       const st = useElectricalStore.getState()
-      return pausedRef.current || st.cameraMode === 'MONITOR_FOCUS' || st.isBookOpen || s.phase !== 'flying'
+      return pausedRef.current || st.cameraMode === 'MONITOR_FOCUS' || st.isBookOpen || st.isDiaryOpen || s.phase !== 'flying'
     }
     const onDown = (e) => {
       if (!KEY_CODES.has(e.code) || isTypingTarget(e.target) || blocked()) return
@@ -221,7 +221,7 @@ export default function GhostCat({ paused = false }) {
     right.crossVectors(fwd, UP).normalize()
 
     if (s.phase === 'flying') {
-      const blocked = pausedRef.current || !inRoom || st.isBookOpen
+      const blocked = pausedRef.current || !inRoom || st.isBookOpen || st.isDiaryOpen
       if (blocked) s.keys.clear()
       const k = s.keys
       const ix = (k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0)

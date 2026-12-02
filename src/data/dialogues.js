@@ -78,6 +78,7 @@ export const HOVER_HINTS = {
   monitor: { tag: 'MONITOR', text: 'Click on it' },
   switchboard: { tag: 'SWITCHBOARD', text: 'Left: desk light · Right: fairy lights' },
   book: { tag: 'CHILDHOOD', text: 'A locked book of childhood pics. Click to enter' },
+  diary: { tag: 'DIARY', text: 'A worn leather diary. Click to read' },
   entrance: { tag: 'ENTRANCE DOOR', text: 'Click on it' },
   cat: { tag: 'GHOST CAT', text: 'Click to pet it' },
   balcony: { tag: 'BALCONY DOOR', text: 'Click the handle to open or close it.' },

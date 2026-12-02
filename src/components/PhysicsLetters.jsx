@@ -162,7 +162,8 @@ export default function PhysicsLetters() {
   useEffect(() => {
     const onKey = (e) => {
       if (e.code !== 'KeyR' || e.repeat || isTypingTarget(e.target) || !interactive()) return
-      if (useElectricalStore.getState().isBookOpen) return
+      const st = useElectricalStore.getState()
+      if (st.isBookOpen || st.isDiaryOpen) return
       const from = bodies.current.map((rb) => {
         rb.setBodyType(KINEMATIC_POSITION, true)
         const p = rb.translation()

@@ -61,6 +61,15 @@ CAD-accurate desk, backing ply, pinboard, task-light box (5 spot lights when `ta
 - Reads the store **with selectors** (`useElectricalStore((s) => s.x)`), not a whole-store destructure — otherwise every hover-hint change re-renders the whole desk + monitor.
 - Passes a `rotation` prop to `<Monitor>`, but `Monitor` **ignores it** (only uses `position`). The real monitor angle is inside `Monitor.jsx`.
 
+### Leather diary on the desk — `DeskDiary.jsx` + `DiaryModal.jsx` + `src/data/diaryPages.js`
+Closed A5 distressed-leather hardcover (0.15 × 0.21 × 0.024 m) lying on the right half of the desk (desk-local `[0.09, deskHeight, -0.2]`, spine to the viewer's left, turned −18°). No pen / pen loop (Vibhu's spec).
+- Built in its own flat frame (X spine → fore-edge, Z top → bottom): 2.5 mm boards, 3 mm overhang, half-annulus extruded spine, recessed cream page block with page-line edge textures, dark satin ribbon draping 2.5 cm out of the bottom with an angled tip.
+- Procedural canvas leather (seeded → no `Math.random` in render): mottling, pebble grain (bump + roughness map), scuffs, darker worn edges, dashed stitched border and a blind-debossed nested-diamond monogram bottom-right of the front cover.
+- Hover (room view only): lifts 6 mm + slight emissive warmth; hint `HOVER_HINTS.diary`. Click → `openDiary()`; in monitor focus the click bubbles so it exits focus instead.
+- **DiaryModal**: leather cover `#4a301d` with stitched trim, blank cream `#f3e9d2` pages (vignette, SVG paper grain, spine fold shadow), page numbers in the bottom outer corners, same page-turn as the book modal; ← → keys turn pages, **Esc** / ✕ / backdrop close. Ghost cat + letters' R key pause while it's open.
+- **Adding iPad pages:** write on the template `public/diary/blank-page.png` (1414 × 2000, A5, same cream/vignette/grain as the modal page, rendered in headless Chrome), export the full page *or* ink-only transparent PNG, drop into `public/diary/`, set `handwritingImage: '/diary/page-N.png'` in `diaryPages.js`. Images are drawn **full-bleed** (`object-fit: cover`); the spine fold shadow is an overlay on top, so the image needn't include it. Page numbers draw on top too.
+- Not a physics collider — letters knocked onto the desk pass through it.
+
 ### Fairy string lights — `src/components/FairyLights.jsx`
 Warm mini-bulb string draped over the overhead cupboard front (from Vibhu's cozy-bookshelf reference). **Right switchboard rocker** toggles it (`isFairyLightsOn`, default ON).
 - Mounted in DeskWall's desk-local group; gets the cupboard dims as props (`frontX`, `bottomY`, `height`, `halfWidth`, `ply`), no duplicated constants.
@@ -108,7 +117,7 @@ Faceplate, 2 sockets, 2 `RockerSwitch` toggles: left = task light (`taskLightOn`
 - Doorway is a real 3D frame in world coords (`OPEN_*`, `FRAME_*` constants): 40 mm posts + head, 100 mm deep, front face 20 mm proud of the wall; thin sill; transom panel + glass above. The 35 mm leaf sits inside with a 3 mm gap all round, its face recessed 10 mm behind the frame face.
 - **No coplanar faces** anywhere in the doorway — an earlier version had the reveal/sill faces in the same plane as the frame/door and z-fought ("shimmer" at top and bottom).
 - Sky backdrop plane removed (2026-11-30) — Vibhu will add weather/outdoors a different way (details TBD). An open door now shows the scene background.
-- The Window Wall in `Room.jsx` is a `ShapeGeometry` with a doorway notch (`DOORWAY` — keep in sync with `DOOR_*` in `WindowPanel.jsx`).
+- The Window Wall in `Room.jsx` is a **solid 80 mm `ExtrudeGeometry`** (`WINDOW_WALL_T`, room face z = 0 → outer face z = −0.08), as thick as the balcony door frame is deep (`FRAME_BACK = −0.08` in `WindowPanel.jsx`), so the frame sits flush with the outside face (Vibhu's ask). The doorway notch (`DOORWAY`) is the frame's **outer** outline (opening ± 40 mm posts, top 1.85 + 40 mm head) so the frame fills the hole exactly with no coplanar overlap. The frame's 20 mm room-side lip still stands proud inside. Keep in sync with `OPEN_* / FRAME_*` in `WindowPanel.jsx`. The transom panel's back is now buried in the wall (no longer shows outside).
 - No PIN lock yet (original plan in `CLAUDE.md` §5 wants one); open state is local `useState` — move to the store if the PIN / tour mode needs it.
 
 ### Ghost cat easter egg — `GhostCat.jsx`, `ghostCatArt.js`, `GhostCatHud.jsx`, `DesktopOS.jsx`
@@ -293,3 +302,5 @@ Short-term ideas offered: left-align the text (Vite's default `text-align: cente
 | 2026-12-02 | *(uncommitted)* | Book colours set by Vibhu: blue `#4D5E8A`, orange `#D85B0A`, red `#A11A23` (shelf cloth + open-book covers) |
 | 2026-12-02 | *(uncommitted)* | Gold spine rules removed; Book 2 spine "BYSHAS", Book 3 "ARTS" in white Amatic SC Bold |
 | 2026-12-02 | *(uncommitted)* | Book hover pull-out 15 → 45 mm. **Fairy string lights** on the cupboard front, right switch (replaces unused `ceilingFanOn`) |
+| 2026-12-02 | *(uncommitted)* | Window Wall made solid 80 mm (matches balcony door frame depth; frame flush outside) |
+| 2026-12-02 | *(uncommitted)* | Leather diary on the desk + DiaryModal (6 blank pages, iPad-PNG ready via `diaryPages.js`) |

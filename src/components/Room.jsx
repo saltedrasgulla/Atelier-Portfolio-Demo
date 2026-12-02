@@ -15,10 +15,15 @@ const ROOM_DIMS = {
 // Render-only offset for wall planes that furniture sits flush against (avoids z-fighting)
 const WALL_GAP = 0.002
 
-// Balcony doorway in the Window Wall — must match the door opening in WindowPanel.jsx
-// (720mm leaf centred at x = 0.497, 1850mm tall).
+// Balcony doorway in the Window Wall — must match the door frame in WindowPanel.jsx:
+// 720mm opening (x 0.137 → 0.857, 1850mm tall) + 40mm frame posts and head, so the hole
+// is the frame's OUTER outline and the frame fills it exactly.
+// Window Wall is solid, as thick as that frame is deep (FRAME_BACK -0.08 → room face z = 0),
+// so from outside the frame sits flush with the wall face. (The frame's 20mm room-side lip
+// still stands proud of the wall inside, like an architrave.)
+const WINDOW_WALL_T = 0.08
 // The Entrance Wall + door opposite it are built in EntranceDoor.jsx (200mm solid wall).
-const DOORWAY = { x0: 0.137, x1: 0.857, top: 1.85 }
+const DOORWAY = { x0: 0.137 - 0.04, x1: 0.857 + 0.04, top: 1.85 + 0.04 }
 
 // Window Wall outline in its own plane (x right, y up, z = 0) with a notch for the doorway.
 // Starts at x = -WALL_GAP so it still meets the (offset) Desk Wall at the corner.
@@ -33,7 +38,10 @@ function makeWindowWallGeometry(width, height) {
   s.lineTo(width, height)
   s.lineTo(-WALL_GAP, height)
   s.closePath()
-  return new THREE.ShapeGeometry(s)
+  // Extrude outward: room face stays at z = 0, outer face at z = -WINDOW_WALL_T
+  const geo = new THREE.ExtrudeGeometry(s, { depth: WINDOW_WALL_T, bevelEnabled: false })
+  geo.translate(0, 0, -WINDOW_WALL_T)
+  return geo
 }
 
 export default function Room() {
@@ -60,7 +68,7 @@ export default function Room() {
         />
       </mesh>
 
-      {/* 2. Window Wall (Right Wall - at Z = 0) with the balcony doorway cut out */}
+      {/* 2. Window Wall (Right Wall - room face at Z = 0, 80mm solid outward) with the balcony doorway cut out */}
       <mesh receiveShadow geometry={windowWallGeometry}>
         <meshStandardMaterial
           color={wallColor} 

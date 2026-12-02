@@ -13,7 +13,7 @@
 ## 2. Room Dimensions & Coordinate System (CRITICAL)
 - **Origin `(0, 0, 0)`:** Positive-quadrant corner origin at floor level where the **Desk Wall** and **Window Wall** meet.
 - **Ceiling Height (`Y`-axis):** `2.90m`
-- **Window Wall (`X`-axis):** `2.67m` wide
+- **Window Wall (`X`-axis):** `2.67m` wide; solid `80mm` thick outward (room face at z = 0, outer face z = -0.08 — same depth as the balcony door frame).
 - **Desk Wall (`Z`-axis):** `3.40m` long
 - **Default Camera (`App.jsx`):** `position: [2.75, 1.68, 1.86]`, `fov: 45`, `OrbitControls target: [0, 1.12, 1.73]` — desk mid-frame, EE 305 door on the left, balcony door on the right, looking slightly down onto the desk top (Vibhu's pick).
 - **Rule:** Never flip axes or shift the room back to a centered `(0,0,0)` floor origin—all furniture and wall meshes are calculated relative to this positive quadrant.
@@ -25,7 +25,7 @@
 - `public/fonts/` — Self-hosted fonts (`AmaticSC-Bold.ttf`, `AmaticSC-Regular.ttf`, used by the shelf-book spine). Web fonts (Amatic SC, JetBrains Mono, Nunito) load from Google Fonts in `index.html`.
 - `public/models/` — Final web-ready `.glb` 3D assets.
 - `public/` — Textures & static images (`poster.jpg`, `wallpaper.jpg`, `profile.png`, `music.jpg`, etc.).
-- `src/store/useElectricalStore.jsx` (note `.jsx`) — Global Zustand store: electrical states (`taskLightOn`, `isFairyLightsOn`), book modal (`isBookOpen`), monitor camera state machine (`cameraMode`: `ROOM` | `MONITOR_FOCUS`, `isTransitioningBack`), dialogue/hover-hint state, `desktopActiveWindow`.
+- `src/store/useElectricalStore.jsx` (note `.jsx`) — Global Zustand store: electrical states (`taskLightOn`, `isFairyLightsOn`), book modal (`isBookOpen`, `openBookId`), diary modal (`isDiaryOpen`), monitor camera state machine (`cameraMode`: `ROOM` | `MONITOR_FOCUS`, `isTransitioningBack`), dialogue/hover-hint state, `desktopActiveWindow`.
 - `src/data/dialogues.js` — All Leo / Mr. Koal banter lines, speaker colours and hover hints (edit text here, not in components).
 
 ---
@@ -35,6 +35,7 @@
 - `src/components/Room.jsx` — Base room shell (floor, walls, lighting) composing `DeskWall`, `WindowPanel` and `EntranceDoor`.
 - `src/components/EntranceDoor.jsx` — Entrance Wall (200 mm solid, room face z = 3.40) + green "EE 305" door directly opposite the balcony door (720 × 1850 × 40 mm leaf, frame top 1918, set 60 mm back from the room face); click to swing open.
 - `src/components/DeskWall.jsx` — CAD-accurate desk (`0.90m` width, `0.60m` depth, `0.75m` height, `0.035m` `topThickness`), pinboard (`pinboardGrey`), overhead 2-partition hollow cupboard (`cupboardDepth: 0.30`, `cupboardH: 0.30`), under-cabinet task light, `<Switchboard />`, `<Monitor />`, and three numbered `<ShelfBook />`s in the right cupboard partition.
+- `src/components/DeskDiary.jsx` + `DiaryModal.jsx` + `src/data/diaryPages.js` — Procedural distressed-leather A5 diary on the right of the desk; click → 2-page spread modal (blank cream pages; iPad transparent PNGs go in `public/diary/` and are listed in `diaryPages.js`).
 - `src/components/FairyLights.jsx` — Warm fairy string lights draped over the cupboard front (black wire tube, instanced sockets/bulbs, additive halo points, 3 low warm point lights); right switch toggles `isFairyLightsOn`.
 - `src/components/ShelfBook.jsx` + `src/data/books.js` — Realistic hardcovers (multi-part covers, flat-ish spine, page block, Amatic SC spine title, hover pull-out), **numbered**: left → right from the room: **Book 1** navy "CHILDHOOD" (PIN → childhood photos), **Book 2** orange (blank, no PIN), **Book 3** red (blank, no PIN). `openBook(id)` → `SecretBookModal` opens that book.
 - `src/components/CameraRig.jsx` + `MonitorExitHud.jsx` + `monitorConfig.js` — In-world camera zoom into the monitor (click → focus glide, return glide; no hover lean) and the ESC keycap exit button.

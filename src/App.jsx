@@ -7,6 +7,7 @@ import Sidebar from './components/Sidebar'
 import InfoModal from './components/InfoModal'
 import SpotifyModal from './components/SpotifyModal'
 import SecretBookModal from './components/SecretBookModal'
+import DiaryModal from './components/DiaryModal'
 import CameraRig from './components/CameraRig'
 import MonitorExitHud from './components/MonitorExitHud'
 import DialogueBox from './components/DialogueBox'
@@ -65,6 +66,7 @@ export default function App() {
       </InfoModal>
       <SpotifyModal isOpen={isSpotifyOpen} onClose={() => setIsSpotifyOpen(false)} />
       <SecretBookModal />
+      <DiaryModal />
 
       {/* "← Back to Room" while zoomed into the monitor */}
       <MonitorExitHud />

@@ -3,8 +3,11 @@ import { useElectricalStore } from '../store/useElectricalStore'
 import Monitor from './Monitor'
 import ShelfBook from './ShelfBook'
 import FairyLights from './FairyLights'
+import DeskDiary from './DeskDiary'
 import { BOOKS } from '../data/books'
 import { HOVER_HINTS } from '../data/dialogues'
+
+const THREE_DEG18 = (18 * Math.PI) / 180
 
 export default function DeskWall() {
   const taskLightOn = useElectricalStore((s) => s.taskLightOn)
@@ -240,6 +243,13 @@ export default function DeskWall() {
         {/* ========================================================
             4. UNTOUCHED DESKTOP ELEMENTS
             ======================================================== */}
+        {/* Leather diary on the open right half of the desk (spine to the viewer's left),
+            casually turned -18°. Click → DiaryModal. */}
+        <DeskDiary
+          position={[0.09, deskHeight, -0.2]}
+          rotation={[0, Math.PI / 2 - THREE_DEG18, 0]}
+        />
+
         <Monitor 
           position={[-0.10, deskHeight + 0.02, 0.12]}
           rotation={[0, Math.PI / 6, 0]} // <-- Angles the monitor 60° relative to the side edge

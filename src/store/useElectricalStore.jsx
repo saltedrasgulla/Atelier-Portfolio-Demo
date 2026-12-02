@@ -24,6 +24,11 @@ export const useElectricalStore = create((set) => ({
   openBook: (id = 1) => set({ isBookOpen: true, openBookId: id }),
   closeBook: () => set({ isBookOpen: false }),
 
+  // Leather diary on the desk (DeskDiary.jsx → DiaryModal.jsx)
+  isDiaryOpen: false,
+  openDiary: () => set({ isDiaryOpen: true }),
+  closeDiary: () => set({ isDiaryOpen: false }),
+
   // Camera focus state machine: 'ROOM' | 'MONITOR_FOCUS' (click the monitor to zoom in;
   // there's no hover lean any more — it shook the whole frame)
   cameraMode: 'ROOM',
