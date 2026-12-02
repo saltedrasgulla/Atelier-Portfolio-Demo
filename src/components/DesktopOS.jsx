@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useElectricalStore } from '../store/useElectricalStore'
-import { OS_WIDTH_PX, OS_HEIGHT_PX } from './monitorConfig'
+import { OS_WIDTH_PX, OS_HEIGHT_PX, DESKTOP_TASKBAR_H, CAT_ZONE } from './monitorConfig'
 import PortfolioWindow from './os/PortfolioWindow'
 import StartMenu from './os/StartMenu'
 import PowerScreen from './os/PowerScreen'
 
-const TASKBAR_H = 36
+const TASKBAR_H = DESKTOP_TASKBAR_H
 
 // Power cycle: on → shuttingDown → safe → off --click--> booting → on
 const SHUTDOWN_MS = 1600
@@ -20,6 +20,10 @@ const NEXT_POWER = {
 const DESK_BOUNDS = { w: OS_WIDTH_PX, h: OS_HEIGHT_PX - TASKBAR_H }
 
 const WINDOW_TITLES = { portfolio: 'My Portfolio', papers: 'Papers', photos: 'Photos' }
+
+// Ghost cat easter egg: the wallpaper's background grey, for after the cat leaves
+// (CAT_ZONE — where the cat sits in the wallpaper — lives in monitorConfig)
+const WALLPAPER_GREY = '#61616d'
 
 function DesktopIcon({ icon, label, onOpen }) {
   return (
@@ -82,6 +86,8 @@ export default function DesktopOS() {
   const [minimized, setMinimized] = useState(false)
   const [startOpen, setStartOpen] = useState(false)
   const [power, setPower] = useState('on')
+  const isCatPopped = useElectricalStore((s) => s.isCatPopped)
+  const openCatMenu = useElectricalStore((s) => s.openCatMenu)
   const desktopRef = useRef(null)
   const menuRef = useRef(null)
   const startBtnRef = useRef(null)
@@ -120,6 +126,14 @@ export default function DesktopOS() {
     },
   }))
 
+  // Right-click → the cat's Win95 menu (CatContextMenu, drawn at the cursor in screen px)
+  const openCtxMenu = (e, kind) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setStartOpen(false)
+    openCatMenu({ x: e.clientX, y: e.clientY, kind })
+  }
+
   // Advance the power cycle on a timer (booting only starts when the dark screen is clicked)
   useEffect(() => {
     const next = NEXT_POWER[power]
@@ -147,10 +161,21 @@ export default function DesktopOS() {
         if (menuRef.current?.contains(e.target) || startBtnRef.current?.contains(e.target)) return
         setStartOpen(false)
       }}
+      // Right-click: on the empty desktop after the cat has left → "Call Cat Back";
+      // anywhere else just swallows the browser's own menu
+      onContextMenu={(e) => {
+        if (isCatPopped && e.target.dataset?.desktopBg) openCtxMenu(e, 'back')
+        else {
+          e.preventDefault()
+          e.stopPropagation()
+        }
+      }}
+      data-desktop-bg="1"
       style={{
         width: '100%',
         height: '100%',
-        backgroundImage: 'url("/wallpaper.jpg")',
+        backgroundImage: isCatPopped ? 'none' : 'url("/wallpaper.jpg")',
+        backgroundColor: WALLPAPER_GREY,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         backgroundRepeat: 'no-repeat',
@@ -165,8 +190,17 @@ export default function DesktopOS() {
       }}
     >
 
+      {/* Invisible right-click zone over the wallpaper cat (only while it's in the wallpaper) */}
+      {!isCatPopped && (
+        <div
+          aria-hidden="true"
+          onContextMenu={(e) => openCtxMenu(e, 'pop')}
+          style={{ position: 'absolute', ...CAT_ZONE, zIndex: 1 }}
+        />
+      )}
+
       {/* Desktop Workspace / Icons Area */}
-      <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px', alignItems: 'flex-start' }}>
+      <div data-desktop-bg="1" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px', alignItems: 'flex-start' }}>
 
         <DesktopIcon icon="📁" label="My Portfolio" onOpen={openWindow('portfolio')} />
         <DesktopIcon icon="📁" label="Papers" onOpen={openWindow('papers')} />

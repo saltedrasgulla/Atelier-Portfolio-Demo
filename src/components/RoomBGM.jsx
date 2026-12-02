@@ -76,6 +76,21 @@ export default function RoomBGM() {
       if (state.musicMuted !== prev.musicMuted) apply(state.musicMuted)
     })
 
+    // Music defaults to ON, but autoplay with sound is blocked until a user gesture: start it
+    // on the first click / key press (capture phase, so it runs inside that gesture). Stays
+    // armed until the player reports PLAYING (the first gesture may come before onReady).
+    let unlocked = false
+    const unlock = () => {
+      if (!unlocked && !useElectricalStore.getState().musicMuted) apply(false)
+    }
+    const removeUnlock = () => {
+      unlocked = true
+      window.removeEventListener('pointerdown', unlock, true)
+      window.removeEventListener('keydown', unlock, true)
+    }
+    window.addEventListener('pointerdown', unlock, true)
+    window.addEventListener('keydown', unlock, true)
+
     loadYouTubeApi()
       .then((YT) => {
         if (cancelled) return
@@ -101,6 +116,9 @@ export default function RoomBGM() {
               e.target.setVolume(VOLUME)
               apply(useElectricalStore.getState().musicMuted)
             },
+            onStateChange: (e) => {
+              if (e.data === window.YT.PlayerState.PLAYING) removeUnlock()
+            },
             onError: (e) => {
               console.warn(`RoomBGM: YouTube player error ${e.data} (embed blocked or unavailable)`)
             },
@@ -113,6 +131,7 @@ export default function RoomBGM() {
       cancelled = true
       ready = false
       unsubscribe()
+      removeUnlock()
       try {
         player?.destroy()
       } catch {

@@ -1,4 +1,5 @@
 import { Html } from '@react-three/drei'
+import * as THREE from 'three'
 import DesktopOS from './DesktopOS'
 import { useElectricalStore } from '../store/useElectricalStore'
 import {
@@ -7,8 +8,14 @@ import {
   OS_HEIGHT_PX,
   OS_RENDER_SCALE,
   HTML_SCALE,
+  MONITOR_SCREEN_SIZE,
+  DESKTOP_TASKBAR_H,
+  CAT_ZONE,
 } from './monitorConfig'
 import { HOVER_HINTS } from '../data/dialogues'
+
+const _local = new THREE.Vector3()
+const inZone = (x, y, z) => x >= z.left && x <= z.left + z.width && y >= z.top && y <= z.top + z.height
 
 export default function Monitor({ position = [0, 0, 0] }) {
   // 18-inch Monitor CAD Specs: 457mm total width (0.457m)
@@ -19,11 +26,26 @@ export default function Monitor({ position = [0, 0, 0] }) {
   const screenPos = [0.004, screenCenterY, bezelThickness / 2 + 0.001]
 
   const isFocused = useElectricalStore((s) => s.cameraMode === 'MONITOR_FOCUS')
-  const hoverMonitor = useElectricalStore((s) => s.hoverMonitor)
   const focusMonitor = useElectricalStore((s) => s.focusMonitor)
   const setHoverHint = useElectricalStore((s) => s.setHoverHint)
   const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
   const triggerDialogue = useElectricalStore((s) => s.triggerDialogue)
+  const openCatMenu = useElectricalStore((s) => s.openCatMenu)
+
+  // Right-click on the screen from the room view: find the desktop pixel under the cursor,
+  // and offer "Pop" on the wallpaper cat / "Call Cat Back" on the desktop once it's out
+  const onScreenContextMenu = (e) => {
+    e.stopPropagation()
+    e.nativeEvent.preventDefault()
+    e.object.worldToLocal(_local.copy(e.point)) // hit-plane local; screen centre is at screenPos
+    const { width, height } = MONITOR_SCREEN_SIZE
+    const x = ((_local.x - screenPos[0]) / width + 0.5) * OS_WIDTH_PX
+    const y = (0.5 - _local.y / height) * OS_HEIGHT_PX
+    const onDesktop = x >= 0 && x <= OS_WIDTH_PX && y >= 0 && y <= OS_HEIGHT_PX - DESKTOP_TASKBAR_H
+    const { isCatPopped } = useElectricalStore.getState()
+    const kind = isCatPopped ? (onDesktop ? 'back' : null) : inZone(x, y, CAT_ZONE) ? 'pop' : null
+    if (kind) openCatMenu({ x: e.nativeEvent.clientX, y: e.nativeEvent.clientY, kind })
+  }
 
   return (
     <group
@@ -70,21 +92,21 @@ export default function Monitor({ position = [0, 0, 0] }) {
         {/* Screen-centre anchor (faces local +Z) — CameraRig frames the camera on this */}
         <group name={MONITOR_SCREEN_ANCHOR} position={screenPos} />
 
-        {/* Invisible hit-plane: hover/click to zoom in (removed once focused) */}
+        {/* Invisible hit-plane: click to zoom in; right-click the wallpaper cat to pop it
+            (removed once focused — the desktop handles its own clicks then) */}
         {!isFocused && (
           <mesh
             position={[0, screenCenterY, bezelThickness / 2 + 0.003]}
             onPointerOver={(e) => {
               e.stopPropagation()
               document.body.style.cursor = 'pointer'
-              hoverMonitor(true)
               setHoverHint(HOVER_HINTS.monitor)
             }}
             onPointerOut={() => {
               document.body.style.cursor = 'auto'
-              hoverMonitor(false)
               clearHoverHint(HOVER_HINTS.monitor)
             }}
+            onContextMenu={onScreenContextMenu}
           >
             <planeGeometry args={[totalWidth, totalHeight]} />
             <meshBasicMaterial colorWrite={false} depthWrite={false} />

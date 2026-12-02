@@ -60,12 +60,16 @@ export default function WindowPanel() {
   const setHoverHint = useElectricalStore((s) => s.setHoverHint)
   const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
   const triggerDialogue = useElectricalStore((s) => s.triggerDialogue)
+  const startleCat = useElectricalStore((s) => s.startleCat)
 
   const [doorOpen, setDoorOpen] = useState(false)
   const hingeRef = useRef()
 
   const toggleDoor = () => {
-    if (!doorOpen) triggerDialogue('balcony')
+    if (!doorOpen) {
+      triggerDialogue('balcony')
+      startleCat() // the ghost cat (if it's out) jumps
+    }
     setDoorOpen(!doorOpen)
   }
 

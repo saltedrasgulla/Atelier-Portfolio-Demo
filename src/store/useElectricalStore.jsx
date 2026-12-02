@@ -3,9 +3,9 @@ import { DIALOGUES } from '../data/dialogues'
 
 export const useElectricalStore = create((set) => ({
   // Room music (RoomBGM.jsx plays it, MusicToggle.jsx is the speaker keycap / M key).
-  // Always starts muted/paused: browsers won't start YouTube audio before a click, so a
-  // remembered "playing" state would just leave the icon out of sync with silence.
-  musicMuted: true,
+  // Starts ON. Browsers block sound until the first click / key press, so RoomBGM starts
+  // the song on the visitor's first interaction anywhere on the page.
+  musicMuted: false,
   toggleMusicMuted: () => set((s) => ({ musicMuted: !s.musicMuted })),
 
   // Switch 1: Under-desk warm task light
@@ -22,13 +22,10 @@ export const useElectricalStore = create((set) => ({
 openBook: () => set({ isBookOpen: true }),
 closeBook: () => set({ isBookOpen: false }),
 
-  // Camera focus state machine: 'ROOM' | 'MONITOR_HOVER' | 'MONITOR_FOCUS'
+  // Camera focus state machine: 'ROOM' | 'MONITOR_FOCUS' (click the monitor to zoom in;
+  // there's no hover lean any more — it shook the whole frame)
   cameraMode: 'ROOM',
   isTransitioningBack: false, // gliding back to the room view; OrbitControls stays off until done
-  hoverMonitor: (isHovering) =>
-    set((s) =>
-      s.cameraMode === 'MONITOR_FOCUS' ? s : { cameraMode: isHovering ? 'MONITOR_HOVER' : 'ROOM' }
-    ),
   focusMonitor: () => set({ cameraMode: 'MONITOR_FOCUS', isTransitioningBack: false }),
   exitMonitor: () =>
     set((s) =>
@@ -70,6 +67,20 @@ closeBook: () => set({ isBookOpen: false }),
         ? { currentDialogueIndex: s.currentDialogueIndex + 1 }
         : s
     ),
+
+  // Ghost cat easter egg: the wallpaper cat pops out of the monitor (right-click → Pop)
+  // and flies around the room (GhostCat.jsx). startleCat() makes it jump in fright
+  // (doors call it when they open; GhostCat also reacts to the light/fan switches).
+  isCatPopped: false,
+  popCat: () => set({ isCatPopped: true }),
+  returnCat: () => set({ isCatPopped: false }),
+  catStartleSeq: 0,
+  startleCat: () => set((s) => ({ catStartleSeq: s.catStartleSeq + 1 })),
+  // Win95 right-click menu for the cat (CatContextMenu.jsx), at viewport px:
+  // { x, y, kind: 'pop' | 'back' } — opened from the monitor in room view or zoomed in
+  catMenu: null,
+  openCatMenu: (menu) => set({ catMenu: menu }),
+  closeCatMenu: () => set({ catMenu: null }),
 
   // Which DesktopOS window is open on the monitor
   desktopActiveWindow: null,

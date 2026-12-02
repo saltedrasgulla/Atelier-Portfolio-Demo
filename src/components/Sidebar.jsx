@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { HOVER_HINTS } from '../data/dialogues'
 
@@ -50,9 +49,8 @@ const NavButton = ({ icon, label, onClick, active }) => (
 
 // ... (keep btnStyle and NavButton exactly as they are)
 
-export default function Sidebar({ onOpenInfo, onOpenSpotify }) {
-  const [mode, setMode] = useState('Explore')
-  const [musicOn] = useState(false)
+export default function Sidebar({ onOpenInfo, onOpenDesk, onOpenContact, onOpenSpotify, onOpenControls }) {
+  const musicOn = false
   const setHoverHint = useElectricalStore((s) => s.setHoverHint)
   const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
 
@@ -89,8 +87,8 @@ export default function Sidebar({ onOpenInfo, onOpenSpotify }) {
         <NavButton
           icon={
             <img 
-              src="/profile.png" 
-              alt="Profile" 
+              src="/explore.jpg"
+              alt="Room Twin"
               style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} 
             />
           }
@@ -99,11 +97,17 @@ export default function Sidebar({ onOpenInfo, onOpenSpotify }) {
           onClick={onOpenInfo}
         />
 
-        <NavButton 
-          icon={mode === 'Explore' ? '🧭' : '🎬'} 
-          label={mode} 
-          active={true}
-          onClick={() => setMode(mode === 'Explore' ? 'Tour' : 'Explore')} 
+        {/* Info: every control in the room */}
+        <NavButton
+          icon={
+            <img
+              src="/bulb.jpg"
+              alt="How to Explore"
+              style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }}
+            />
+          }
+          active={false}
+          onClick={onOpenControls}
         />
         
         
@@ -123,15 +127,26 @@ export default function Sidebar({ onOpenInfo, onOpenSpotify }) {
 
         <NavButton
           icon={
-            <img 
-              src="/guide.png" 
-              alt="Guide" 
-              style={{ width: '30px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} 
+            <img
+              src="/profile.png"
+              alt="Developer's Desk"
+              style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }}
             />
           }
-         
           active={false}
-          onClick={onOpenInfo}
+          onClick={onOpenDesk}
+        />
+
+        <NavButton
+          icon={
+            <img
+              src="/mail.jpg"
+              alt="Contact"
+              style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }}
+            />
+          }
+          active={false}
+          onClick={onOpenContact}
         />
       </div>
 

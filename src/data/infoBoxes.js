@@ -1,0 +1,46 @@
+/*
+  Text for the sidebar info boxes (InfoModal). Edit freely — one string per paragraph.
+*/
+
+// Top sidebar button
+export const ROOM_TWIN = {
+  title: 'Room Twin',
+  paragraphs: [
+    'An interactive 3D studio portfolio bridging spatial design with modern web engineering. Every corner, beam, and desk dimension is modeled to exact real-world CAD specs of my room. Explore the workspace to learn about my projects, skills, and process.',
+    'Do fidget with the table light! Swivle around the room :)',
+  ],
+}
+
+// Bottom sidebar button
+export const DEVELOPERS_DESK = {
+  title: "Developer's Desk",
+  paragraphs: [
+    'I simply love building things. Love art and always appreciate it.',
+    'Started with an idea on a journey to build a not-ordinary portfolio.',
+    'Guess we ended up building an entire room :))',
+    'Do let me know how cool this is !',
+  ],
+}
+
+// Sidebar button under Developer's Desk (links come from portfolio.js: email + socials)
+export const CONTACT = {
+  title: 'Contact',
+  paragraphs: ["Say hi! I'd love to hear from you."],
+}
+
+// Info (ⓘ) sidebar button: every control in the room. [what you do, what happens]
+export const CONTROLS = {
+  title: 'How to Explore',
+  items: [
+    ['Drag / scroll', 'Look around the room and zoom in or out'],
+    ['Click the monitor', 'Zoom into the desktop and use it'],
+    ['Esc', 'Leave the monitor and go back to the room'],
+    ['Click the switchboard rockers', 'Turn the desk light and the ceiling fan on / off'],
+    ['Click the book in the cupboard', 'Open the CHILDHOOD photo book (needs a PIN)'],
+    ['Click the balcony door handle', 'Swing the balcony door open / shut'],
+    ['Click the EE 305 door', 'Swing the entrance door open / shut'],
+    ['Hover / click the letters on the cupboard', 'Wobble them / knock them off'],
+    ['R', 'Put the letters back on the cupboard'],
+    ['M', 'Music on / off'],
+  ],
+}

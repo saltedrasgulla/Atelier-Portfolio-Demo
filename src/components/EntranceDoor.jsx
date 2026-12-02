@@ -1,0 +1,397 @@
+/* Entrance wall + door ("EE 305") — the wall opposite the Window Wall.
+
+   Real-world build (from Vibhu's photos + AutoCAD):
+   - Wall is 200 mm thick; its room face is at z = wallZ (3.40), corridor face at 3.60.
+   - Door opening sits exactly opposite the balcony door (leaf 720 x 1850, frame 800 wide,
+     frame top 1918 mm). The 40 mm leaf + its pressed-steel frame are set 60 mm back from
+     the room face. The wall on the handle side and above the door stands proud of it; the
+     narrow strip between the door and the Desk Wall is recessed to the frame (photo 3).
+   - Corridor side: stepped green architrave + black "EE 305" number plate.
+   - Room side: thin green frame, 3 hinges, dark-wood "No Muggles" sign hanging on metal chains.
+
+   Everything is built in "local" coords where the room face of the wall is z = 0 and the
+   room is +z (same convention as WindowPanel), then mirrored onto the far wall with
+   scale z = -1 (three.js flips the face winding for mirrored objects).
+   Click the leaf to swing it open into the room; click again to close. */
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useFrame } from '@react-three/fiber'
+import * as THREE from 'three'
+import { RoundedBox } from '@react-three/drei'
+import { useElectricalStore } from '../store/useElectricalStore'
+import { HOVER_HINTS } from '../data/dialogues'
+
+// Opening (same x as the balcony door)
+const OPEN_X0 = 0.137
+const OPEN_X1 = 0.857
+const OPEN_H = 1.85
+const OPEN_W = OPEN_X1 - OPEN_X0 // 0.72
+const OPEN_CX = (OPEN_X0 + OPEN_X1) / 2
+
+// Frame: 40 mm members, outer edge 0.097 → 0.897, top at 1918 mm (AutoCAD)
+const FRAME_W = 0.04
+const FX0 = OPEN_X0 - FRAME_W
+const FX1 = OPEN_X1 + FRAME_W
+const FRAME_TOP = 1.918
+
+// Leaf: 40 mm thick, 3 mm side/top gap, 10 mm floor gap, room face 5 mm behind the frame face
+const GAP = 0.003
+const DOOR_T = 0.04
+const DOOR_X0 = OPEN_X0 + GAP // hinge edge
+const DOOR_W = OPEN_W - GAP * 2
+const DOOR_Y0 = 0.01
+const DOOR_H = OPEN_H - GAP - DOOR_Y0
+const LEAF_INSET = 0.005
+
+const HANDLE_X = 0.8 // handle side; hinges on the Desk-Wall side (same as the balcony door)
+
+// Corridor-side architrave (stepped, like photo 1). Total visible border from the door
+// opening to the outer edge = 9 cm (Vibhu's measurement) = 4 cm frame + 5 cm architrave.
+const ARCH_W = 0.05
+const ARCH_STEP_W = 0.025
+const ARCH_T = 0.012
+
+// Softened ("bevelled") edges on the trim, frame and leaf
+const TRIM_RADIUS = 0.004
+const FRAME_RADIUS = 0.006
+const LEAF_RADIUS = 0.006
+
+const DOOR_OPEN_ANGLE = THREE.MathUtils.degToRad(88)
+const DOOR_SPEED = 3.5
+
+const DOOR_GREEN = '#aebc60' // Vibhu's measured door colour
+const FRAME_GREEN = '#aebc60' // frame + architrave painted the same
+const METAL = '#b9bcc0' // low metalness: there is no env map, high metalness renders near-black
+
+// A box given by its min/max corners (local coords); `radius` rounds its edges
+function Block({ x0, x1, y0, y1, z0, z1, color, roughness = 0.7, radius = 0, ...rest }) {
+  const position = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]
+  const size = [x1 - x0, y1 - y0, z1 - z0]
+  const material = <meshStandardMaterial color={color} roughness={roughness} />
+  if (radius > 0) {
+    return (
+      <RoundedBox args={size} radius={radius} smoothness={3} position={position} {...rest}>
+        {material}
+      </RoundedBox>
+    )
+  }
+  return (
+    <mesh position={position} {...rest}>
+      <boxGeometry args={size} />
+      {material}
+    </mesh>
+  )
+}
+
+function makeNumberPlateTexture(text) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 180
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#111111'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.fillStyle = '#ffffff'
+  ctx.font = 'bold 112px Arial, Helvetica, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 6)
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 8
+  return tex
+}
+
+// "No Muggles" door sign: dark wood board, cream hand-painted letters (Mountains of
+// Christmas — closest free match to the hand lettering). Drawn once with a fallback font,
+// redrawn when the web font has loaded.
+const SIGN_TEXT = 'No Muggles'
+const SIGN_FONT = '700 150px "Mountains of Christmas", cursive'
+function makeSignTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1024
+  canvas.height = 256
+  const ctx = canvas.getContext('2d')
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 8
+  // Room side is mirrored (scale z = -1): flip so the text reads left-to-right
+  tex.wrapS = THREE.RepeatWrapping
+  tex.repeat.x = -1
+
+  const draw = () => {
+    const { width: w, height: h } = canvas
+    // Dark walnut base with a slight lengthwise tone variation
+    const base = ctx.createLinearGradient(0, 0, w, 0)
+    base.addColorStop(0, '#3a2414')
+    base.addColorStop(0.45, '#4a2f1a')
+    base.addColorStop(1, '#352012')
+    ctx.fillStyle = base
+    ctx.fillRect(0, 0, w, h)
+    // Wood grain: thin wavy horizontal streaks, darker and lighter
+    let seed = 7
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+    for (let i = 0; i < 160; i++) {
+      const y = rnd() * h
+      ctx.strokeStyle = rnd() < 0.6 ? `rgba(20, 10, 4, ${0.2 + rnd() * 0.3})` : `rgba(120, 80, 45, ${0.12 + rnd() * 0.18})`
+      ctx.lineWidth = 0.5 + rnd() * 2.5
+      ctx.beginPath()
+      const x0 = rnd() * w * 0.3
+      ctx.moveTo(x0, y)
+      ctx.bezierCurveTo(x0 + w * 0.3, y + (rnd() - 0.5) * 6, x0 + w * 0.6, y + (rnd() - 0.5) * 6, x0 + w * (0.4 + rnd() * 0.6), y)
+      ctx.stroke()
+    }
+    // Two small knots (concentric dark rings)
+    for (const [kx, ky] of [[w * 0.12, h * 0.7], [w * 0.86, h * 0.28]]) {
+      for (let r = 4; r < 26; r += 5) {
+        ctx.strokeStyle = `rgba(20, 10, 4, ${0.45 - r * 0.012})`
+        ctx.lineWidth = 1.5
+        ctx.beginPath()
+        ctx.ellipse(kx, ky, r * 2.2, r * 0.7, 0, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+    }
+    // Darker, worn edges
+    const edge = ctx.createLinearGradient(0, 0, 0, h)
+    edge.addColorStop(0, 'rgba(15, 8, 3, 0.5)')
+    edge.addColorStop(0.12, 'rgba(15, 8, 3, 0)')
+    edge.addColorStop(0.88, 'rgba(15, 8, 3, 0)')
+    edge.addColorStop(1, 'rgba(15, 8, 3, 0.55)')
+    ctx.fillStyle = edge
+    ctx.fillRect(0, 0, w, h)
+    // Lettering: cream paint with a soft dark edge
+    ctx.font = SIGN_FONT
+    // Shrink to fit the board if the text is too wide
+    const fit = Math.min(1, (w * 0.9) / ctx.measureText(SIGN_TEXT).width)
+    if (fit < 1) ctx.font = SIGN_FONT.replace('150px', `${Math.floor(150 * fit)}px`)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = 6
+    ctx.strokeStyle = 'rgba(60, 45, 20, 0.55)'
+    ctx.strokeText(SIGN_TEXT, w / 2, h / 2 - 4)
+    ctx.fillStyle = '#f4efe4' // ivory: no yellow, so it doesn't echo the olive door
+    ctx.fillText(SIGN_TEXT, w / 2, h / 2 - 4)
+    tex.needsUpdate = true
+  }
+  draw()
+  document.fonts?.load(SIGN_FONT).then(draw).catch(() => {})
+  return tex
+}
+
+// Chain of alternating links from point a to point b (local coords)
+function Chain({ a, b, linkGeo, linkMat }) {
+  const links = useMemo(() => {
+    const start = new THREE.Vector3(...a)
+    const dir = new THREE.Vector3(...b).sub(start)
+    const len = dir.length()
+    dir.normalize()
+    // Torus lies in its XY plane: point its long (Y) axis along the chain
+    const align = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir)
+    const twist = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2)
+    const step = 0.0085
+    const out = []
+    for (let i = 0; i * step <= len; i++) {
+      const q = align.clone()
+      if (i % 2) q.multiply(twist)
+      out.push({ p: start.clone().addScaledVector(dir, i * step).toArray(), q: q.toArray() })
+    }
+    return out
+  }, [a, b])
+  return links.map((l, i) => (
+    <mesh key={i} position={l.p} quaternion={l.q} geometry={linkGeo} material={linkMat} scale={[1, 1.6, 1]} />
+  ))
+}
+
+export default function EntranceDoor({
+  wallZ,
+  roomWidth,
+  roomHeight,
+  thickness = 0.2,
+  recess = 0.06,
+  wallGap = 0.002,
+  wallColor,
+  floorColor,
+}) {
+  const setHoverHint = useElectricalStore((s) => s.setHoverHint)
+  const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
+  const startleCat = useElectricalStore((s) => s.startleCat)
+  const [open, setOpen] = useState(false)
+  const hingeRef = useRef()
+
+  const plateTex = useMemo(() => makeNumberPlateTexture('EE 305'), [])
+  const signTex = useMemo(() => makeSignTexture(), [])
+  const chainGeo = useMemo(() => new THREE.TorusGeometry(0.0042, 0.0011, 6, 12), [])
+  const chainMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#9a9ea3', roughness: 0.35, metalness: 0.4 }), [])
+  useEffect(() => () => plateTex.dispose(), [plateTex])
+
+  // Negative Y rotation swings toward local +z = into the room (same as the balcony door)
+  useFrame((_, delta) => {
+    const hinge = hingeRef.current
+    if (!hinge) return
+    hinge.rotation.y = THREE.MathUtils.damp(hinge.rotation.y, open ? -DOOR_OPEN_ANGLE : 0, DOOR_SPEED, delta)
+  })
+
+  const T = thickness
+  const R = recess
+  const leafFront = -R - LEAF_INSET // leaf's room face (local z)
+  const outside = -T // corridor face of the wall
+  const hx = (x) => x - DOOR_X0 // x relative to the hinge
+
+  return (
+    <group position={[0, 0, wallZ]} scale={[1, 1, -1]}>
+      {/* ---------- Wall (200 mm solid) ---------- */}
+      {/* Handle side: full height, full thickness — stands proud of the door */}
+      <Block x0={FX1} x1={roomWidth} y0={0} y1={roomHeight} z0={outside} z1={0} color={wallColor} receiveShadow />
+      {/* Above the door: full thickness, from the Desk Wall corner */}
+      <Block x0={-wallGap} x1={FX1} y0={FRAME_TOP} y1={roomHeight} z0={outside} z1={0} color={wallColor} receiveShadow />
+      {/* Narrow strip between Desk Wall and door: recessed 60 mm, flush with the frame */}
+      <Block x0={-wallGap} x1={FX0} y0={0} y1={FRAME_TOP} z0={outside} z1={-R} color={wallColor} receiveShadow />
+      {/* Desk Wall continues into the recess (closes the corner) */}
+      <mesh position={[-wallGap, FRAME_TOP / 2, -R / 2]} rotation={[0, Math.PI / 2, 0]}>
+        <planeGeometry args={[R, FRAME_TOP]} />
+        <meshStandardMaterial color={wallColor} roughness={0.7} side={THREE.DoubleSide} />
+      </mesh>
+      {/* Floor inside the recess + through the doorway */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[FX1 / 2, 0, -R / 2]} receiveShadow>
+        <planeGeometry args={[FX1, R]} />
+        <meshStandardMaterial color={floorColor} roughness={0.4} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[OPEN_CX, 0, (outside - R) / 2]} receiveShadow>
+        <planeGeometry args={[OPEN_W, T - R]} />
+        <meshStandardMaterial color={floorColor} roughness={0.4} side={THREE.DoubleSide} />
+      </mesh>
+
+      {/* ---------- Frame (pressed steel, lines the opening behind the recess) ---------- */}
+      <Block x0={FX0} x1={OPEN_X0} y0={0} y1={FRAME_TOP} z0={outside} z1={-R} color={FRAME_GREEN} roughness={0.6} radius={FRAME_RADIUS} castShadow receiveShadow />
+      <Block x0={OPEN_X1} x1={FX1} y0={0} y1={FRAME_TOP} z0={outside} z1={-R} color={FRAME_GREEN} roughness={0.6} radius={FRAME_RADIUS} castShadow receiveShadow />
+      <Block x0={OPEN_X0} x1={OPEN_X1} y0={OPEN_H} y1={FRAME_TOP} z0={outside} z1={-R} color={FRAME_GREEN} roughness={0.6} radius={FRAME_RADIUS} castShadow receiveShadow />
+
+      {/* ---------- Corridor-side stepped architrave ---------- */}
+      {[
+        { w: ARCH_W, z0: outside - ARCH_T, z1: outside },
+        { w: ARCH_STEP_W, z0: outside - ARCH_T * 2, z1: outside - ARCH_T },
+      ].map(({ w, z0, z1 }) => (
+        <group key={w}>
+          <Block x0={FX0 - w} x1={FX0} y0={0} y1={FRAME_TOP} z0={z0} z1={z1} color={FRAME_GREEN} roughness={0.6} radius={TRIM_RADIUS} />
+          <Block x0={FX1} x1={FX1 + w} y0={0} y1={FRAME_TOP} z0={z0} z1={z1} color={FRAME_GREEN} roughness={0.6} radius={TRIM_RADIUS} />
+          <Block x0={FX0 - w} x1={FX1 + w} y0={FRAME_TOP} y1={FRAME_TOP + w} z0={z0} z1={z1} color={FRAME_GREEN} roughness={0.6} radius={TRIM_RADIUS} />
+        </group>
+      ))}
+
+      {/* ---------- Hinged leaf — click anywhere on it to open / close ---------- */}
+      <group
+        ref={hingeRef}
+        position={[DOOR_X0, 0, leafFront]}
+        onClick={(e) => {
+          e.stopPropagation()
+          if (!open) startleCat() // the ghost cat (if it's out) jumps
+          setOpen(!open)
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation()
+          document.body.style.cursor = 'pointer'
+          setHoverHint(HOVER_HINTS.entrance)
+        }}
+        onPointerOut={() => {
+          document.body.style.cursor = 'auto'
+          clearHoverHint(HOVER_HINTS.entrance)
+        }}
+      >
+        <RoundedBox
+          args={[DOOR_W, DOOR_H, DOOR_T]}
+          radius={LEAF_RADIUS}
+          smoothness={3}
+          position={[DOOR_W / 2, DOOR_Y0 + DOOR_H / 2, -DOOR_T / 2]}
+          castShadow
+          receiveShadow
+        >
+          <meshStandardMaterial color={DOOR_GREEN} roughness={0.55} />
+        </RoundedBox>
+
+        {/* Lever handles + backplates on both faces, ~1 m up; levers point to the hinge side */}
+        {[1, -1].map((side) => {
+          const face = side === 1 ? 0 : -DOOR_T // room face / corridor face
+          return (
+            <group key={side}>
+              <mesh position={[hx(HANDLE_X), 0.98, face + side * 0.003]}>
+                <boxGeometry args={[0.035, 0.178, 0.006]} /> {/* 7 inch backplate */}
+                <meshStandardMaterial color={METAL} roughness={0.35} metalness={0.25} />
+              </mesh>
+              <mesh position={[hx(HANDLE_X) - 0.05, 1.04, face + side * 0.045]}>
+                <boxGeometry args={[0.12, 0.016, 0.016]} />
+                <meshStandardMaterial color={METAL} roughness={0.35} metalness={0.25} />
+              </mesh>
+              <mesh position={[hx(HANDLE_X), 1.04, face + side * 0.025]}>
+                <boxGeometry args={[0.016, 0.016, 0.04]} />
+                <meshStandardMaterial color={METAL} roughness={0.35} metalness={0.25} />
+              </mesh>
+              {/* key cylinder */}
+              <mesh position={[hx(HANDLE_X), 0.93, face + side * 0.008]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.009, 0.009, 0.006, 16]} />
+                <meshStandardMaterial color="#c9b98a" roughness={0.35} metalness={0.25} />
+              </mesh>
+            </group>
+          )
+        })}
+
+        {/* "EE 305" number plate (corridor side) */}
+        <mesh position={[hx(OPEN_CX), 1.76, -DOOR_T - 0.002]}>
+          <planeGeometry args={[0.16, 0.056]} />
+          <meshStandardMaterial map={plateTex} roughness={0.4} side={THREE.DoubleSide} />
+        </mesh>
+
+        {/* Room side: "No Muggles" sign hanging from a nail on two metal chains */}
+        {(() => {
+          const cx = hx(OPEN_CX)
+          const nail = [cx, 1.68, 0.008]
+          const signY = 1.5 // centre of the board
+          const W = 0.42
+          const H = 0.1
+          const D = 0.016
+          const z = 0.012 // board centre, just off the leaf
+          const eyeY = signY + H / 2 + 0.006
+          return (
+            <group>
+              {/* Nail */}
+              <mesh position={[cx, 1.68, 0.006]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.003, 0.003, 0.014, 8]} />
+                <meshStandardMaterial color="#6d6f72" roughness={0.4} metalness={0.4} />
+              </mesh>
+              {/* Board */}
+              <mesh position={[cx, signY, z]}>
+                <boxGeometry args={[W, H, D]} />
+                <meshStandardMaterial color="#3a2414" emissive="#3a2414" emissiveIntensity={0.2} roughness={0.8} />
+              </mesh>
+              <mesh position={[cx, signY, z + D / 2 + 0.0005]}>
+                <planeGeometry args={[W, H]} />
+                {/* Slight self-glow: this wall is dim, keeps the paint colours true to the photo */}
+                <meshStandardMaterial map={signTex} emissiveMap={signTex} emissive="#ffffff" emissiveIntensity={0.35} roughness={0.75} />
+              </mesh>
+              {/* Screw eyes + chains */}
+              {[-1, 1].map((sx) => {
+                const eye = [cx + sx * (W / 2 - 0.03), eyeY, z]
+                return (
+                  <group key={sx}>
+                    <mesh position={eye} rotation={[0, Math.PI / 2, 0]}>
+                      <torusGeometry args={[0.005, 0.0012, 6, 12]} />
+                      <meshStandardMaterial color="#9a9ea3" roughness={0.35} metalness={0.4} />
+                    </mesh>
+                    <Chain a={nail} b={eye} linkGeo={chainGeo} linkMat={chainMat} />
+                  </group>
+                )
+              })}
+            </group>
+          )
+        })()}
+
+        {/* Hinges on the hinge edge */}
+        {[0.3, 0.95, 1.6].map((y) => (
+          <mesh key={y} position={[-0.002, y, 0.004]}>
+            <cylinderGeometry args={[0.007, 0.007, 0.09, 12]} />
+            <meshStandardMaterial color="#7d8a4a" roughness={0.45} metalness={0.2} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  )
+}

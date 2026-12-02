@@ -1,4 +1,5 @@
-export default function InfoModal({ isOpen, onClose }) {
+// Shared dark info box (Room Twin, Developer's Desk): pass a title and paragraphs
+export default function InfoModal({ isOpen, onClose, title, paragraphs = [], children }) {
   if (!isOpen) return null
 
   return (
@@ -68,27 +69,24 @@ export default function InfoModal({ isOpen, onClose }) {
           fontFamily: '"Amatic SC", cursive, sans-serif',
           letterSpacing: '1px'
         }}>
-          Project Atelier Info
+          {title}
         </h2>
 
         {/* Body text size kept clean and readable */}
-        <p style={{ 
-          lineHeight: '1.6', 
-          color: 'rgba(255, 255, 255, 0.85)', 
-          fontSize: '15px',
-          margin: 0
-        }}>
-          An interactive 3D studio portfolio bridging spatial design with modern web engineering. Every corner, beam, and desk dimension is modeled to exact real-world CAD specs of my room. Explore the workspace to learn about my projects, skills, and process.
-        </p>
-        <p style={{ 
-          lineHeight: '1.6', 
-          color: 'rgba(255, 255, 255, 0.85)', 
-          fontSize: '15px',
-          margin: 0
-        }}>
-          Do fidget with the table light!
-          Swivle around the room :)
+        {paragraphs.map((text, i) => (
+          <p
+            key={i}
+            style={{
+              lineHeight: '1.6',
+              color: 'rgba(255, 255, 255, 0.85)',
+              fontSize: '15px',
+              margin: 0,
+            }}
+          >
+            {text}
           </p>
+        ))}
+        {children}
       </div>
     </div>
   )

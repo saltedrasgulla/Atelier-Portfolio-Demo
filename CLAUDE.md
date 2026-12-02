@@ -5,7 +5,7 @@
 ## 1. Project Overview
 - **Owner:** Vibhu Gupta
 - **Concept:** A game-like, interactive 1:1 CAD digital twin of a hostel room built as a web portfolio.
-- **Tech Stack:** Vite + React, Three.js, React Three Fiber (`@react-three/fiber`), `@react-three/drei`, Zustand (`useElectricalStore`), deployed on Vercel.
+- **Tech Stack:** Vite + React, Three.js, React Three Fiber (`@react-three/fiber`), `@react-three/drei`, `@react-three/rapier` (physics letters), Zustand (`useElectricalStore`), deployed on Vercel.
 - **Scale:** `1 Three.js unit = 1 meter` (all AutoCAD millimeter measurements are converted to meters, e.g., `900mm = 0.90`).
 
 ---
@@ -15,34 +15,37 @@
 - **Ceiling Height (`Y`-axis):** `2.90m`
 - **Window Wall (`X`-axis):** `2.67m` wide
 - **Desk Wall (`Z`-axis):** `3.40m` long
-- **Default Camera (`App.jsx`):** `position: [2.2, 1.15, 0.89]`, `fov: 45`, `OrbitControls target: [0, 0.95, 0.89]`.
+- **Default Camera (`App.jsx`):** `position: [2.75, 1.68, 1.86]`, `fov: 45`, `OrbitControls target: [0, 1.12, 1.73]` — desk mid-frame, EE 305 door on the left, balcony door on the right, looking slightly down onto the desk top (Vibhu's pick).
 - **Rule:** Never flip axes or shift the room back to a centered `(0,0,0)` floor origin—all furniture and wall meshes are calculated relative to this positive quadrant.
 
 ---
 
 ## 3. Directory & Asset Conventions
-- `public/book/` — Contains `pic1.jpeg` through `pic8.jpeg` (note: `.jpeg`, not `.jpg`).
+- `public/book/` — Contains `pic1.jpeg` through `pic8.jpeg` (note: `.jpeg`, not `.jpg`), and `paper/` (the book's page paper: `paper5.jpg` on every page).
 - `public/fonts/` — Self-hosted fonts (`AmaticSC-Bold.ttf`, `AmaticSC-Regular.ttf`, used by the shelf-book spine). Web fonts (Amatic SC, JetBrains Mono, Nunito) load from Google Fonts in `index.html`.
 - `public/models/` — Final web-ready `.glb` 3D assets.
 - `public/` — Textures & static images (`poster.jpg`, `wallpaper.jpg`, `profile.png`, `music.jpg`, etc.).
-- `src/store/useElectricalStore.jsx` (note `.jsx`) — Global Zustand store: electrical states (`taskLightOn`, `ceilingFanOn`), book modal (`isBookOpen`), monitor camera state machine (`cameraMode`, `isTransitioningBack`), dialogue/hover-hint state, `desktopActiveWindow`.
+- `src/store/useElectricalStore.jsx` (note `.jsx`) — Global Zustand store: electrical states (`taskLightOn`, `ceilingFanOn`), book modal (`isBookOpen`), monitor camera state machine (`cameraMode`: `ROOM` | `MONITOR_FOCUS`, `isTransitioningBack`), dialogue/hover-hint state, `desktopActiveWindow`.
 - `src/data/dialogues.js` — All Leo / Mr. Koal banter lines, speaker colours and hover hints (edit text here, not in components).
 
 ---
 
 ## 4. Existing Components & Current State
 - `src/App.jsx` — Main `<Canvas>`, lighting, `<OrbitControls>` (disabled during monitor focus/return), `<CameraRig>`, `<Sidebar>`, `<DialogueBox>`, `<MonitorExitHud>`, and 2D modals (`InfoModal`, `SpotifyModal`, `SecretBookModal`).
-- `src/components/Room.jsx` — Base room shell (floor, walls, lighting) composing `DeskWall` and `WindowPanel`.
+- `src/components/Room.jsx` — Base room shell (floor, walls, lighting) composing `DeskWall`, `WindowPanel` and `EntranceDoor`.
+- `src/components/EntranceDoor.jsx` — Entrance Wall (200 mm solid, room face z = 3.40) + green "EE 305" door directly opposite the balcony door (720 × 1850 × 40 mm leaf, frame top 1918, set 60 mm back from the room face); click to swing open.
 - `src/components/DeskWall.jsx` — CAD-accurate desk (`0.90m` width, `0.60m` depth, `0.75m` height, `0.035m` `topThickness`), pinboard (`pinboardGrey`), overhead 2-partition hollow cupboard (`cupboardDepth: 0.30`, `cupboardH: 0.30`), under-cabinet task light, `<Switchboard />`, `<Monitor />`, and `<ShelfBook />` in the right cupboard partition.
 - `src/components/ShelfBook.jsx` — Realistic navy hardcover "CHILDHOOD" (childhood photos) (multi-part covers, flat-ish spine, page block, Amatic SC spine title, hover pull-out); click opens the PIN screen.
-- `src/components/CameraRig.jsx` + `MonitorExitHud.jsx` + `monitorConfig.js` — In-world camera zoom into the monitor (hover lean, focus glide, return glide) and the ESC keycap exit button.
+- `src/components/CameraRig.jsx` + `MonitorExitHud.jsx` + `monitorConfig.js` — In-world camera zoom into the monitor (click → focus glide, return glide; no hover lean) and the ESC keycap exit button.
 - `src/components/DialogueBox.jsx` — Top-right Leo / Mr. Koal banter box with typewriter text + permanent hover-hint line.
 - `src/components/Switchboard.jsx` — Modular North-West style faceplate with 3-pin sockets and 2 clickable `RockerSwitch` toggles (task light & ceiling fan). Tilt logic: `rotation={[isOn ? 0.15 : -0.15, 0, 0]}`.
 - `src/components/WindowPanel.jsx` — CAD-accurate left balcony door (`0.80m` frame, `0.72m x 2.45m` white door leaf, `0.66m` transom glass), `0.06m` gap, and right multi-pane window unit (`1.35m x 1.60m`, sill at `0.85m`).
 - `src/components/Monitor.jsx` & `DesktopOS.jsx` — 3D monitor with embedded HTML desktop (`<Html transform occlude="blending">`, rendered at 2× for sharpness); only interactive once zoomed in.
+- `src/components/GhostCat.jsx` + `ghostCatArt.js` + `GhostCatHud.jsx` — Ghost cat easter egg: right-click the wallpaper cat on the monitor (room view or zoomed in) → `CatContextMenu.jsx` → Pop; it flies around the room (arrows + W/S), with eye gestures and a scared pose. Must fit a 6 × 6 × 8 inch box. Store: `isCatPopped`, `startleCat`.
+- `src/components/PhysicsLetters.jsx` — Rapier physics letters "saltedrasgulla" (Yanone Kaffeesatz Bold, TTFLoader → TextGeometry) standing on the overhead cupboard top; hover wobbles, click knocks them off, the ghost cat's kinematic ball collider scatters them, **R** glides them back. Also exports `RoomColliders` (invisible floor/walls/ceiling/desk/cupboard). Both mounted inside `<Suspense><Physics>` in `App.jsx`, with `GhostCat`.
 - `src/components/SecretBookModal.jsx` — 2D overlay triggered by clicking the shelf book.
   - **PIN Screen:** Translucent dark glass keypad in Amatic SC (temporary), PIN `2580`, physical keyboard input (digits, Backspace, Enter).
-  - **Unlocked State:** Realistic `1.45:1` open book spread with dark navy cover, cream pages, stacked paper edges, 3D page-flip animation, Prev/Next through `/book/pic1.jpeg`–`pic8.jpeg`.
+  - **Unlocked State:** Realistic `1.45:1` open book spread with pure black cover, aged-paper pages (`public/book/paper/paper5.jpg`), stacked paper edges, 3D page-flip animation, Prev/Next through `/book/pic1.jpeg`–`pic8.jpeg`.
 
 ---
 

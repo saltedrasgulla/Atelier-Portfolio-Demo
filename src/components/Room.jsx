@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import WindowPanel from './WindowPanel'
 import DeskWall from './DeskWall'
+import EntranceDoor from './EntranceDoor'
 
 const ROOM_DIMS = {
   deskWallLength: 3.40,   // Left wall (Z-axis)
@@ -15,7 +16,8 @@ const ROOM_DIMS = {
 const WALL_GAP = 0.002
 
 // Balcony doorway in the Window Wall — must match the door opening in WindowPanel.jsx
-// (720mm leaf centred at x = 0.497, 1850mm tall)
+// (720mm leaf centred at x = 0.497, 1850mm tall).
+// The Entrance Wall + door opposite it are built in EntranceDoor.jsx (200mm solid wall).
 const DOORWAY = { x0: 0.137, x1: 0.857, top: 1.85 }
 
 // Window Wall outline in its own plane (x right, y up, z = 0) with a notch for the doorway.
@@ -84,6 +86,17 @@ export default function Room() {
         />
       </mesh>
 
+      {/* 3b. Ceiling — plain plane at 2.90 m (ceiling fan goes here later).
+          Faces down only (FrontSide), so it's invisible when orbiting above the room. */}
+      <mesh
+        rotation={[Math.PI / 2, 0, 0]}
+        position={[(windowWallWidth - WALL_GAP) / 2, height, deskWallLength / 2]}
+        receiveShadow
+      >
+        <planeGeometry args={[windowWallWidth + WALL_GAP, deskWallLength]} />
+        <meshStandardMaterial color={wallColor} roughness={0.8} />
+      </mesh>
+
       {/* 4. Floor Grid Guide */}
       <gridHelper 
         args={[4, 8, '#4a463f', '#7d776a']} 
@@ -92,6 +105,16 @@ export default function Room() {
 
       {/* 5. Wall Features */}
       <WindowPanel />
+      <EntranceDoor
+        wallZ={deskWallLength}
+        roomWidth={windowWallWidth}
+        roomHeight={height}
+        thickness={0.2}
+        recess={0.06}
+        wallGap={WALL_GAP}
+        wallColor={wallColor}
+        floorColor={floorColor}
+      />
       <DeskWall />
     </group>
   )

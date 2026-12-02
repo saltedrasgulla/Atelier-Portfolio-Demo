@@ -35,7 +35,7 @@ export default function DialogueBox() {
   const nextDialogue = useElectricalStore((s) => s.nextDialogue)
   const triggerDialogue = useElectricalStore((s) => s.triggerDialogue)
 
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(true) // starts minimised; unread dot shows new lines
 
   // Unread dot: a new sequence arrived while minimised
   const [seenSeq, setSeenSeq] = useState(0)
