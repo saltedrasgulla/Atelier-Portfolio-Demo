@@ -51,9 +51,11 @@ export const CONTROLS = {
     ['Click the balcony door handle', 'Swing the balcony door open / shut'],
     ['Click the EE 305 door', 'Swing the entrance door open / shut'],
     ['Open a door → click the black doorway (or Enter)', 'Step outside the room; Esc closes the doors'],
-    ['Outside: ENTER ROOM (or Enter)', 'Glide back into the room'],
+    ['Outside: W A S D / arrows', 'Drive the campus golf cart (Space drift · Shift boost · R back to the pad)'],
+    ['Outside: scroll', 'Zoom the follow camera in / out'],
+    ['Outside: park on the pad → ENTER ROOM (or Enter)', 'Glide back into the room (RETURN TO ROOM works from anywhere)'],
     ['Hover / click the letters on the cupboard', 'Wobble them / knock them off'],
-    ['R', 'Put the letters back on the cupboard'],
+    ['R (inside)', 'Put the letters back on the cupboard'],
     ['M', 'Music on / off'],
   ],
 }

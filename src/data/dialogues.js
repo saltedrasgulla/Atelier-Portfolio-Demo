@@ -51,18 +51,6 @@ export const DIALOGUES = {
     { speaker: 'Mr. Koal', text: 'Finally. Even his computer needed a nap.' },
     { speaker: 'Leo', text: 'It boots right back up — just click the screen.' },
   ],
-  catPop: [
-    { speaker: 'Mr. Koal', text: 'Uh… Leo? The cat just climbed out of your wallpaper.' },
-    { speaker: 'Leo', text: "Not again. Fly it with the arrow keys — W and S for up and down." },
-  ],
-  catBack: [
-    { speaker: 'Mr. Koal', text: 'And back into the screen it goes.' },
-    { speaker: 'Leo', text: 'Right-click it whenever you want it out again.' },
-  ],
-  catPet: [
-    { speaker: 'Mr. Koal', text: "You can't pet a ghost, you know." },
-    { speaker: 'Leo', text: 'Tell that to its heart eyes.' },
-  ],
   balcony: [
     {
       speaker: 'Mr. Koal',
@@ -80,7 +68,8 @@ export const HOVER_HINTS = {
   book: { tag: 'CHILDHOOD', text: 'A locked book of childhood pics. Click to enter' },
   diary: { tag: 'DIARY', text: 'A worn leather diary. Click to read' },
   entrance: { tag: 'ENTRANCE DOOR', text: 'Click on it' },
-  cat: { tag: 'GHOST CAT', text: 'Click to pet it' },
+  almirah: { tag: 'ALMIRAH', text: 'Click a door to open or close it' },
+  mainSwitch: { tag: 'SWITCHBOARD', text: 'Left switch: main tube light' },
   balcony: { tag: 'BALCONY DOOR', text: 'Click the handle to open or close it.' },
   sidebar: { tag: 'NAVIGATION', text: 'Explore profile info, music player, and room controls.' },
   music: { tag: 'MUSIC', text: 'Toggle room music — Daydream (Johnny Orlando). Press M.' },

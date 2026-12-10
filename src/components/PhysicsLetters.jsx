@@ -5,8 +5,6 @@
     dynamic body. They sleep on the cupboard until disturbed.
   - Hover = small nudge high on the letter (wobble; repeated nudges can tip it).
     Click = strong push into the room + a little lift → tips, dominoes, tumbles to desk/floor.
-  - The ghost cat carries a kinematic ball collider (GhostCat.jsx), so flying into the
-    letters knocks them about.
   - R = letters glide back onto the cupboard (kinematic for RESET_S, then dynamic again).
   Mounted inside <Physics> in App.jsx, together with <RoomColliders />.
 
@@ -23,6 +21,8 @@ import { TTFLoader } from 'three/examples/jsm/loaders/TTFLoader.js'
 import { Font } from 'three/examples/jsm/loaders/FontLoader.js'
 import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js'
 import { useElectricalStore } from '../store/useElectricalStore'
+import { ALMIRAH, BED } from './furnitureConfig'
+import { useWorldStore } from '../store/useWorldStore'
 
 const WORD = 'SALTEDRASGULLA'
 
@@ -68,7 +68,8 @@ const isTypingTarget = (el) =>
   el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
 const interactive = () => {
   const st = useElectricalStore.getState()
-  return st.cameraMode === 'ROOM' && !st.isTransitioningBack
+  // Inside only: outside, R resets the golf cart instead
+  return st.cameraMode === 'ROOM' && !st.isTransitioningBack && useWorldStore.getState().worldMode === 'IN_ROOM'
 }
 
 function buildLetters(font) {
@@ -126,6 +127,8 @@ export function RoomColliders() {
     box(0, 0.6, 0.715, 0.75, 1.16, 2.06), // desk top
     box(SHELF.x0, SHELF.x1, SHELF.bottom, SHELF.top, SHELF.z0, SHELF.z1), // overhead cupboard
     box(0, 0.15, 1.41, 1.51, 1.16, 2.06), // light box under the cupboard
+    box(BED.x0, BED.x1, 0, BED.baseTop + BED.mattressT, BED.z0, BED.z1), // bed + mattress
+    box(ALMIRAH.x0, ALMIRAH.x1, 0, ALMIRAH.h, ALMIRAH.z0, ALMIRAH.z1), // almirah (doors shut)
   ]
   return (
     <RigidBody type="fixed" colliders={false}>

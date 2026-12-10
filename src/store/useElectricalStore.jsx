@@ -16,6 +16,11 @@ export const useElectricalStore = create((set) => ({
   isFairyLightsOn: true,
   toggleFairyLights: () => set((s) => ({ isFairyLightsOn: !s.isFairyLightsOn })),
 
+  // Main tube light above the bed (TubeLight.jsx) — left rocker on the wall switch plate
+  // left of the desk (MainSwitchBox.jsx)
+  isMainLightOn: true,
+  toggleMainLight: () => set((s) => ({ isMainLightOn: !s.isMainLightOn })),
+
 
   // Book state
   // Which shelf book is open (1 = CHILDHOOD, 2 = orange, 3 = red — see src/data/books.js)
@@ -74,20 +79,6 @@ export const useElectricalStore = create((set) => ({
         ? { currentDialogueIndex: s.currentDialogueIndex + 1 }
         : s
     ),
-
-  // Ghost cat easter egg: the wallpaper cat pops out of the monitor (right-click → Pop)
-  // and flies around the room (GhostCat.jsx). startleCat() makes it jump in fright
-  // (doors call it when they open; GhostCat also reacts to the light/fan switches).
-  isCatPopped: false,
-  popCat: () => set({ isCatPopped: true }),
-  returnCat: () => set({ isCatPopped: false }),
-  catStartleSeq: 0,
-  startleCat: () => set((s) => ({ catStartleSeq: s.catStartleSeq + 1 })),
-  // Win95 right-click menu for the cat (CatContextMenu.jsx), at viewport px:
-  // { x, y, kind: 'pop' | 'back' } — opened from the monitor in room view or zoomed in
-  catMenu: null,
-  openCatMenu: (menu) => set({ catMenu: menu }),
-  closeCatMenu: () => set({ catMenu: null }),
 
   // Which DesktopOS window is open on the monitor
   desktopActiveWindow: null,

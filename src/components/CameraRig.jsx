@@ -1,9 +1,9 @@
-import { useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useEffect, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { MONITOR_SCREEN_ANCHOR, MONITOR_SCREEN_SIZE } from './monitorConfig'
-import { useWorldStore, OUTSIDE_DEFAULT_TARGET } from '../store/useWorldStore'
+import { useWorldStore, cartTelemetry } from '../store/useWorldStore'
 
 const FOCUS_FILL = 0.8 // screen fills ~80% of the limiting viewport dimension
 const FOCUS_SPEED = 4
@@ -13,12 +13,17 @@ const RETURN_EPS = 0.005
 // World transitions (room ↔ outside diorama, MULTIVERSE_PLAN.md Phase 1)
 const INTERIOR_FOV = 50
 const OUTSIDE_FOV = 32 // telephoto, Bruno-style diorama look
-// Outside camera sits at this offset from outsideCameraTarget (≈ [14, 14, 14] for the default target)
-const OUTSIDE_OFFSET = new THREE.Vector3(14, 14, 14).sub(new THREE.Vector3(...OUTSIDE_DEFAULT_TARGET))
+// Outside: Bruno-style follow camera on the golf cart (Phase 2). Diagonal diorama offset
+// [13, 13, 13] from the look-at, i.e. this direction × the follow distance (wheel: 10 → 28)
+const FOLLOW_DIR = new THREE.Vector3(1, 1, 1).normalize()
+const FOLLOW_DIST = { initial: Math.hypot(13, 13, 13), min: 10, max: 28, wheel: 0.012 }
+const LOOK_AHEAD = 0.35 // s of velocity added to the look-at
+const LOOK_HEIGHT = 0.8 // look at the cart's middle, not its wheels
+const FOLLOW_LAMBDA = 4.5 // damp rate for camera position + look-at
+const SPEED_ZOOM = { max: 0.18, atSpeed: 14 } // offset × 1.0 → 1.18 as the cart speeds up
 const WORLD_RATE = 5 // damp rate: settles in ~1.1–1.3 s at 60 fps
 const WORLD_EPS = 0.03
 const MAX_STEP = 1 / 30 // a slow frame (e.g. the garden's shaders compiling) can't skip the glide
-const FOLLOW_RATE = 5 // outside: how fast the view follows a moving target (Phase 2: the car)
 // Fallback interior pose if we somehow never saved one (matches App.jsx defaults)
 const DEFAULT_INTERIOR = { pos: new THREE.Vector3(2.45, 1.62, 1.86), target: new THREE.Vector3(0, 1.12, 1.73) }
 
@@ -28,7 +33,15 @@ const normal = new THREE.Vector3()
 const focusPos = new THREE.Vector3()
 const worldPos = new THREE.Vector3()
 const worldTarget = new THREE.Vector3()
-const step = new THREE.Vector3()
+
+// Where the outside camera wants to look: the cart (+ velocity look-ahead) — no allocations
+function cartLookAt(out, lookAhead) {
+  out.copy(cartTelemetry.position)
+  out.x += cartTelemetry.velocity.x * lookAhead
+  out.z += cartTelemetry.velocity.z * lookAhead
+  out.y += LOOK_HEIGHT
+  return out
+}
 
 /*
   Drives the camera for the monitor focus feature:
@@ -40,7 +53,23 @@ const step = new THREE.Vector3()
   (The old hover "lean" toward the screen was removed — it shook the whole frame.)
 */
 export default function CameraRig() {
+  const { gl } = useThree()
   const anchor = useRef(null)
+  // Outside follow distance (mouse wheel) + the damped speed zoom factor
+  const follow = useRef({ dist: FOLLOW_DIST.initial, zoom: 1 })
+
+  // Mouse wheel zooms the follow camera while outside (inside, RoomLookControls own the wheel)
+  useEffect(() => {
+    const el = gl.domElement.parentElement ?? gl.domElement
+    const onWheel = (e) => {
+      if (useWorldStore.getState().worldMode !== 'OUTSIDE_ROOM') return
+      const f = follow.current
+      f.dist = THREE.MathUtils.clamp(f.dist + e.deltaY * FOLLOW_DIST.wheel, FOLLOW_DIST.min, FOLLOW_DIST.max)
+    }
+    el.addEventListener('wheel', onWheel, { passive: true })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [gl])
+
   const prevMode = useRef('ROOM')
   const saved = useRef({ pos: new THREE.Vector3(), target: new THREE.Vector3(), valid: false })
   // Interior view saved when stepping outside, so ENTER ROOM lands exactly where you left
@@ -62,9 +91,12 @@ export default function CameraRig() {
           document.body.style.cursor = 'auto'
         }
         if (goingOut) {
-          worldTarget.fromArray(world.outsideCameraTarget)
-          worldPos.copy(worldTarget).add(OUTSIDE_OFFSET)
+          // Glide straight to the follow pose on the parked cart
+          follow.current.zoom = 1
+          cartLookAt(worldTarget, 0)
+          worldPos.copy(FOLLOW_DIR).multiplyScalar(follow.current.dist).add(worldTarget)
         } else {
+          // (from wherever the cart / camera is now — lerps, never snaps)
           worldTarget.copy(inn.valid ? inn.target : DEFAULT_INTERIOR.target)
           worldPos.copy(inn.valid ? inn.pos : DEFAULT_INTERIOR.pos)
         }
@@ -92,14 +124,19 @@ export default function CameraRig() {
           world.finishWorldTransition()
         }
       } else {
-        // OUTSIDE_ROOM: OrbitControls drive; if the target moves (Phase 2 car), carry the
-        // camera along with it, damped, so the framing follows without fighting the user
-        worldTarget.fromArray(world.outsideCameraTarget)
-        if (controls.target.distanceToSquared(worldTarget) > 1e-6) {
-          step.copy(worldTarget).sub(controls.target).multiplyScalar(1 - Math.exp(-FOLLOW_RATE * delta))
-          controls.target.add(step)
-          camera.position.add(step)
-        }
+        // OUTSIDE_ROOM: follow the golf cart. Look-at = cart + velocity look-ahead; camera on
+        // the diagonal offset, pulled back a little as speed rises; both damped (frame-rate
+        // independent). Telemetry is a plain object written by GolfCart — no React state.
+        const dt = Math.min(delta, MAX_STEP)
+        const f = follow.current
+        const speed01 = THREE.MathUtils.clamp(cartTelemetry.speed / SPEED_ZOOM.atSpeed, 0, 1)
+        f.zoom = THREE.MathUtils.damp(f.zoom, 1 + SPEED_ZOOM.max * speed01, 2, dt)
+        cartLookAt(worldTarget, LOOK_AHEAD)
+        worldPos.copy(FOLLOW_DIR).multiplyScalar(f.dist * f.zoom).add(worldTarget)
+        const t = 1 - Math.exp(-FOLLOW_LAMBDA * dt)
+        controls.target.lerp(worldTarget, t)
+        camera.position.lerp(worldPos, t)
+        camera.lookAt(controls.target)
       }
       return
     }

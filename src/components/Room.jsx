@@ -3,6 +3,10 @@ import * as THREE from 'three'
 import WindowPanel from './WindowPanel'
 import DeskWall from './DeskWall'
 import EntranceDoor from './EntranceDoor'
+import Almirah from './Almirah'
+import Bed from './Bed'
+import TubeLight from './TubeLight'
+import MainSwitchBox from './MainSwitchBox'
 
 const ROOM_DIMS = {
   deskWallLength: 3.40,   // Left wall (Z-axis)
@@ -139,6 +143,12 @@ export default function Room() {
         floorColor={floorColor}
       />
       <DeskWall />
+      {/* 6. Wall opposite the desk: bed + almirah (furnitureConfig.js) */}
+      <Bed />
+      <Almirah />
+      {/* 7. Main tube light above the bed + its wall switch plate left of the desk */}
+      <TubeLight />
+      <MainSwitchBox />
     </group>
   )
 }

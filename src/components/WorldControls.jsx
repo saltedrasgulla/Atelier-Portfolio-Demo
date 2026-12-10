@@ -4,9 +4,11 @@ import { useElectricalStore } from '../store/useElectricalStore'
 
 /* DOM side of the world modes (outside <Canvas>):
    - Keys. IN_ROOM with a door open: Enter → leave the room, Escape → close the doors.
-     OUTSIDE_ROOM: Enter → go back in. Ignored while zoomed into the monitor, while any
-     modal / menu is open, or while typing in a field.
-   - The minimal black ENTER ROOM button, bottom-centre, only while outside. */
+     OUTSIDE_ROOM with the golf cart parked on the pad: Enter → go back in. Ignored while
+     zoomed into the monitor, while any modal / menu is open, or while typing in a field.
+   - Outside: the big black ENTER ROOM prompt (bottom-centre) fades in while the cart is parked
+     on the pad; once you drive off, a small RETURN TO ROOM button (bottom-right corner) lets
+     you jump back in from anywhere. */
 
 const isTyping = () => {
   const el = document.activeElement
@@ -16,13 +18,14 @@ const isTyping = () => {
 export default function WorldControls({ anyModalOpen }) {
   const worldMode = useWorldStore((s) => s.worldMode)
   const enterRoom = useWorldStore((s) => s.enterRoom)
+  const parked = useWorldStore((s) => s.isParkedOnPad)
 
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== 'Enter' && e.key !== 'Escape') return
       if (anyModalOpen || isTyping()) return
       const room = useElectricalStore.getState()
-      if (room.cameraMode === 'MONITOR_FOCUS' || room.isBookOpen || room.isDiaryOpen || room.catMenu) return
+      if (room.cameraMode === 'MONITOR_FOCUS' || room.isBookOpen || room.isDiaryOpen) return
 
       const world = useWorldStore.getState()
       if (world.worldMode === 'IN_ROOM') {
@@ -31,7 +34,7 @@ export default function WorldControls({ anyModalOpen }) {
         e.preventDefault()
         if (e.key === 'Enter') world.leaveRoom()
         else world.closeAllDoors()
-      } else if (world.worldMode === 'OUTSIDE_ROOM' && e.key === 'Enter') {
+      } else if (world.worldMode === 'OUTSIDE_ROOM' && e.key === 'Enter' && world.isParkedOnPad) {
         e.preventDefault()
         world.enterRoom()
       }
@@ -42,14 +45,25 @@ export default function WorldControls({ anyModalOpen }) {
 
   if (worldMode !== 'OUTSIDE_ROOM') return null
 
+  // Blur after clicking: Space (handbrake) must never re-"press" a focused button
+  const go = (e) => {
+    e.currentTarget.blur()
+    enterRoom()
+  }
+
   return (
+    <>
     <button
-      onClick={enterRoom}
+      onClick={go}
+      tabIndex={parked ? 0 : -1}
       style={{
         position: 'fixed',
         left: '50%',
         bottom: '28px',
-        transform: 'translateX(-50%)',
+        transform: `translateX(-50%) translateY(${parked ? 0 : 10}px)`,
+        opacity: parked ? 1 : 0,
+        pointerEvents: parked ? 'auto' : 'none',
+        transition: 'opacity 0.35s ease, transform 0.35s ease',
         zIndex: 150,
         padding: '8px 30px',
         background: '#000000',
@@ -66,5 +80,31 @@ export default function WorldControls({ anyModalOpen }) {
     >
       ENTER ROOM
     </button>
+    <button
+      onClick={go}
+      tabIndex={parked ? -1 : 0}
+      style={{
+        position: 'fixed',
+        right: '96px', // clear of the sidebar
+        bottom: '24px',
+        zIndex: 150,
+        padding: '4px 14px',
+        background: '#000000',
+        color: '#ffffff',
+        border: '1px solid rgba(255, 255, 255, 0.25)',
+        borderRadius: '2px',
+        fontFamily: "'Amatic SC', cursive",
+        fontWeight: 700,
+        fontSize: '18px',
+        letterSpacing: '2px',
+        cursor: 'pointer',
+        opacity: parked ? 0 : 0.85,
+        pointerEvents: parked ? 'none' : 'auto',
+        transition: 'opacity 0.35s ease',
+      }}
+    >
+      RETURN TO ROOM
+    </button>
+    </>
   )
 }

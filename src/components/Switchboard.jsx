@@ -26,7 +26,7 @@ function SocketHoles({ position = [0, 0, 0] }) {
 }
 
 // Individual clickable rocker switch that tilts when toggled
-function RockerSwitch({ position, isOn, onToggle }) {
+export function RockerSwitch({ position, isOn, onToggle }) {
   const switchRef = useRef()
 
   return (

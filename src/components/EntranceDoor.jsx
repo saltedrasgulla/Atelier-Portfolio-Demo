@@ -216,7 +216,6 @@ export default function EntranceDoor({
 }) {
   const setHoverHint = useElectricalStore((s) => s.setHoverHint)
   const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
-  const startleCat = useElectricalStore((s) => s.startleCat)
   // Open state lives in useWorldStore (shared with the LEAVE ROOM portal + Enter/Esc keys)
   const open = useWorldStore((s) => s.openDoors.entrance)
   const setDoorOpen = useWorldStore((s) => s.setDoorOpen)
@@ -294,7 +293,6 @@ export default function EntranceDoor({
         position={[DOOR_X0, 0, leafFront]}
         onClick={(e) => {
           e.stopPropagation()
-          if (!open) startleCat() // the ghost cat (if it's out) jumps
           setDoorOpen('entrance', !open)
         }}
         onPointerOver={(e) => {

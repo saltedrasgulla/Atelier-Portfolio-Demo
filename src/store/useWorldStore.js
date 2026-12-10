@@ -1,19 +1,40 @@
 import { create } from 'zustand'
+import * as THREE from 'three'
 
 /* World-level state (see MULTIVERSE_PLAN.md): which side of the walls the visitor is on,
-   the two doors, and what the outside camera looks at. Room props / monitor / modals stay in
-   useElectricalStore. */
+   the two doors, the golf cart's parking state, and what the outside camera looks at.
+   Room props / monitor / modals stay in useElectricalStore. */
 
-// Default point the outside diorama camera orbits (≈ the room's centre); Phase 2 drives it
-// from the car (position + velocity look-ahead)
+// Default point the outside diorama camera looks at when there's no cart yet (≈ room centre)
 export const OUTSIDE_DEFAULT_TARGET = [1.5, 0.8, 1.5]
+
+// Golf cart parking pad outside the EE 305 entrance walkway (GardenWorld draws it, the cart
+// spawns / resets on it). Doorway centre line is x = 0.497.
+export const PARKING_PAD = { x: 0.497, z: 9.6, size: 2.6 }
+// Cart rests facing the red road (-X): yaw -π/2 turns its local +Z forward onto -X
+export const CART_SPAWN = { position: [PARKING_PAD.x, 0.02, PARKING_PAD.z], yaw: -Math.PI / 2 }
+
+/* Live golf-cart telemetry, written by GolfCart every frame and read by CameraRig inside
+   useFrame. A plain mutable object on purpose — NOT Zustand state — so 60 updates a second
+   never re-render React. */
+export const cartTelemetry = {
+  position: new THREE.Vector3(...CART_SPAWN.position),
+  velocity: new THREE.Vector3(),
+  speed: 0,
+  ready: false, // true once the cart's rigid body exists
+}
 
 export const useWorldStore = create((set, get) => ({
   worldMode: 'IN_ROOM', // 'IN_ROOM' | 'TRANSITIONING' | 'OUTSIDE_ROOM'
   transitionTo: null, // destination mode while TRANSITIONING
   openDoors: { entrance: false, balcony: false },
   activeExitDoor: null, // 'entrance' | 'balcony' | null
-  outsideCameraTarget: OUTSIDE_DEFAULT_TARGET,
+  outsideCameraTarget: OUTSIDE_DEFAULT_TARGET, // fallback look-at when the cart isn't ready
+
+  // Golf cart (Phase 2)
+  isParkedOnPad: true, // parking-pad sensor (GardenWorld); ENTER ROOM prompt shows while true
+  hasDriven: false, // first throttle press of this outing → the controls hint dims
+  cartResetSeq: 0, // bumped to ask GolfCart to put the cart back on the pad
 
   setDoorOpen: (doorName, isOpen) => set((s) => ({ openDoors: { ...s.openDoors, [doorName]: isOpen } })),
   toggleDoor: (doorName) => set((s) => ({ openDoors: { ...s.openDoors, [doorName]: !s.openDoors[doorName] } })),
@@ -24,21 +45,34 @@ export const useWorldStore = create((set, get) => ({
     const s = get()
     if (s.worldMode !== 'IN_ROOM') return
     const door = doorName ?? (s.openDoors.entrance ? 'entrance' : s.openDoors.balcony ? 'balcony' : null)
-    set({ worldMode: 'TRANSITIONING', transitionTo: 'OUTSIDE_ROOM', activeExitDoor: door })
+    set({ worldMode: 'TRANSITIONING', transitionTo: 'OUTSIDE_ROOM', activeExitDoor: door, hasDriven: false })
   },
   enterRoom: () => {
     if (get().worldMode !== 'OUTSIDE_ROOM') return
     set({ worldMode: 'TRANSITIONING', transitionTo: 'IN_ROOM' })
   },
-  // Called by CameraRig when a glide arrives: doors shut behind you, destination mode starts
+  // Called by CameraRig when a glide arrives: doors shut behind you, destination mode starts.
+  // Back inside, the cart is parked on the pad again for the next outing.
   finishWorldTransition: () =>
-    set((s) => ({
-      worldMode: s.transitionTo ?? 'IN_ROOM',
-      transitionTo: null,
-      openDoors: { entrance: false, balcony: false },
-      activeExitDoor: s.transitionTo === 'IN_ROOM' ? null : s.activeExitDoor,
-    })),
+    set((s) => {
+      const toRoom = (s.transitionTo ?? 'IN_ROOM') === 'IN_ROOM'
+      return {
+        worldMode: s.transitionTo ?? 'IN_ROOM',
+        transitionTo: null,
+        openDoors: { entrance: false, balcony: false },
+        activeExitDoor: toRoom ? null : s.activeExitDoor,
+        ...(toRoom ? { cartResetSeq: s.cartResetSeq + 1 } : {}),
+      }
+    }),
 
   setWorldMode: (mode) => set({ worldMode: mode, transitionTo: null }),
   setOutsideCameraTarget: (vec3) => set({ outsideCameraTarget: vec3 }),
+
+  setParkedOnPad: (v) => {
+    if (get().isParkedOnPad !== v) set({ isParkedOnPad: v })
+  },
+  markDriven: () => {
+    if (!get().hasDriven) set({ hasDriven: true })
+  },
+  resetCart: () => set((s) => ({ cartResetSeq: s.cartResetSeq + 1 })),
 }))

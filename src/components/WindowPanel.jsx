@@ -103,7 +103,6 @@ export default function WindowPanel() {
   const setHoverHint = useElectricalStore((s) => s.setHoverHint)
   const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
   const triggerDialogue = useElectricalStore((s) => s.triggerDialogue)
-  const startleCat = useElectricalStore((s) => s.startleCat)
 
   // Open state lives in useWorldStore (shared with the LEAVE ROOM portal + Enter/Esc keys)
   const doorOpen = useWorldStore((s) => s.openDoors.balcony)
@@ -113,7 +112,6 @@ export default function WindowPanel() {
   const toggleDoor = () => {
     if (!doorOpen) {
       triggerDialogue('balcony')
-      startleCat() // the ghost cat (if it's out) jumps
     }
     setDoorOpen('balcony', !doorOpen)
   }

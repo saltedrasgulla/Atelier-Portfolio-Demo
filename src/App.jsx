@@ -13,9 +13,6 @@ import MonitorExitHud from './components/MonitorExitHud'
 import DialogueBox from './components/DialogueBox'
 import RoomBGM from './components/RoomBGM'
 import MusicToggle from './components/MusicToggle'
-import GhostCat from './components/GhostCat'
-import GhostCatHud from './components/GhostCatHud'
-import CatContextMenu from './components/CatContextMenu'
 import PhysicsLetters, { RoomColliders } from './components/PhysicsLetters'
 import { useElectricalStore } from './store/useElectricalStore'
 import { ROOM_TWIN, DEVELOPERS_DESK, CONTACT, CONTROLS, SHOW_LOVE } from './data/infoBoxes'
@@ -25,6 +22,8 @@ import WorldControls from './components/WorldControls'
 import RoomLookControls from './components/RoomLookControls'
 import RoomExteriorShell from './components/RoomExteriorShell'
 import GardenWorld from './components/GardenWorld'
+import GolfCart from './components/GolfCart'
+import DriveHud from './components/DriveHud'
 import { useWorldStore } from './store/useWorldStore'
 
 // Stable reference so re-renders never re-apply (and snap) the controls target
@@ -44,16 +43,8 @@ export default function App() {
   const [isControlsOpen, setIsControlsOpen] = useState(false)
   const [isLoveOpen, setIsLoveOpen] = useState(false)
 
-  // OrbitControls stay off while focused AND while gliding back, so they never fight CameraRig
-  const isCatPopped = useElectricalStore((s) => s.isCatPopped)
-  const roomControlsEnabled = useElectricalStore(
-    (s) => s.cameraMode !== 'MONITOR_FOCUS' && !s.isTransitioningBack
-  )
-  // World modes: CameraRig owns the camera while TRANSITIONING; outside uses diorama limits
+  // Exterior physics (golf cart) only runs outside — zero physics cost while in the room
   const worldMode = useWorldStore((s) => s.worldMode)
-  const outside = worldMode === 'OUTSIDE_ROOM'
-  // Inside, RoomLookControls (stand + look + walk) drive the camera; OrbitControls only work outside
-  const controlsEnabled = roomControlsEnabled && outside
   const anyModalOpen = isInfoOpen || isDeskOpen || isContactOpen || isSpotifyOpen || isControlsOpen || isLoveOpen
 
   return (
@@ -92,13 +83,11 @@ export default function App() {
       <RoomBGM />
       <MusicToggle />
 
-      {/* Ghost cat controls hint (while the cat is out of the monitor) */}
-      <GhostCatHud />
-      {/* Right-click "Pop" / "Call Cat Back" menu (opened from the monitor) */}
-      <CatContextMenu />
 
-      {/* Leave / enter the room: Enter + Esc keys, ENTER ROOM button while outside */}
+      {/* Leave / enter the room: Enter + Esc keys, ENTER ROOM / RETURN TO ROOM while outside */}
       <WorldControls anyModalOpen={anyModalOpen} />
+      {/* Outside: bottom-left driving keys hint */}
+      <DriveHud />
 
       <Canvas
         // 1. Desk mid-frame, EE 305 door (with its sign + handle) on the left, balcony door on the
@@ -115,8 +104,8 @@ export default function App() {
         {/* Sky: the outside world is always there (seen through open doors / when orbiting out) */}
         <color attach="background" args={['#c9e1e8']} />
 
-        {/* Ambient base lighting */}
-        <ambientLight intensity={0.5} />
+        {/* Ambient base lighting = the "main light off" level; TubeLight adds +0.15 while on */}
+        <ambientLight intensity={0.35} />
 
         {/* Studio fill light */}
         <directionalLight position={[6, 8, 5]} intensity={1.2} />
@@ -126,19 +115,22 @@ export default function App() {
           <Room />
         </group>
 
-        {/* Outside world (MULTIVERSE_PLAN.md): always on; the shell cuts away its 4th wall + roof while IN_ROOM */}
+        {/* Outside world (MULTIVERSE_PLAN.md): always on, building always closed */}
         <RoomExteriorShell />
-        <GardenWorld />
+        {/* Exterior Rapier world (ground / pod / buildings / Skywalk colliders, pad sensor, golf
+            cart) — its own world, paused while you're inside the room */}
+        <Suspense fallback={null}>
+          <Physics gravity={[0, -18, 0]} paused={worldMode === 'IN_ROOM'}>
+            <GardenWorld />
+            <GolfCart blocked={anyModalOpen} />
+          </Physics>
+        </Suspense>
 
-        {/* Ghost cat easter egg: right-click the wallpaper cat → Pop. Outside the Room
-            group so clicking it never counts as "clicked the room". */}
-        {/* Rapier world: "saltedrasgulla" letters on the cupboard + invisible room colliders.
-            The ghost cat lives in here too (kinematic ball that knocks the letters). */}
+        {/* Rapier world: "saltedrasgulla" letters on the cupboard + invisible room colliders */}
         <Suspense fallback={null}>
           <Physics gravity={[0, -9.81, 0]}>
             <RoomColliders />
             <PhysicsLetters />
-            {isCatPopped && <GhostCat paused={isInfoOpen || isDeskOpen || isContactOpen || isSpotifyOpen || isControlsOpen || isLoveOpen} />}
           </Physics>
         </Suspense>
 
@@ -146,19 +138,9 @@ export default function App() {
         {/* Lowers resolution while the camera is moving, restores it when still */}
         <AdaptiveDpr />
 
-        <OrbitControls
-          makeDefault
-          regress // tells AdaptiveDpr "camera is moving"
-          enabled={controlsEnabled}
-          // 2. Focal target: desk wall at the room's mid-length
-          target={ORBIT_TARGET}
-          // Outside only (inside, RoomLookControls drive): Bruno-style diorama orbit (32° FOV set by CameraRig)
-          maxPolarAngle={Math.PI / 2.35}
-          minDistance={8}
-          maxDistance={32}
-          enableDamping
-          dampingFactor={0.08}
-        />
+        {/* Never user-driven any more: inside, RoomLookControls drive; outside, CameraRig's
+            golf-cart follow camera. Kept (disabled) as the shared camera target holder. */}
+        <OrbitControls makeDefault enabled={false} target={ORBIT_TARGET} />
 
         {/* Inside the room: stand + look (drag), zoom (wheel), walk (WASD / arrows) */}
         <RoomLookControls blocked={anyModalOpen} />

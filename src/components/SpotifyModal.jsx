@@ -1,5 +1,37 @@
 import { useState, useRef, useEffect } from 'react'
 
+// Constant track list (module scope: the audio effect below can depend on nothing)
+const PLAYLIST = [
+  { 
+    title: "Daydream", 
+    artist: "Johnny Orlando", 
+    defaultDuration: "2:51",
+    src: "/music/daydream.mp3", 
+    cover: "https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=400&auto=format&fit=crop&q=80" 
+  },
+  { 
+    title: "Sunroof", 
+    artist: "Nicky Youre, dazy", 
+    defaultDuration: "2:43",
+    src: "/music/sunroof.mp3", 
+    cover: "https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=400&auto=format&fit=crop&q=80" 
+  },
+  { 
+    title: "Teenage Dream", 
+    artist: "Stephen Dawes", 
+    defaultDuration: "2:58",
+    src: "/music/teenagedream.mp3", 
+    cover: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&auto=format&fit=crop&q=80" 
+  },
+  { 
+    title: "No Sleep (feat. Bonn)", 
+    artist: "Martin Garrix, Bonn", 
+    defaultDuration: "3:27",
+    src: "/music/nosleep.mp3", 
+    cover: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=400&auto=format&fit=crop&q=80" 
+  }
+]
+
 export default function SpotifyModal({ isOpen, onClose }) {
   // Default to the first track (index 0) selected, but paused
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -8,42 +40,12 @@ export default function SpotifyModal({ isOpen, onClose }) {
   const [duration, setDuration] = useState(0)
   const audioRef = useRef(null)
 
-  const playlist = [
-    { 
-      title: "Daydream", 
-      artist: "Johnny Orlando", 
-      defaultDuration: "2:51",
-      src: "/music/daydream.mp3", 
-      cover: "https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=400&auto=format&fit=crop&q=80" 
-    },
-    { 
-      title: "Sunroof", 
-      artist: "Nicky Youre, dazy", 
-      defaultDuration: "2:43",
-      src: "/music/sunroof.mp3", 
-      cover: "https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=400&auto=format&fit=crop&q=80" 
-    },
-    { 
-      title: "Teenage Dream", 
-      artist: "Stephen Dawes", 
-      defaultDuration: "2:58",
-      src: "/music/teenagedream.mp3", 
-      cover: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=400&auto=format&fit=crop&q=80" 
-    },
-    { 
-      title: "No Sleep (feat. Bonn)", 
-      artist: "Martin Garrix, Bonn", 
-      defaultDuration: "3:27",
-      src: "/music/nosleep.mp3", 
-      cover: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=400&auto=format&fit=crop&q=80" 
-    }
-  ]
 
-  const currentSong = playlist[currentIndex]
+  const currentSong = PLAYLIST[currentIndex]
 
   // Initialize audio object and event listeners
   useEffect(() => {
-    const audio = new Audio(playlist[0].src)
+    const audio = new Audio(PLAYLIST[0].src)
     audio.volume = 0.6
     audioRef.current = audio
 
@@ -51,8 +53,8 @@ export default function SpotifyModal({ isOpen, onClose }) {
     const updateDuration = () => setDuration(audio.duration || 0)
     const handleEnded = () => {
       setCurrentIndex((prev) => {
-        const nextIdx = (prev + 1) % playlist.length
-        audio.src = playlist[nextIdx].src
+        const nextIdx = (prev + 1) % PLAYLIST.length
+        audio.src = PLAYLIST[nextIdx].src
         audio.play().catch(() => {})
         return nextIdx
       })
@@ -86,7 +88,7 @@ export default function SpotifyModal({ isOpen, onClose }) {
       togglePlayPause()
     } else {
       setCurrentIndex(index)
-      audioRef.current.src = playlist[index].src
+      audioRef.current.src = PLAYLIST[index].src
       audioRef.current.play().catch(() => {})
       setIsPlaying(true)
     }
@@ -110,20 +112,20 @@ export default function SpotifyModal({ isOpen, onClose }) {
 
   // Move to previous song in the 4 tracks
   const handlePrev = () => {
-    const prevIndex = (currentIndex - 1 + playlist.length) % playlist.length
+    const prevIndex = (currentIndex - 1 + PLAYLIST.length) % PLAYLIST.length
     setCurrentIndex(prevIndex)
     if (audioRef.current) {
-      audioRef.current.src = playlist[prevIndex].src
+      audioRef.current.src = PLAYLIST[prevIndex].src
       if (isPlaying) audioRef.current.play().catch(() => {})
     }
   }
 
   // Move to next song in the 4 tracks
   const handleNext = () => {
-    const nextIndex = (currentIndex + 1) % playlist.length
+    const nextIndex = (currentIndex + 1) % PLAYLIST.length
     setCurrentIndex(nextIndex)
     if (audioRef.current) {
-      audioRef.current.src = playlist[nextIndex].src
+      audioRef.current.src = PLAYLIST[nextIndex].src
       if (isPlaying) audioRef.current.play().catch(() => {})
     }
   }
@@ -179,7 +181,7 @@ export default function SpotifyModal({ isOpen, onClose }) {
             
             {/* 4 Track Rectangles */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {playlist.map((song, idx) => {
+              {PLAYLIST.map((song, idx) => {
                 const isSelected = currentIndex === idx
                 return (
                   <div 
