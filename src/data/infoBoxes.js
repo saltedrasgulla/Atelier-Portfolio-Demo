@@ -41,7 +41,8 @@ export const SHOW_LOVE = {
 export const CONTROLS = {
   title: 'How to Explore',
   items: [
-    ['Drag / scroll', 'Look around the room and zoom in or out'],
+    ['Drag / scroll', 'Look around the room / zoom in or out'],
+    ['W A S D / arrow keys', 'Walk around inside the room'],
     ['Click the monitor', 'Zoom into the desktop and use it'],
     ['Esc', 'Leave the monitor and go back to the room'],
     ['Click the switchboard rockers', 'Left: desk light · Right: fairy lights on the shelf'],
@@ -49,6 +50,8 @@ export const CONTROLS = {
     ['Click the diary on the desk', 'Read the leather diary (← → turn pages, Esc closes)'],
     ['Click the balcony door handle', 'Swing the balcony door open / shut'],
     ['Click the EE 305 door', 'Swing the entrance door open / shut'],
+    ['Open a door → click the black doorway (or Enter)', 'Step outside the room; Esc closes the doors'],
+    ['Outside: ENTER ROOM (or Enter)', 'Glide back into the room'],
     ['Hover / click the letters on the cupboard', 'Wobble them / knock them off'],
     ['R', 'Put the letters back on the cupboard'],
     ['M', 'Music on / off'],

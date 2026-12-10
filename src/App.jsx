@@ -21,9 +21,14 @@ import { useElectricalStore } from './store/useElectricalStore'
 import { ROOM_TWIN, DEVELOPERS_DESK, CONTACT, CONTROLS, SHOW_LOVE } from './data/infoBoxes'
 import ContactLinks from './components/ContactLinks'
 import ControlsList from './components/ControlsList'
+import WorldControls from './components/WorldControls'
+import RoomLookControls from './components/RoomLookControls'
+import RoomExteriorShell from './components/RoomExteriorShell'
+import GardenWorld from './components/GardenWorld'
+import { useWorldStore } from './store/useWorldStore'
 
 // Stable reference so re-renders never re-apply (and snap) the controls target
-const ORBIT_TARGET = [0, 1.12, 1.73]
+const ORBIT_TARGET = [0, 1.12, 1.73] // initial look-at; RoomLookControls take over the view from here
 
 // Clicking anything that isn't the monitor while zoomed in returns to the room
 const exitIfFocused = () => {
@@ -41,9 +46,15 @@ export default function App() {
 
   // OrbitControls stay off while focused AND while gliding back, so they never fight CameraRig
   const isCatPopped = useElectricalStore((s) => s.isCatPopped)
-  const controlsEnabled = useElectricalStore(
+  const roomControlsEnabled = useElectricalStore(
     (s) => s.cameraMode !== 'MONITOR_FOCUS' && !s.isTransitioningBack
   )
+  // World modes: CameraRig owns the camera while TRANSITIONING; outside uses diorama limits
+  const worldMode = useWorldStore((s) => s.worldMode)
+  const outside = worldMode === 'OUTSIDE_ROOM'
+  // Inside, RoomLookControls (stand + look + walk) drive the camera; OrbitControls only work outside
+  const controlsEnabled = roomControlsEnabled && outside
+  const anyModalOpen = isInfoOpen || isDeskOpen || isContactOpen || isSpotifyOpen || isControlsOpen || isLoveOpen
 
   return (
     <div style={{ width: '100vw', height: '100vh', background: '#0a0a0c', position: 'relative' }}>
@@ -86,10 +97,14 @@ export default function App() {
       {/* Right-click "Pop" / "Call Cat Back" menu (opened from the monitor) */}
       <CatContextMenu />
 
+      {/* Leave / enter the room: Enter + Esc keys, ENTER ROOM button while outside */}
+      <WorldControls anyModalOpen={anyModalOpen} />
+
       <Canvas
         // 1. Desk mid-frame, EE 305 door (with its sign + handle) on the left, balcony door on the
-        //    right; slightly raised so it looks down onto the desk top. Vibhu's pick (2026-12-02).
-        camera={{ position: [2.75, 1.68, 1.86], fov: 45 }}
+        //    right; slightly raised so it looks down onto the desk top. Vibhu's pick (2026-12-02),
+        //    moved 0.3 m forward to stand inside the (new) 4th wall, fov 45 → 50 to keep the framing.
+        camera={{ position: [2.45, 1.62, 1.86], fov: 50 }}
         gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
         // Performance: cap pixel ratio at 1.5x (default goes up to 2x = up to 4x the pixels on
         // hi-DPI screens), and let <AdaptiveDpr> drop to 60% of that while the camera moves
@@ -97,7 +112,8 @@ export default function App() {
         performance={{ min: 0.6 }}
         onPointerMissed={exitIfFocused}
       >
-        <color attach="background" args={['#0a0a0c']} />
+        {/* Sky: the outside world is always there (seen through open doors / when orbiting out) */}
+        <color attach="background" args={['#c9e1e8']} />
 
         {/* Ambient base lighting */}
         <ambientLight intensity={0.5} />
@@ -109,6 +125,10 @@ export default function App() {
         <group onClick={exitIfFocused}>
           <Room />
         </group>
+
+        {/* Outside world (MULTIVERSE_PLAN.md): always on; the shell cuts away its 4th wall + roof while IN_ROOM */}
+        <RoomExteriorShell />
+        <GardenWorld />
 
         {/* Ghost cat easter egg: right-click the wallpaper cat → Pop. Outside the Room
             group so clicking it never counts as "clicked the room". */}
@@ -132,10 +152,16 @@ export default function App() {
           enabled={controlsEnabled}
           // 2. Focal target: desk wall at the room's mid-length
           target={ORBIT_TARGET}
-          maxPolarAngle={Math.PI / 2 - 0.05}
-          minDistance={0.5}
-          maxDistance={5.0}
+          // Outside only (inside, RoomLookControls drive): Bruno-style diorama orbit (32° FOV set by CameraRig)
+          maxPolarAngle={Math.PI / 2.35}
+          minDistance={8}
+          maxDistance={32}
+          enableDamping
+          dampingFactor={0.08}
         />
+
+        {/* Inside the room: stand + look (drag), zoom (wheel), walk (WASD / arrows) */}
+        <RoomLookControls blocked={anyModalOpen} />
 
         {/* Hover lean-in / monitor focus / return glide */}
         <CameraRig />

@@ -23,9 +23,13 @@ const WALL_GAP = 0.002
 // still stands proud of the wall inside, like an architrave.)
 const WINDOW_WALL_T = 0.08
 // The Entrance Wall + door opposite it are built in EntranceDoor.jsx (200mm solid wall).
-const DOORWAY = { x0: 0.137 - 0.04, x1: 0.857 + 0.04, top: 1.85 + 0.04 }
+// The notch runs up to the transom top (2.45): the door frame + see-through transom fill it.
+const DOORWAY = { x0: 0.137 - 0.04, x1: 0.857 + 0.04, top: 2.45 }
+// Window unit opening (WindowPanel.jsx: 1350 × 1600 mm, x 1.147 → 2.497, sill 0.85, top 2.45)
+const WINDOW = { x0: 1.147, x1: 2.497, y0: 0.85, y1: 2.45 }
 
-// Window Wall outline in its own plane (x right, y up, z = 0) with a notch for the doorway.
+// Window Wall outline in its own plane (x right, y up, z = 0) with a notch for the doorway
+// (+ transom) and a hole for the window.
 // Starts at x = -WALL_GAP so it still meets the (offset) Desk Wall at the corner.
 function makeWindowWallGeometry(width, height) {
   const s = new THREE.Shape()
@@ -38,6 +42,14 @@ function makeWindowWallGeometry(width, height) {
   s.lineTo(width, height)
   s.lineTo(-WALL_GAP, height)
   s.closePath()
+  // Real hole for the window, so the glass is see-through (garden + sky + daylight)
+  const hole = new THREE.Path()
+  hole.moveTo(WINDOW.x0, WINDOW.y0)
+  hole.lineTo(WINDOW.x0, WINDOW.y1)
+  hole.lineTo(WINDOW.x1, WINDOW.y1)
+  hole.lineTo(WINDOW.x1, WINDOW.y0)
+  hole.closePath()
+  s.holes.push(hole)
   // Extrude outward: room face stays at z = 0, outer face at z = -WINDOW_WALL_T
   const geo = new THREE.ExtrudeGeometry(s, { depth: WINDOW_WALL_T, bevelEnabled: false })
   geo.translate(0, 0, -WINDOW_WALL_T)
@@ -94,6 +106,13 @@ export default function Room() {
         />
       </mesh>
 
+      {/* 3a. Fourth wall (x = 2.67, parallel to the Desk Wall), facing into the room only.
+          You stand inside the room now (RoomLookControls), so the room has 4 real walls. */}
+      <mesh position={[windowWallWidth, height / 2, deskWallLength / 2]} rotation={[0, -Math.PI / 2, 0]} receiveShadow>
+        <planeGeometry args={[deskWallLength, height]} />
+        <meshStandardMaterial color={wallColor} roughness={0.7} />
+      </mesh>
+
       {/* 3b. Ceiling — plain plane at 2.90 m (ceiling fan goes here later).
           Faces down only (FrontSide), so it's invisible when orbiting above the room. */}
       <mesh
@@ -105,11 +124,7 @@ export default function Room() {
         <meshStandardMaterial color={wallColor} roughness={0.8} />
       </mesh>
 
-      {/* 4. Floor Grid Guide */}
-      <gridHelper 
-        args={[4, 8, '#4a463f', '#7d776a']} 
-        position={[windowWallWidth / 2, 0.002, deskWallLength / 2]} 
-      />
+      {/* 4. (Floor grid removed: the always-on garden ground sits under the room now) */}
 
       {/* 5. Wall Features */}
       <WindowPanel />

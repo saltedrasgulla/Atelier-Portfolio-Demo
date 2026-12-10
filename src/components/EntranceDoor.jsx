@@ -14,12 +14,14 @@
    scale z = -1 (three.js flips the face winding for mirrored objects).
    Click the leaf to swing it open into the room; click again to close. */
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RoundedBox } from '@react-three/drei'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { HOVER_HINTS } from '../data/dialogues'
+import { useWorldStore } from '../store/useWorldStore'
+import DoorPortal from './DoorPortal'
 
 // Opening (same x as the balcony door)
 const OPEN_X0 = 0.137
@@ -215,7 +217,9 @@ export default function EntranceDoor({
   const setHoverHint = useElectricalStore((s) => s.setHoverHint)
   const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
   const startleCat = useElectricalStore((s) => s.startleCat)
-  const [open, setOpen] = useState(false)
+  // Open state lives in useWorldStore (shared with the LEAVE ROOM portal + Enter/Esc keys)
+  const open = useWorldStore((s) => s.openDoors.entrance)
+  const setDoorOpen = useWorldStore((s) => s.setDoorOpen)
   const hingeRef = useRef()
 
   const plateTex = useMemo(() => makeNumberPlateTexture('EE 305'), [])
@@ -238,6 +242,12 @@ export default function EntranceDoor({
   const hx = (x) => x - DOOR_X0 // x relative to the hinge
 
   return (
+    <>
+    {/* Black LEAVE ROOM portal in the doorway, behind the closed leaf (leaf back face is
+        105 mm out from the room face, wall 200 mm). Outside the mirrored group so its
+        text isn't mirrored; turned to face into the room (-Z). */}
+    <DoorPortal door="entrance" position={[OPEN_CX, 0, wallZ + 0.15]} rotation={[0, Math.PI, 0]} width={OPEN_W} height={OPEN_H} />
+
     <group position={[0, 0, wallZ]} scale={[1, 1, -1]}>
       {/* ---------- Wall (200 mm solid) ---------- */}
       {/* Handle side: full height, full thickness — stands proud of the door */}
@@ -285,7 +295,7 @@ export default function EntranceDoor({
         onClick={(e) => {
           e.stopPropagation()
           if (!open) startleCat() // the ghost cat (if it's out) jumps
-          setOpen(!open)
+          setDoorOpen('entrance', !open)
         }}
         onPointerOver={(e) => {
           e.stopPropagation()
@@ -393,5 +403,6 @@ export default function EntranceDoor({
         ))}
       </group>
     </group>
+    </>
   )
 }

@@ -1,6 +1,6 @@
 # Project Atelier — 3D Interactive Hostel Room Portfolio
 
-> **Start every session by reading [`NOTES.md`](NOTES.md).** It has the per-element details, how Vibhu likes to work, what was tried and rejected, gotchas, and the session log. Update it whenever a feature lands or is reverted.
+> **Start every session by reading [`NOTES.md`](NOTES.md)** (and [`MULTIVERSE_PLAN.md`](MULTIVERSE_PLAN.md) for the step-outside / garden / car roadmap). It has the per-element details, how Vibhu likes to work, what was tried and rejected, gotchas, and the session log. Update it whenever a feature lands or is reverted.
 
 ## 1. Project Overview
 - **Owner:** Vibhu Gupta
@@ -15,7 +15,8 @@
 - **Ceiling Height (`Y`-axis):** `2.90m`
 - **Window Wall (`X`-axis):** `2.67m` wide; solid `80mm` thick outward (room face at z = 0, outer face z = -0.08 — same depth as the balcony door frame).
 - **Desk Wall (`Z`-axis):** `3.40m` long
-- **Default Camera (`App.jsx`):** `position: [2.75, 1.68, 1.86]`, `fov: 45`, `OrbitControls target: [0, 1.12, 1.73]` — desk mid-frame, EE 305 door on the left, balcony door on the right, looking slightly down onto the desk top (Vibhu's pick).
+- **Default Camera (`App.jsx`):** `position: [2.45, 1.62, 1.86]`, `fov: 50`, initial look-at `[0, 1.12, 1.73]` — desk mid-frame, EE 305 door on the left, balcony door on the right, looking slightly down onto the desk top (Vibhu's pick, moved 0.3 m forward inside the 4th wall on 2026-12-10, fov 45 → 50 to keep the framing).
+- **In-room camera = a person standing in the room** (`RoomLookControls.jsx`): drag to look, scroll to zoom (FOV 30–60), WASD / arrows to walk at eye height, fenced inside the walls and away from the desk — the outside of the room must never be visible from inside (only through open doors / windows). The room has 4 walls + ceiling (4th wall plane at x = 2.67). OrbitControls are only used outside.
 - **Rule:** Never flip axes or shift the room back to a centered `(0,0,0)` floor origin—all furniture and wall meshes are calculated relative to this positive quadrant.
 
 ---
@@ -26,6 +27,7 @@
 - `public/models/` — Final web-ready `.glb` 3D assets.
 - `public/` — Textures & static images (`poster.jpg`, `wallpaper.jpg`, `profile.png`, `music.jpg`, etc.).
 - `src/store/useElectricalStore.jsx` (note `.jsx`) — Global Zustand store: electrical states (`taskLightOn`, `isFairyLightsOn`), book modal (`isBookOpen`, `openBookId`), diary modal (`isDiaryOpen`), monitor camera state machine (`cameraMode`: `ROOM` | `MONITOR_FOCUS`, `isTransitioningBack`), dialogue/hover-hint state, `desktopActiveWindow`.
+- `src/store/useWorldStore.js` — World-level Zustand store: `worldMode` (`IN_ROOM` | `TRANSITIONING` | `OUTSIDE_ROOM`), `openDoors` (both doors' open state), `activeExitDoor`, `outsideCameraTarget`.
 - `src/data/dialogues.js` — All Leo / Mr. Koal banter lines, speaker colours and hover hints (edit text here, not in components).
 
 ---
@@ -38,7 +40,9 @@
 - `src/components/DeskDiary.jsx` + `DiaryModal.jsx` + `src/data/diaryPages.js` — Procedural distressed-leather A5 diary on the right of the desk; click → 2-page spread modal (blank cream pages; iPad transparent PNGs go in `public/diary/` and are listed in `diaryPages.js`).
 - `src/components/FairyLights.jsx` — Warm fairy string lights draped over the cupboard front (black wire tube, instanced sockets/bulbs, additive halo points, 3 low warm point lights); right switch toggles `isFairyLightsOn`.
 - `src/components/ShelfBook.jsx` + `src/data/books.js` — Realistic hardcovers (multi-part covers, flat-ish spine, page block, Amatic SC spine title, hover pull-out), **numbered**: left → right from the room: **Book 1** navy "CHILDHOOD" (PIN → childhood photos), **Book 2** orange (blank, no PIN), **Book 3** red (blank, no PIN). `openBook(id)` → `SecretBookModal` opens that book.
-- `src/components/CameraRig.jsx` + `MonitorExitHud.jsx` + `monitorConfig.js` — In-world camera zoom into the monitor (click → focus glide, return glide; no hover lean) and the ESC keycap exit button.
+- `src/components/CameraRig.jsx` + `MonitorExitHud.jsx` + `monitorConfig.js` — In-world camera zoom into the monitor (click → focus glide, return glide; no hover lean) and the ESC keycap exit button. CameraRig also glides room ↔ outside diorama (FOV 50 ↔ 32) for the world modes.
+- `src/components/RoomLookControls.jsx` — In-room first-person look (drag) / zoom (wheel) / walk (WASD + arrows, paused while the ghost cat is out); keeps `controls.target` 1 m ahead so CameraRig still works.
+- `src/components/DoorPortal.jsx` + `WorldControls.jsx` + `RoomExteriorShell.jsx` + `GardenWorld.jsx` — Multiverse Phase 1 (see `MULTIVERSE_PLAN.md`): see-through LEAVE ROOM portals in both open doorways (click / Enter; Esc closes doors), exterior building shell + starter garden **always rendered** (sky background, building always closed), ENTER ROOM button.
 - `src/components/DialogueBox.jsx` — Top-right Leo / Mr. Koal banter box with typewriter text + permanent hover-hint line.
 - `src/components/Switchboard.jsx` — Modular North-West style faceplate with 3-pin sockets and 2 clickable `RockerSwitch` toggles (left: task light, right: fairy lights). Tilt logic: `rotation={[isOn ? 0.15 : -0.15, 0, 0]}`.
 - `src/components/WindowPanel.jsx` — CAD-accurate left balcony door (`0.80m` frame, `0.72m x 2.45m` white door leaf, `0.66m` transom glass), `0.06m` gap, and right multi-pane window unit (`1.35m x 1.60m`, sill at `0.85m`).

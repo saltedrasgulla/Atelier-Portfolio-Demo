@@ -1,6 +1,9 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { useWorldStore } from '../store/useWorldStore'
+import DoorPortal from './DoorPortal'
 import * as THREE from 'three'
+import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { HOVER_HINTS } from '../data/dialogues'
 
@@ -56,13 +59,55 @@ function DoorHandle({ position, onToggle }) {
   )
 }
 
+RectAreaLightUniformsLib.init() // needed once for <rectAreaLight> on standard materials
+
+// Clear, faintly blue glass (plain transparency — no transmission pass, it's much cheaper)
+const GLASS = { color: '#d6ecf7', opacity: 0.16 }
+
+// Daylight from outside: a soft window-shaped glow into the room + a sun patch on the floor.
+// (Renderer shadows are off, so the sun is a narrow spot aimed through the window.)
+function WindowDaylight() {
+  return (
+    <>
+      {/* RectAreaLight emits toward its -Z; turned π to shine into the room (+Z) */}
+      <rectAreaLight position={[1.822, 1.65, 0.02]} rotation={[0, Math.PI, 0]} width={1.35} height={1.6} intensity={2.2} color="#e6f2ff" />
+      {/* Sun: sits just outside the glass (same high-sun direction as before) so its cone only
+          passes through the window — no bright halo on the outer wall */}
+      <spotLight
+        position={[1.91, 1.83, -0.2]}
+        angle={0.44}
+        penumbra={0.7}
+        intensity={8}
+        decay={2}
+        color="#fff0d4"
+        onUpdate={(self) => {
+          self.target.position.set(1.65, 0, 1.5)
+          self.target.updateMatrixWorld()
+        }}
+      />
+    </>
+  )
+}
+
+// Frame bar from x0..x1, y0..y1, spanning the wall depth (z -0.08 → +0.02 like the door frame)
+function Bar({ x0, x1, y0, y1, color }) {
+  return (
+    <mesh position={[(x0 + x1) / 2, (y0 + y1) / 2, FRAME_CZ]}>
+      <boxGeometry args={[x1 - x0, y1 - y0, FRAME_D]} />
+      <meshStandardMaterial color={color} roughness={0.7} />
+    </mesh>
+  )
+}
+
 export default function WindowPanel() {
   const setHoverHint = useElectricalStore((s) => s.setHoverHint)
   const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
   const triggerDialogue = useElectricalStore((s) => s.triggerDialogue)
   const startleCat = useElectricalStore((s) => s.startleCat)
 
-  const [doorOpen, setDoorOpen] = useState(false)
+  // Open state lives in useWorldStore (shared with the LEAVE ROOM portal + Enter/Esc keys)
+  const doorOpen = useWorldStore((s) => s.openDoors.balcony)
+  const setDoorOpen = useWorldStore((s) => s.setDoorOpen)
   const hingeRef = useRef()
 
   const toggleDoor = () => {
@@ -70,7 +115,7 @@ export default function WindowPanel() {
       triggerDialogue('balcony')
       startleCat() // the ghost cat (if it's out) jumps
     }
-    setDoorOpen(!doorOpen)
+    setDoorOpen('balcony', !doorOpen)
   }
 
   // Smooth swing; negative Y rotation swings the leaf toward +Z (into the room)
@@ -80,6 +125,20 @@ export default function WindowPanel() {
     const target = doorOpen ? -DOOR_OPEN_ANGLE : 0
     hinge.rotation.y = THREE.MathUtils.damp(hinge.rotation.y, target, DOOR_SPEED, delta)
   })
+
+  const glassMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: GLASS.color,
+        transparent: true,
+        opacity: GLASS.opacity,
+        roughness: 0.05,
+        metalness: 0.1,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    []
+  )
 
   // Shared materials to match your CAD aesthetics
   const frameColor = "#b8bcc2" // Light architectural grey
@@ -107,11 +166,10 @@ export default function WindowPanel() {
           <boxGeometry args={[OPEN_W + FRAME_W * 2, HEAD_H, FRAME_D]} />
           <meshStandardMaterial color={frameColor} roughness={0.7} />
         </mesh>
-        {/* Transom panel above the head (front face 5 mm behind the head's) */}
-        <mesh position={[OPEN_CX, (OPEN_H + HEAD_H + 2.45) / 2, 0.0025]}>
-          <boxGeometry args={[OPEN_W + FRAME_W * 2, 2.45 - OPEN_H - HEAD_H, 0.025]} />
-          <meshStandardMaterial color={frameColor} roughness={0.7} />
-        </mesh>
+        {/* Transom frame above the head (the wall notch runs up to 2.45): side + top bars */}
+        <Bar x0={OPEN_X0 - FRAME_W} x1={OPEN_CX - 0.33} y0={OPEN_H + HEAD_H} y1={2.45} color={frameColor} />
+        <Bar x0={OPEN_CX + 0.33} x1={OPEN_X1 + FRAME_W} y0={OPEN_H + HEAD_H} y1={2.45} color={frameColor} />
+        <Bar x0={OPEN_CX - 0.33} x1={OPEN_CX + 0.33} y0={2.41} y1={2.45} color={frameColor} />
         {/* Sill / threshold between the posts */}
         <mesh position={[OPEN_CX, SILL_H / 2, FRAME_CZ]} receiveShadow>
           <boxGeometry args={[OPEN_W, SILL_H, FRAME_D]} />
@@ -152,17 +210,13 @@ export default function WindowPanel() {
           <DoorHandle position={[HANDLE_X - DOOR_X0, 1.0, -DOOR_T - 0.01]} onToggle={toggleDoor} />
         </group>
 
-        {/* Top Transom Glass (660 x 520 mm), just in front of the transom panel */}
-        <mesh position={[OPEN_CX, (OPEN_H + HEAD_H + 2.45) / 2, 0.02]}>
-          <planeGeometry args={[0.66, 2.45 - OPEN_H - HEAD_H - 0.04]} />
-          <meshPhysicalMaterial
-            color="#aed2eb"
-            transparent
-            opacity={0.6}
-            roughness={0.1}
-            transmission={0.9}
-            thickness={0.02}
-          />
+        {/* Black LEAVE ROOM portal inside the opening, recessed behind the closed leaf
+            (leaf back face z = -0.025, frame back -0.08) */}
+        <DoorPortal door="balcony" position={[OPEN_CX, SILL_H, -0.06]} width={OPEN_W} height={OPEN_H - SILL_H} />
+
+        {/* Top Transom Glass (660 x 520 mm), see-through, set into the frame */}
+        <mesh position={[OPEN_CX, (OPEN_H + HEAD_H + 2.41) / 2, -0.03]} material={glassMat}>
+          <planeGeometry args={[0.66, 2.41 - OPEN_H - HEAD_H]} />
         </mesh>
       </group>
 
@@ -173,54 +227,33 @@ export default function WindowPanel() {
           Width: 1350mm -> Center X: 1.147 + 0.675 = 1.822m
           Height: 1600mm -> Top aligned to 2450mm -> Center Y = 1.65m
           ======================================================== */}
-      <group position={[0, 0, 0.02]}>
-        {/* Main Outer Frame (1350mm x 1600mm) */}
-        <mesh position={[1.822, 1.65, 0]}>
-          <planeGeometry args={[1.35, 1.60]} />
-          <meshStandardMaterial color={frameColor} roughness={0.7} />
-        </mesh>
+      {/* Frame bars (60 mm) around real see-through panes; the wall has a hole behind it */}
+      <group>
+        {/* Outer frame */}
+        <Bar x0={1.147} x1={2.497} y0={2.39} y1={2.45} color={frameColor} />
+        <Bar x0={1.147} x1={2.497} y0={0.85} y1={0.911} color={frameColor} />
+        <Bar x0={1.147} x1={1.207} y0={0.911} y1={2.39} color={frameColor} />
+        <Bar x0={2.437} x1={2.497} y0={0.911} y1={2.39} color={frameColor} />
+        {/* Transom bar between the top pane and the lower panes */}
+        <Bar x0={1.207} x1={2.437} y0={1.909} y1={1.97} color={frameColor} />
+        {/* Mullion between the lower panes */}
+        <Bar x0={1.987} x1={2.047} y0={0.911} y1={1.909} color={frameColor} />
 
-        {/* A. Top Horizontal Glass Pane (1230mm wide) */}
-        <mesh position={[1.822, 2.18, 0.01]}>
+        {/* A. Top pane (1230 × 420 mm) */}
+        <mesh position={[1.822, 2.18, -0.03]} material={glassMat}>
           <planeGeometry args={[1.23, 0.42]} />
-          <meshPhysicalMaterial
-            color="#aed2eb"
-            transparent
-            opacity={0.6}
-            roughness={0.1}
-            transmission={0.9}
-            thickness={0.02}
-          />
         </mesh>
-
-        {/* B. Lower Left Glass Pane (Height: 998mm) */}
-        {/* Start X: 1.147 + 0.06 (frame) + 0.39 (half of 780mm pane) = 1.597m */}
-        <mesh position={[1.597, 1.41, 0.01]}>
+        {/* B. Lower left pane (780 × 998 mm) */}
+        <mesh position={[1.597, 1.41, -0.03]} material={glassMat}>
           <planeGeometry args={[0.78, 0.998]} />
-          <meshPhysicalMaterial
-            color="#aed2eb"
-            transparent
-            opacity={0.6}
-            roughness={0.1}
-            transmission={0.9}
-            thickness={0.02}
-          />
         </mesh>
-
-        {/* C. Lower Right Glass Pane (Height: 998mm) */}
-        {/* Center X: 1.597 + 0.39 (half L-pane) + 0.06 (mullion) + 0.195 (half R-pane) = 2.242m */}
-        <mesh position={[2.242, 1.41, 0.01]}>
+        {/* C. Lower right pane (390 × 998 mm) */}
+        <mesh position={[2.242, 1.41, -0.03]} material={glassMat}>
           <planeGeometry args={[0.39, 0.998]} />
-          <meshPhysicalMaterial
-            color="#aed2eb"
-            transparent
-            opacity={0.6}
-            roughness={0.1}
-            transmission={0.9}
-            thickness={0.02}
-          />
         </mesh>
       </group>
+
+      <WindowDaylight />
     </group>
   )
 }
