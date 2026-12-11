@@ -14,8 +14,7 @@
 | Paths | from both doors along x = 0.497 (EE 305 → +Z to the pad, balcony → -Z) |
 | Golf-cart parking pad | centre (0.497, 9.6), 2.6 × 2.6 — the cart spawns here facing the road (-X) |
 | Red Road (cycle track) | x -4.0 → -1.8, full length of the ground along Z (`CampusRoad.jsx`) |
-| Placeholder campus blocks | three light-grey boxes x -26.7 → -17.1, z -9.0 → 10.2, 5.25 m tall |
-| Thapar Skywalk | across the Red Road at z ≈ 21.5, deck 4.5 m up (`landmarks/Skywalk.jsx`) |
+| Thapar Skywalk (drivable) | x -26.7 → -17.1: ramp up z 14.35 → 4.35, deck z 4.35 → -3.3 at 3 m, ramp down → z -13.3, rails both edges (`landmarks/Skywalk.jsx`) |
 | Ground | 60 × 60 m centred (1.3, 1.7), top y = -0.02; invisible perimeter walls 1 m inside its edge |
 
 ## State architecture
@@ -38,17 +37,17 @@
 
 ### Phase 2 — Rapier physics, Thapar golf cart, follow camera, pad sensor, Skywalk ✅ (built 2026-12-10)
 - **Exterior physics world** (`App.jsx`): its own `<Physics gravity={[0, -18, 0]} paused={worldMode === 'IN_ROOM'}>` wrapping `GardenWorld` + `GolfCart` — zero physics cost inside the room. (The cupboard letters keep their own separate Rapier world, which has to run inside.)
-- **Fixed colliders:** ground slab, hostel pod box, perimeter walls (`GardenWorld.jsx`), the three campus blocks (`CampusRoad.jsx`), Skywalk piers + deck (`Skywalk.jsx`).
-- **Golf cart** (`GolfCart.jsx`): physics = one dynamic body, frictionless box collider, `enabledRotations [false, true, false]` (can't flip); visuals = `<CartBody>` low-poly flat-shaded white campus cart (~2.6 × 1.35 × 1.9 m: cowl, bumpers, warm headlights, brake-glowing taillights, tilted windshield, pillars, crowned roof, back-to-back benches, dashboard + RHD steering wheel, 4 chunky wheels with hubs) — swap for a `.glb` later.
+- **Fixed colliders:** ground slab, hostel pod box, perimeter walls (`GardenWorld.jsx`), Skywalk deck (cuboid) + ramps & rails (convex hulls) (`Skywalk.jsx`).
+- **Golf cart** (`GolfCart.jsx`): physics = one dynamic body, frictionless ball collider under its middle (ground contact) + raised box (sides), `enabledRotations [false, true, false]` (can't flip); the driving model runs in `useBeforePhysicsStep` (fixed 60 Hz) and, when grounded, keeps the velocity in the surface plane (ground-probe raycast normal) so ramps don't drag it back; the visual body tilts with the slope; visuals = `<CartBody>` low-poly flat-shaded white campus cart (~2.6 × 1.35 × 1.9 m: cowl, bumpers, warm headlights, brake-glowing taillights, tilted windshield, pillars, crowned roof, back-to-back benches, dashboard + RHD steering wheel, 4 chunky wheels with hubs) — swap for a `.glb` later.
   - Arcade model every frame: throttle / brake → reverse / coast on forward speed, **lateral velocity damping** for grip (much less on Space = drift), speed-sensitive steering inverted in reverse, Shift boost, R reset. Keys only in `OUTSIDE_ROOM`, never with a modal / book / diary open or while typing.
   - Secondary motion: front-wheel steer, wheel spin from speed, damped body roll (leans out of turns) + pitch (squat on throttle / boost, dive on brake); pooled `InstancedMesh` dust puffs from the rear wheels on hard acceleration / drifting.
 - **Follow camera** (`CameraRig.jsx`, OUTSIDE_ROOM): 32° telephoto, diagonal `[13, 13, 13]` offset, look-at = cart + `velocity × 0.35` look-ahead, offset × 1.0 → 1.18 with speed, camera + look-at damped (λ 4.5), mouse wheel changes the follow distance (10 → 28). OrbitControls are never user-driven any more (kept disabled as the target holder). Going back in glides from wherever the cart is.
 - **Parking-pad sensor** (`GardenWorld.jsx`): cart over the pad → `isParkedOnPad` → pad border glows + the big **ENTER ROOM** prompt (click / Enter). Drive off → it fades and a small **RETURN TO ROOM** button (bottom-right) works from anywhere. Back inside, the cart is re-parked on the pad.
-- **Thapar Skywalk blockout** (`landmarks/Skywalk.jsx`): enclosed glazed footbridge across the Red Road ~20 m down from the pod — concrete piers off both road edges, 4.5 m clear, tinted glass sides with steel mullions, overhanging roof, angled struts.
+- **Thapar Skywalk** (`landmarks/Skywalk.jsx`, revised 2026-12-11): the three placeholder blocks became a drivable ramp up → 3 m flat deck → ramp down (~17°) with low rails, where the blocks stood. (A glass footbridge across the Red Road was tried first — Vibhu: "what the hell is it", deleted.)
 - **Driving hint** (`DriveHud.jsx`): black bottom-left `WASD / ARROWS Drive · SPACE Drift · SHIFT Boost · R Reset`, dims after the first throttle.
 
 ### Phase 3 — Thapar campus landmarks & garden (next)
-- Refine the Skywalk to the real campus details; turn the placeholder blocks into real campus buildings (red-brick blocks from the reference photos).
+- Refine the Skywalk to the real campus details; add real campus buildings (red-brick blocks from the reference photos).
 - Red Road dressing: trees along the track (instanced), paved footpath + brick wall, street lamps, the planter kerb.
 - More iconic campus landmarks, each a portfolio section (projects, music, art…) with its own sensor / prompt.
 - Single-draw-call `InstancedMesh` grass with a wind vertex shader; physics props (cones, blocks, ramps).
@@ -67,7 +66,7 @@
 | `src/components/DriveHud.jsx` | bottom-left driving-keys hint |
 | `src/components/RoomExteriorShell.jsx` | outside walls + parapet roof around the room footprint |
 | `src/components/GardenWorld.jsx` | ground, paths, parking pad + sensor, exterior colliders; mounts CampusRoad + Skywalk |
-| `src/components/CampusRoad.jsx` | Red Road + placeholder campus blocks (with colliders) |
-| `src/components/landmarks/Skywalk.jsx` | Thapar Skywalk blockout |
+| `src/components/CampusRoad.jsx` | Red Road |
+| `src/components/landmarks/Skywalk.jsx` | Thapar Skywalk: drivable ramp / deck / ramp with rails |
 | `src/components/GolfCart.jsx` | drivable golf cart (physics + visuals + dust) |
 | `src/components/CameraRig.jsx` | monitor focus + world glides + golf-cart follow camera |

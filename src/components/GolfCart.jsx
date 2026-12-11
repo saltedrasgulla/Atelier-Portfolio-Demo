@@ -17,7 +17,7 @@
 
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { RigidBody, CuboidCollider } from '@react-three/rapier'
+import { RigidBody, CuboidCollider, BallCollider, useRapier, useBeforePhysicsStep } from '@react-three/rapier'
 import * as THREE from 'three'
 import { useWorldStore, cartTelemetry, CART_SPAWN } from '../store/useWorldStore'
 import { useElectricalStore } from '../store/useElectricalStore'
@@ -42,7 +42,11 @@ const WHEEL_R = 0.27
 const WHEEL_X = 0.6
 const WHEEL_Z = 0.82
 const MAX_STEER_ANGLE = 0.45 // visual front-wheel angle (rad)
-const COLLIDER = { half: [0.66, 0.42, 1.28], y: 0.42 } // bottom of the box = body origin = ground
+// Colliders: a ball under the middle touches the ground (bottom = body origin), so the cart
+// rides up ramps on its centre; the box (sides / walls) is raised clear of a 17° slope
+// (half-length 1.28 × tan 17° ≈ 0.39 < 0.45)
+const BALL_R = 0.45
+const BOX = { half: [0.66, 0.2, 1.28], y: 0.65 }
 
 const DRIVE_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight',
@@ -58,7 +62,16 @@ const fwd = new THREE.Vector3()
 const vel = new THREE.Vector3()
 const lat = new THREE.Vector3()
 const tmp = new THREE.Vector3()
-const spawnQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), CART_SPAWN.yaw)
+const side = new THREE.Vector3()
+const nrm = new THREE.Vector3()
+const dir = new THREE.Vector3()
+const out = new THREE.Vector3()
+const RAY_UP = 0.6 // ground probe starts this far above the body origin…
+const RAY_LEN = 1.6 // …and looks this far down
+const GROUND_SNAP = 0.15 // surface within this below the origin = grounded
+const STICK = 0.5 // m/s pushed into the surface while grounded (stays glued over small bumps)
+const UP = new THREE.Vector3(0, 1, 0)
+const spawnQuat = new THREE.Quaternion()
 const moveToward = (v, target, maxStep) => (Math.abs(target - v) <= maxStep ? target : v + Math.sign(target - v) * maxStep)
 
 /* ---------------- Dust puffs: one InstancedMesh pool ---------------- */
@@ -168,12 +181,20 @@ function Wheel({ m, spinRef }) {
 export default function GolfCart({ blocked }) {
   const body = useRef()
   const chassis = useRef()
+  const tilt = useRef() // follows the ground's slope (ramps)
+  const ray = useRef(null)
+  const { rapier } = useRapier()
   const steerL = useRef()
   const steerR = useRef()
   const spins = [useRef(), useRef(), useRef(), useRef()]
   const tailRef = useRef()
   const keys = useRef(new Set())
-  const st = useRef({ steer: 0, spin: 0, roll: 0, pitch: 0 })
+  // Shared between the physics step (writes) and the visual frame (reads)
+  const st = useRef({
+    steer: 0, spin: 0, roll: 0, pitch: 0, slopePitch: 0, slopeRoll: 0,
+    fs: 0, yawRate: 0, braking: false, accelerating: false, hb: false, boost: false, latSpeed: 0,
+    grounded: true, normal: new THREE.Vector3(0, 1, 0),
+  })
   const blockedRef = useRef(blocked)
   useEffect(() => {
     blockedRef.current = blocked
@@ -243,25 +264,29 @@ export default function GolfCart({ blocked }) {
     if (!rb) return
     const [x, y, z] = CART_SPAWN.position
     rb.setTranslation({ x, y, z }, true)
-    rb.setRotation(spawnQuat, true)
+    rb.setRotation(spawnQuat.setFromAxisAngle(UP, CART_SPAWN.yaw), true) // read at reset time
     rb.setLinvel({ x: 0, y: 0, z: 0 }, true)
     rb.setAngvel({ x: 0, y: 0, z: 0 }, true)
     keys.current.clear()
     st.current.steer = 0
+    st.current.fs = 0
     cartTelemetry.position.set(x, y, z)
     cartTelemetry.velocity.set(0, 0, 0)
     cartTelemetry.speed = 0
     useWorldStore.getState().setParkedOnPad(true)
   }, [resetSeq])
 
-  useFrame((_, delta) => {
+  /* ---- Driving model: runs inside Rapier's fixed physics step (frame-rate independent) ----
+     Grounded (probe hits the surface just below): velocity lives in the surface's plane —
+     forward speed along the slope, sideways slide damped, a small push into the surface keeps
+     it glued — so ramps don't drag the cart back. Airborne: horizontal control + gravity. */
+  useBeforePhysicsStep((w) => {
     const rb = body.current
     if (!rb) return
-    const dt = Math.min(delta, 1 / 30)
+    const store = useWorldStore.getState()
+    if (store.worldMode === 'IN_ROOM') return // (the world is paused anyway)
+    const dt = w.timestep
     const s = st.current
-    const world = useWorldStore.getState()
-    const live = world.worldMode !== 'IN_ROOM' // physics is paused inside: nothing to do
-    if (!live) return
     if (!canDrive()) keys.current.clear()
     const k = keys.current
     const fwdKey = k.has('KeyW') || k.has('ArrowUp')
@@ -270,20 +295,40 @@ export default function GolfCart({ blocked }) {
     const right = k.has('KeyD') || k.has('ArrowRight')
     const hb = k.has('Space')
     const boost = k.has('ShiftLeft') || k.has('ShiftRight')
-    if (fwdKey || backKey) world.markDriven()
+    if (fwdKey || backKey) store.markDriven()
 
-    // ---- Current motion in the cart's frame ----
     const lv = rb.linvel()
     const r = rb.rotation()
+    const p = rb.translation()
     q.set(r.x, r.y, r.z, r.w)
     fwd.set(0, 0, 1).applyQuaternion(q)
     fwd.y = 0
     fwd.normalize()
-    vel.set(lv.x, 0, lv.z)
-    let fs = vel.dot(fwd) // forward speed (negative = reversing)
-    lat.copy(vel).addScaledVector(fwd, -fs) // sideways slide
 
-    // ---- Longitudinal: throttle / brake / reverse / coast ----
+    // Ground probe (excludes the cart itself)
+    if (!ray.current) ray.current = new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
+    ray.current.origin = { x: p.x, y: p.y + RAY_UP, z: p.z }
+    const hit = w.castRayAndGetNormal(ray.current, RAY_LEN, true, undefined, undefined, undefined, rb)
+    const toi = hit ? (hit.timeOfImpact ?? hit.toi) : Infinity
+    const grounded = toi < RAY_UP + GROUND_SNAP
+    if (hit) s.normal.set(hit.normal.x, hit.normal.y, hit.normal.z)
+    else s.normal.set(0, 1, 0)
+    s.grounded = !!hit && toi < RAY_UP + 0.6 // for the visual tilt (a bit more forgiving)
+
+    // Motion split into forward / sideways in the driving plane
+    if (grounded) {
+      nrm.copy(s.normal)
+      dir.copy(fwd).addScaledVector(nrm, -fwd.dot(nrm)).normalize() // forward along the slope
+      vel.set(lv.x, lv.y, lv.z)
+      vel.addScaledVector(nrm, -vel.dot(nrm)) // tangent part only
+    } else {
+      dir.copy(fwd)
+      vel.set(lv.x, 0, lv.z)
+    }
+    let fs = vel.dot(dir) // forward speed (negative = reversing)
+    lat.copy(vel).addScaledVector(dir, -fs) // sideways slide
+
+    // Longitudinal: throttle / brake / reverse / coast
     let braking = false
     if (fwdKey && !backKey) {
       const max = boost ? T.boostMax : T.maxSpeed
@@ -302,28 +347,70 @@ export default function GolfCart({ blocked }) {
       braking = braking || Math.abs(fs) > 0.5
     }
 
-    // ---- Lateral grip: kill the sideways slide (less while drifting) ----
+    // Lateral grip: kill the sideways slide (less while drifting)
     lat.multiplyScalar(Math.exp(-(hb ? T.driftGrip : T.grip) * dt))
 
-    // ---- Speed-sensitive steering, inverted in reverse ----
+    // Speed-sensitive steering, inverted in reverse
     const steerIn = (left ? 1 : 0) - (right ? 1 : 0) // +yaw = turn left (local +X is the cart's left)
     s.steer = THREE.MathUtils.damp(s.steer, steerIn, 10, dt)
     const speedAbs = Math.abs(fs)
     const authority = THREE.MathUtils.clamp(speedAbs / T.steerFullAt, 0, 1) * (1 - 0.35 * THREE.MathUtils.clamp(speedAbs / T.boostMax, 0, 1))
     const yawRate = s.steer * T.steerRate * authority * Math.sign(fs) * (hb ? 1.45 : 1)
 
-    rb.setLinvel({ x: fwd.x * fs + lat.x, y: lv.y, z: fwd.z * fs + lat.z }, true)
+    if (grounded) {
+      out.copy(dir).multiplyScalar(fs).add(lat).addScaledVector(nrm, -STICK)
+    } else {
+      out.copy(dir).multiplyScalar(fs).add(lat)
+      out.y = lv.y // airborne: gravity owns the vertical
+    }
+    rb.setLinvel(out, true)
     rb.setAngvel({ x: 0, y: yawRate, z: 0 }, true)
 
-    // ---- Telemetry for the follow camera (no React state) ----
-    const p = rb.translation()
+    // Hand-off to the visuals + the follow camera (plain objects, no React state)
+    s.fs = fs
+    s.yawRate = yawRate
+    s.braking = braking
+    s.accelerating = fwdKey && !braking && fs > 0 && fs < (boost ? T.boostMax : T.maxSpeed) - 0.3
+    s.hb = hb
+    s.boost = boost
+    s.latSpeed = lat.length()
     cartTelemetry.position.set(p.x, p.y, p.z)
-    cartTelemetry.velocity.set(lv.x, lv.y, lv.z)
+    cartTelemetry.velocity.copy(out)
     cartTelemetry.speed = speedAbs
     cartTelemetry.ready = true
+  })
 
-    // ---- Visual secondary motion ----
-    const accelerating = fwdKey && !braking && fs > 0 && fs < (boost ? T.boostMax : T.maxSpeed) - 0.3
+  /* ---- Visuals (every rendered frame): slope tilt, roll / pitch, wheels, lights, dust ---- */
+  useFrame((_, delta) => {
+    const rb = body.current
+    if (!rb) return
+    if (useWorldStore.getState().worldMode === 'IN_ROOM') return
+    const dt = Math.min(delta, 1 / 30)
+    const s = st.current
+    const r = rb.rotation()
+    const p = rb.translation()
+    q.set(r.x, r.y, r.z, r.w)
+    fwd.set(0, 0, 1).applyQuaternion(q)
+    fwd.y = 0
+    fwd.normalize()
+    const fs = s.fs
+    const speedAbs = Math.abs(fs)
+    const { braking, accelerating, hb, boost, yawRate } = s
+
+    // Tilt with the ground (ramps): nose up when the surface rises ahead, lean with side slope
+    let slopePitch = 0
+    let slopeRoll = 0
+    if (s.grounded) {
+      const n = s.normal
+      side.set(1, 0, 0).applyQuaternion(q) // the cart's left (local +X)
+      slopePitch = Math.atan2(n.x * fwd.x + n.z * fwd.z, n.y)
+      slopeRoll = -Math.atan2(n.x * side.x + n.z * side.z, n.y)
+    }
+    s.slopePitch = THREE.MathUtils.damp(s.slopePitch, slopePitch, s.grounded ? 10 : 3, dt)
+    s.slopeRoll = THREE.MathUtils.damp(s.slopeRoll, slopeRoll, s.grounded ? 10 : 3, dt)
+    if (tilt.current) tilt.current.rotation.set(s.slopePitch, 0, s.slopeRoll)
+
+    // Secondary motion
     const targetRoll = THREE.MathUtils.clamp(yawRate * speedAbs * 0.012, -0.08, 0.08) // lean out of the turn
     const targetPitch = braking ? 0.045 : accelerating ? (boost ? -0.05 : -0.03) : 0 // squat / dive
     s.roll = THREE.MathUtils.damp(s.roll, targetRoll, 6, dt)
@@ -337,7 +424,7 @@ export default function GolfCart({ blocked }) {
     if (tailRef.current) tailRef.current.material.emissiveIntensity = braking || fs < -0.2 ? 2.6 : 0.5
 
     // ---- Dust behind the rear wheels (hard acceleration / drifting) ----
-    const drifting = (hb && speedAbs > 3) || lat.length() > 1.2
+    const drifting = (hb && speedAbs > 3) || s.latSpeed > 1.2
     const kicking = (accelerating && speedAbs < 6) || drifting || (boost && accelerating)
     if (!dustSim.current) dustSim.current = makeDustSim()
     const dust = dustSim.current
@@ -390,9 +477,11 @@ export default function GolfCart({ blocked }) {
         name="golfCart"
       >
         {/* Frictionless (Min combine rule = 1): the driving model above owns all the grip */}
-        <CuboidCollider args={COLLIDER.half} position={[0, COLLIDER.y, 0]} friction={0} frictionCombineRule={1} restitution={0} />
+        <BallCollider args={[BALL_R]} position={[0, BALL_R, 0]} friction={0} frictionCombineRule={1} restitution={0} />
+        <CuboidCollider args={BOX.half} position={[0, BOX.y, 0]} friction={0} frictionCombineRule={1} restitution={0} />
 
-        {/* ---- Visuals ---- */}
+        {/* ---- Visuals (tilt = ground slope; chassis = roll / pitch from driving) ---- */}
+        <group ref={tilt}>
         <group ref={chassis}>
           <CartBody m={m} tailRef={tailRef} />
         </group>
@@ -406,6 +495,7 @@ export default function GolfCart({ blocked }) {
             <Wheel m={m} spinRef={spins[i]} />
           </group>
         ))}
+        </group>
       </RigidBody>
       <primitive ref={dustMesh} object={dustObj} />
     </>
