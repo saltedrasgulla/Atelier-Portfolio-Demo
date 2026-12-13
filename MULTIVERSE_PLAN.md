@@ -7,15 +7,27 @@
 - **Do not copy-paste** his vanilla Three.js / WebGPU / TSL code. Adapt only the *math, camera feel, physics architecture and optimisation patterns* into our stack: **React Three Fiber + @react-three/drei + Zustand + @react-three/rapier**.
 - Room coordinate rules from `CLAUDE.md` still apply (positive-quadrant origin, 1 unit = 1 m). The campus is built *around* the room; the room never moves.
 
-## Campus layout (world coords, metres)
+## Campus layout (world coords, metres — single source: `src/data/campusLayout.js`)
+From Vibhu's top-down map *multiverse (tiet)* (2026-12-14): **-Z = North** (top of the map), +Z = South, -X = West, +X = East. The room never moved.
+
 | Thing | Where |
 |---|---|
-| Hostel pod (the room) | x 0 → 2.67, z 0 → 3.40 (outer shell x -0.075 → 2.825, z -0.1 → 3.63) |
-| Paths | from both doors along x = 0.497 (EE 305 → +Z to the pad, balcony → -Z) |
-| Golf-cart parking pad | centre (0.497, 9.6), 2.6 × 2.6 — the cart spawns here facing the road (-X) |
-| Red Road (cycle track) | x -4.0 → -1.8, full length of the ground along Z (`CampusRoad.jsx`) |
-| Thapar Skywalk (drivable) | x -26.7 → -17.1: ramp up z 14.35 → 4.35, deck z 4.35 → -3.3 at 3 m, ramp down → z -13.3, rails both edges (`landmarks/Skywalk.jsx`) |
-| Ground | 60 × 60 m centred (1.3, 1.7), top y = -0.02; invisible perimeter walls 1 m inside its edge |
+| Ground | 120 × 120 m light grass `#a8e06c`, x -55 → 65, z -75 → 45, top y = -0.02; invisible perimeter walls 1 m inside the edge. Ground **collider** top = road level (y 0.004) |
+| Height layers (`Y`) | ground -0.02 · lawn -0.014 · paving -0.008 · curb -0.002 · road 0.004 · line 0.01 (6 mm apart → no z-fighting) |
+| Hostel pod (the room) | x 0 → 2.67, z 0 → 3.40 (outer shell x -0.075 → 2.825, z -0.1 → 3.63), in the plot south of the main E–W road, between the secondary and main N–S roads |
+| Paths | EE 305 entrance (+Z) south along x 0.497 to z 6.2, then east to the pad; balcony (-Z) north to z -6.1 |
+| Golf-cart parking pad | centre (4.6, 6.2), 2.6 × 2.6, asphalt apron east to the main road — the cart spawns / resets here facing the road (+X, yaw +π/2) |
+| Main N–S road | x 6.5 → 13.5, full length (7 m) |
+| Main E–W road | z -15.25 → -8.75 (6.5 m), x -55 → 17.0 (east stub ends at the bollards) |
+| Secondary N–S road | x -12.5 → -7.5, from the E–W road south |
+| COS plaza spur | x -8.0 → -3.5, z -15.25 → -21.6 (dead end into the plaza) |
+| Upper East road | z -39 → -33, x 13.5 → 65 |
+| Curbs | 0.25 m light-grey strip under every road (asphalt always covers it at crossings) |
+| Bollards (5, knockable) | x 17.6, z -15.25 → -8.75, r 0.13, h 0.85 (`Bollards.jsx`) — stand back up on every cart reset |
+| East arm strip (from x 18.2) | Red Road `#d65a62` z -12.2 → -8.75 to the east edge (dashed centre); brown verge z -12.8 → -12.2 and cream walkway `#efe0b0` z -15.25 → -12.8, both to x 41 |
+| Deep-green lawns `#1ca84d` | bottom-left x -55 → -14.5, z -6.75 → 45; bottom-right x 15.5 → 65, z -6.75 → 45; top-right x 15.5 → 65, z -75 → -41 |
+| **COS Market** (NW) | ring centre (-16, -58), shop fronts at r 32, angles 58° (east end ≈ (1, -31)) → 125° (west end ≈ (-34, -32)); 8 bays; building r 26 → 32, canopy to r 35.5 (4.25 m up); tiled plaza r 28.8 → 38.5; framed lawn x -34 → -10, z -19.4 → -16.2 (`landmarks/COSMarket.jsx`) |
+| **Thapar Skywalk** (NE) | along X at z -24: west ramp foot x 16 → top x 25.5, span x 25.5 → 34.5 at 2.8 m (open underneath, 2.2 m+ clearance), east ramp → foot x 44; 7 m wide at the top, 4.6 m at the feet (`landmarks/Skywalk.jsx`) |
 
 ## State architecture
 `src/store/useWorldStore.js` (Zustand) owns everything world-level, separate from `useElectricalStore` (room props, monitor camera, modals):
@@ -44,6 +56,13 @@
 - **Follow camera** (`CameraRig.jsx`, OUTSIDE_ROOM): 32° telephoto, diagonal `[13, 13, 13]` offset, look-at = cart + `velocity × 0.35` look-ahead, offset × 1.0 → 1.18 with speed, camera + look-at damped (λ 4.5), mouse wheel changes the follow distance (10 → 28). OrbitControls are never user-driven any more (kept disabled as the target holder). Going back in glides from wherever the cart is.
 - **Parking-pad sensor** (`GardenWorld.jsx`): cart over the pad → `isParkedOnPad` → pad border glows + the big **ENTER ROOM** prompt (click / Enter). Drive off → it fades and a small **RETURN TO ROOM** button (bottom-right) works from anywhere. Back inside, the cart is re-parked on the pad.
 - **Thapar Skywalk** (`landmarks/Skywalk.jsx`, revised 2026-12-11): the three placeholder blocks became a drivable ramp up → 3 m flat deck → ramp down (~17°) with low rails, where the blocks stood. (A glass footbridge across the Red Road was tried first — Vibhu: "what the hell is it", deleted.)
+
+### Phase 2.5 — Campus re-layout from Vibhu's map ✅ (built 2026-12-14)
+- Whole exterior redrawn from the top-down map *multiverse (tiet)* + COS Market photos, around the fixed room; all coordinates in `src/data/campusLayout.js` (table above).
+- `CampusRoad.jsx` = asphalt road grid + curbs + East-arm Red Road / verge / walkway; `Bollards.jsx` = 5 dynamic knockable bollards; `GardenWorld.jsx` = 120 m ground, lawns, hostel paths, pad + apron + sensor (only the cart counts), colliders.
+- `landmarks/COSMarket.jsx`: curved red-brick arcade (8 recessed glowing shop bays, brick piers, benches, 3 round signboards), extruded curved concrete ribs holding the canopy, terracotta roof deck + grey canopy with skylight holes, tiled plaza, framed lawn + COS MARKET label; fixed colliders on shop fronts / piers / benches / lawn wall.
+- `landmarks/Skywalk.jsx` moved NE and restyled coral red: tapered ramp wings, raised span on 4 piers with an arched side beam (drive over **or under** it), dark joint trim, SKYWALK on the south rail. Kept drivable (Vibhu's 2026-12-11 ramp ask) rather than a non-drivable pavilion.
+- Verified headless: pad → road, through the bollards (knocked), up / across / down the Skywalk (y 2.84 at 7.6 m/s), under the span, up the spur into the COS plaza (stops at the shop fronts), R back to the pad; the room view unchanged.
 - **Driving hint** (`DriveHud.jsx`): black bottom-left `WASD / ARROWS Drive · SPACE Drift · SHIFT Boost · R Reset`, dims after the first throttle.
 
 ### Phase 3 — Thapar campus landmarks & garden (next)
@@ -65,8 +84,11 @@
 | `src/components/WorldControls.jsx` | Enter / Esc keys, ENTER ROOM (parked) + RETURN TO ROOM buttons |
 | `src/components/DriveHud.jsx` | bottom-left driving-keys hint |
 | `src/components/RoomExteriorShell.jsx` | outside walls + parapet roof around the room footprint |
-| `src/components/GardenWorld.jsx` | ground, paths, parking pad + sensor, exterior colliders; mounts CampusRoad + Skywalk |
-| `src/components/CampusRoad.jsx` | Red Road |
-| `src/components/landmarks/Skywalk.jsx` | Thapar Skywalk: drivable ramp / deck / ramp with rails |
+| `src/data/campusLayout.js` | every exterior coordinate (roads, lawns, pad, bollards, COS, Skywalk, height layers) |
+| `src/components/GardenWorld.jsx` | ground, lawns, paths, parking pad + apron + sensor, exterior colliders; mounts the rest |
+| `src/components/CampusRoad.jsx` | asphalt road grid + curbs, Red Road / verge / walkway strip |
+| `src/components/Bollards.jsx` | 5 knockable dynamic bollards (reset with the cart) |
+| `src/components/landmarks/COSMarket.jsx` | COS Market arcade, plaza, framed lawn |
+| `src/components/landmarks/Skywalk.jsx` | Thapar Skywalk: coral-red ramp / raised span / ramp, open underneath |
 | `src/components/GolfCart.jsx` | drivable golf cart (physics + visuals + dust) |
 | `src/components/CameraRig.jsx` | monitor focus + world glides + golf-cart follow camera |

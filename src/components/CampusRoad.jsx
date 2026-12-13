@@ -1,42 +1,58 @@
-/* Campus cycle track beside the room — the Red Road (Vibhu's reference photos: brick-red
-   surface, white edge lines, dashed white centre line). From Vibhu's top-down sketch: it runs
-   along +Z on the Desk-Wall side of the room (-X). (The placeholder blocks that stood further
-   out became the drivable Skywalk ramps — landmarks/Skywalk.jsx.)
-   World coords; ground plane is y = -0.02 (GardenWorld). */
+/* Campus road network (Vibhu's top-down map "multiverse (tiet)", coordinates in
+   src/data/campusLayout.js): dark asphalt roads with light-grey curb strips, and the East arm
+   past the bollards — the Red Road (dashed white centre line), a brown verge and the cream
+   walkway. All flat visuals on the ground plane (the ground collider carries the cart). */
 
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { Y, ROADS, CURB_W, RED_STRIP } from '../data/campusLayout'
 
-const ROAD = { x0: -4.0, x1: -1.8, z0: -28, z1: 31.5 }
-const ROAD_COLOR = '#d0706a' // reads as the photos' brick-red under the scene light
-const LINE_COLOR = '#f2efe8'
-const EDGE_LINE = { w: 0.08, inset: 0.12 }
-const DASH = { len: 1.0, gap: 2.0, w: 0.08 }
+const ASPHALT = '#1e2024'
+const CURB = '#b9bcbf'
+const RED_ROAD = '#d65a62'
+const RED_EDGE = '#e98a90'
+const VERGE = '#b5754f'
+const WALKWAY = '#efe0b0'
+const WALK_EDGE = '#c4c2bc'
+const LINE = '#f4f1ea'
+const DASH = { len: 1.0, gap: 1.4, w: 0.12 }
 
 const flat = [-Math.PI / 2, 0, 0]
 
-export default function CampusRoad() {
-  const cx = (ROAD.x0 + ROAD.x1) / 2
-  const cz = (ROAD.z0 + ROAD.z1) / 2
-  const len = ROAD.z1 - ROAD.z0
+// Flat rectangle on layer y
+function Rect({ x0, x1, z0, z1, y, color }) {
+  return (
+    <mesh rotation={flat} position={[(x0 + x1) / 2, y, (z0 + z1) / 2]}>
+      <planeGeometry args={[x1 - x0, z1 - z0]} />
+      <meshStandardMaterial color={color} roughness={0.95} />
+    </mesh>
+  )
+}
 
-  // Centre-line dashes as one instanced mesh
+export default function CampusRoad() {
+  const { x0 } = RED_STRIP
+  const red = RED_STRIP.redRoad
+  const walk = RED_STRIP.walkway
+  const redMid = (red.z0 + red.z1) / 2
+
+  // Red Road centre-line dashes: one instanced mesh
   const dashes = useMemo(() => {
-    const count = Math.floor(len / (DASH.len + DASH.gap))
+    const count = Math.floor((red.x1 - x0) / (DASH.len + DASH.gap))
     const mesh = new THREE.InstancedMesh(
-      new THREE.PlaneGeometry(DASH.w, DASH.len),
-      new THREE.MeshStandardMaterial({ color: LINE_COLOR, roughness: 0.9 }),
+      new THREE.PlaneGeometry(DASH.len, DASH.w),
+      new THREE.MeshStandardMaterial({ color: LINE, roughness: 0.9 }),
       count
     )
     const m = new THREE.Matrix4()
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...flat))
+    const one = new THREE.Vector3(1, 1, 1)
     for (let i = 0; i < count; i++) {
-      const z = ROAD.z0 + DASH.gap / 2 + DASH.len / 2 + i * (DASH.len + DASH.gap)
-      m.compose(new THREE.Vector3(cx, -0.006, z), q, new THREE.Vector3(1, 1, 1))
+      const x = x0 + DASH.gap / 2 + DASH.len / 2 + i * (DASH.len + DASH.gap)
+      m.compose(new THREE.Vector3(x, Y.line, redMid), q, one)
       mesh.setMatrixAt(i, m)
     }
     return mesh
-  }, [cx, len])
+  }, [x0, red.x1, redMid])
   useEffect(
     () => () => {
       dashes.geometry.dispose()
@@ -47,20 +63,27 @@ export default function CampusRoad() {
 
   return (
     <group>
-      {/* Road surface (between the ground at -0.02 and the paths at -0.012) */}
-      <mesh rotation={flat} position={[cx, -0.01, cz]} receiveShadow>
-        <planeGeometry args={[ROAD.x1 - ROAD.x0, len]} />
-        <meshStandardMaterial color={ROAD_COLOR} roughness={0.95} />
-      </mesh>
-      {/* White edge lines */}
-      {[ROAD.x0 + EDGE_LINE.inset, ROAD.x1 - EDGE_LINE.inset].map((x) => (
-        <mesh key={x} rotation={flat} position={[x, -0.006, cz]}>
-          <planeGeometry args={[EDGE_LINE.w, len]} />
-          <meshStandardMaterial color={LINE_COLOR} roughness={0.9} />
-        </mesh>
+      {/* Asphalt grid: a grey curb layer 0.25 m wider under every road, asphalt on top — where
+          roads cross, the asphalt always covers the other road's curb */}
+      {Object.entries(ROADS).map(([name, r]) => (
+        <group key={name}>
+          <Rect x0={r.x0 - CURB_W} x1={r.x1 + CURB_W} z0={r.z0 - CURB_W} z1={r.z1 + CURB_W} y={Y.curb} color={CURB} />
+          <Rect {...r} y={Y.road} color={ASPHALT} />
+        </group>
       ))}
-      {/* Dashed centre line */}
+
+      {/* East arm: Red Road (south lane) */}
+      <Rect x0={x0} x1={red.x1} z0={red.z0} z1={red.z1} y={Y.road} color={RED_ROAD} />
+      {[red.z0 + 0.1, red.z1 - 0.1].map((z) => (
+        <Rect key={z} x0={x0} x1={red.x1} z0={z - 0.06} z1={z + 0.06} y={Y.line} color={RED_EDGE} />
+      ))}
       <primitive object={dashes} />
+      {/* Brown verge / planter border, then the cream walkway with grey edging */}
+      <Rect x0={x0} x1={RED_STRIP.verge.x1} z0={RED_STRIP.verge.z0} z1={RED_STRIP.verge.z1} y={Y.road} color={VERGE} />
+      <Rect x0={x0} x1={walk.x1} z0={walk.z0} z1={walk.z1} y={Y.road} color={WALKWAY} />
+      {[walk.z0 + 0.08, walk.z1 - 0.08].map((z) => (
+        <Rect key={z} x0={x0} x1={walk.x1} z0={z - 0.08} z1={z + 0.08} y={Y.line} color={WALK_EDGE} />
+      ))}
     </group>
   )
 }

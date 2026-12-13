@@ -1,49 +1,66 @@
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
 import { useWorldStore, PARKING_PAD } from '../store/useWorldStore'
+import { Y, GROUND, LAWNS, ROADS, DOOR_X } from '../data/campusLayout'
 import CampusRoad from './CampusRoad'
+import Bollards from './Bollards'
+import COSMarket from './landmarks/COSMarket'
 import Skywalk from './landmarks/Skywalk'
 
-/* The exterior world around the room (MULTIVERSE_PLAN.md): a 60 × 60 m stylized green ground,
-   paths out of both doors, the golf-cart parking pad, the Red Road + placeholder blocks
-   (CampusRoad) and the Thapar Skywalk. Always rendered; lives inside the exterior <Physics>
-   (App.jsx), which is paused while you're in the room.
-   - Fixed colliders: ground, the hostel pod, invisible perimeter walls near the ground's edge
-     (buildings + Skywalk piers carry their own).
+/* The Thapar campus around the room (MULTIVERSE_PLAN.md; coordinates in
+   src/data/campusLayout.js, from Vibhu's top-down map): a 120 × 120 m light-green ground,
+   deep-green lawn blocks, the dark asphalt road grid + Red Road strip (CampusRoad), five
+   knockable bollards, COS Market (NW) and the Skywalk (NE). The hostel room sits in its plot
+   south of the main E–W road; a path runs from the EE 305 entrance to the golf-cart parking
+   pad beside the main N–S road. Always rendered; lives inside the exterior <Physics> (App.jsx),
+   which is paused while you're in the room.
+   - Fixed colliders: ground, the hostel pod, invisible perimeter walls (landmarks carry theirs).
    - Parking-pad sensor: the cart resting on the pad sets isParkedOnPad → the pad's border
      lights up and the big ENTER ROOM prompt shows (WorldControls). Clicking the pad while
      outside also goes back in. */
 
-const GROUND = '#8fc46a'
+const GRASS = '#a8e06c'
+const LAWN = '#1ca84d'
 const PATH = '#e4cf9f'
 const PAD = '#4b505a'
 const PAD_LINE = '#f4efe4'
+const ASPHALT = '#1e2024'
 
-const DOOR_X = PARKING_PAD.x // doorway centre line (both doors share x = 0.497)
-
-// Ground plane: 60 × 60 m centred on (1.3, 1.7), top at y = -0.02
-const GROUND_C = { x: 1.3, z: 1.7, half: 30 }
+const GW = GROUND.x1 - GROUND.x0
+const GD = GROUND.z1 - GROUND.z0
+const GC = { x: (GROUND.x0 + GROUND.x1) / 2, z: (GROUND.z0 + GROUND.z1) / 2 }
 // Hostel pod outer footprint (RoomExteriorShell skins + plinths, Entrance-Wall architrave)
 const POD = { x0: -0.075, x1: 2.825, z0: -0.1, z1: 3.63, h: 3.3 }
 const WALL_INSET = 1 // perimeter walls this far inside the ground's edge
 const WALL_H = 3
 
+const flat = [-Math.PI / 2, 0, 0]
+function Rect({ x0, x1, z0, z1, y, color }) {
+  return (
+    <mesh rotation={flat} position={[(x0 + x1) / 2, y, (z0 + z1) / 2]}>
+      <planeGeometry args={[x1 - x0, z1 - z0]} />
+      <meshStandardMaterial color={color} roughness={1} />
+    </mesh>
+  )
+}
+
 function ExteriorColliders() {
-  const { x, z, half } = GROUND_C
-  const e = half - WALL_INSET
+  const hx = GW / 2
+  const hz = GD / 2
   return (
     <RigidBody type="fixed" colliders={false}>
-      {/* Ground: thick slab whose top is the ground plane */}
-      <CuboidCollider args={[half, 0.5, half]} position={[x, -0.52, z]} />
+      {/* Ground: thick slab whose top is the road surface (the cart's wheels sit on the asphalt;
+          grass / lawns a few mm lower don't show the difference) */}
+      <CuboidCollider args={[hx, 0.5, hz]} position={[GC.x, Y.road - 0.5, GC.z]} />
       {/* Hostel pod */}
       <CuboidCollider
         args={[(POD.x1 - POD.x0) / 2, POD.h / 2, (POD.z1 - POD.z0) / 2]}
         position={[(POD.x0 + POD.x1) / 2, POD.h / 2, (POD.z0 + POD.z1) / 2]}
       />
       {/* Invisible perimeter walls so the cart can't drive off the world */}
-      <CuboidCollider args={[half, WALL_H / 2, 0.25]} position={[x, WALL_H / 2, z + e]} />
-      <CuboidCollider args={[half, WALL_H / 2, 0.25]} position={[x, WALL_H / 2, z - e]} />
-      <CuboidCollider args={[0.25, WALL_H / 2, half]} position={[x + e, WALL_H / 2, z]} />
-      <CuboidCollider args={[0.25, WALL_H / 2, half]} position={[x - e, WALL_H / 2, z]} />
+      <CuboidCollider args={[hx, WALL_H / 2, 0.25]} position={[GC.x, WALL_H / 2, GROUND.z1 - WALL_INSET]} />
+      <CuboidCollider args={[hx, WALL_H / 2, 0.25]} position={[GC.x, WALL_H / 2, GROUND.z0 + WALL_INSET]} />
+      <CuboidCollider args={[0.25, WALL_H / 2, hz]} position={[GROUND.x1 - WALL_INSET, WALL_H / 2, GC.z]} />
+      <CuboidCollider args={[0.25, WALL_H / 2, hz]} position={[GROUND.x0 + WALL_INSET, WALL_H / 2, GC.z]} />
     </RigidBody>
   )
 }
@@ -55,34 +72,41 @@ export default function GardenWorld() {
 
   const pad = PARKING_PAD
   const line = 0.08
+  const half = pad.size / 2
+  const pathW = 0.9
+  const turnZ = pad.z // the entrance path turns east toward the pad here
+  const isCart = (e) => e.other.rigidBodyObject?.name === 'golfCart' // (not a knocked bollard)
 
   return (
     <group>
       {/* Ground (2 cm below the room floor: no z-fighting) */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[GROUND_C.x, -0.02, GROUND_C.z]} receiveShadow>
-        <planeGeometry args={[GROUND_C.half * 2, GROUND_C.half * 2]} />
-        <meshStandardMaterial color={GROUND} roughness={1} flatShading />
+      <mesh rotation={flat} position={[GC.x, Y.ground, GC.z]} receiveShadow>
+        <planeGeometry args={[GW, GD]} />
+        <meshStandardMaterial color={GRASS} roughness={1} />
       </mesh>
       <ExteriorColliders />
 
-      {/* Path out of the EE 305 entrance (+Z) to the parking pad */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[DOOR_X, -0.012, (3.62 + pad.z - pad.size / 2) / 2]}>
-        <planeGeometry args={[0.9, pad.z - pad.size / 2 - 3.62]} />
-        <meshStandardMaterial color={PATH} roughness={1} />
-      </mesh>
-      {/* Path out of the balcony door (-Z) */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[DOOR_X, -0.012, -3.1]}>
-        <planeGeometry args={[0.9, 6]} />
-        <meshStandardMaterial color={PATH} roughness={1} />
-      </mesh>
+      {/* Deep-green lawn blocks */}
+      {LAWNS.map((l, i) => (
+        <Rect key={i} {...l} y={Y.lawn} color={LAWN} />
+      ))}
 
-      {/* Red Road + placeholder campus blocks, and the Skywalk across the road */}
+      {/* Paths: EE 305 entrance (+Z) south, then east to the parking pad; balcony (-Z) north */}
+      <Rect x0={DOOR_X - pathW / 2} x1={DOOR_X + pathW / 2} z0={3.62} z1={turnZ + pathW / 2} y={Y.paving} color={PATH} />
+      <Rect x0={DOOR_X + pathW / 2} x1={pad.x - half} z0={turnZ - pathW / 2} z1={turnZ + pathW / 2} y={Y.paving} color={PATH} />
+      <Rect x0={DOOR_X - pathW / 2} x1={DOOR_X + pathW / 2} z0={-6.1} z1={-0.1} y={Y.paving} color={PATH} />
+      {/* Driveway apron: pad → main N–S road */}
+      <Rect x0={pad.x + half} x1={ROADS.mainNS.x0} z0={pad.z - half} z1={pad.z + half} y={Y.road} color={ASPHALT} />
+
+      {/* Roads + Red Road strip, bollards, landmarks */}
       <CampusRoad />
+      <Bollards />
+      <COSMarket />
       <Skywalk />
 
       {/* Golf-cart parking pad */}
       <group
-        position={[pad.x, -0.008, pad.z]}
+        position={[pad.x, Y.road, pad.z]}
         onClick={(e) => {
           if (useWorldStore.getState().worldMode !== 'OUTSIDE_ROOM') return
           e.stopPropagation()
@@ -93,18 +117,18 @@ export default function GardenWorld() {
         }}
         onPointerOut={() => (document.body.style.cursor = 'auto')}
       >
-        <mesh rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh rotation={flat}>
           <planeGeometry args={[pad.size, pad.size]} />
           <meshStandardMaterial color={PAD} roughness={0.9} />
         </mesh>
         {/* Painted border — glows softly while the cart is parked on the pad */}
         {[
-          [0, pad.size / 2 - line / 2, pad.size, line],
-          [0, -pad.size / 2 + line / 2, pad.size, line],
-          [pad.size / 2 - line / 2, 0, line, pad.size],
-          [-pad.size / 2 + line / 2, 0, line, pad.size],
+          [0, half - line / 2, pad.size, line],
+          [0, -half + line / 2, pad.size, line],
+          [half - line / 2, 0, line, pad.size],
+          [-half + line / 2, 0, line, pad.size],
         ].map(([x, z, w, d], i) => (
-          <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.002, z]}>
+          <mesh key={i} rotation={flat} position={[x, 0.003, z]}>
             <planeGeometry args={[w, d]} />
             <meshStandardMaterial color={PAD_LINE} emissive="#ffe7a8" emissiveIntensity={parked ? 0.7 : 0} roughness={0.9} />
           </mesh>
@@ -115,8 +139,8 @@ export default function GardenWorld() {
         sensor
         args={[0.55, 0.6, 0.55]}
         position={[pad.x, 0.6, pad.z]}
-        onIntersectionEnter={() => setParkedOnPad(true)}
-        onIntersectionExit={() => setParkedOnPad(false)}
+        onIntersectionEnter={(e) => isCart(e) && setParkedOnPad(true)}
+        onIntersectionExit={(e) => isCart(e) && setParkedOnPad(false)}
       />
     </group>
   )

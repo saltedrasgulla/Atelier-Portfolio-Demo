@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import * as THREE from 'three'
+import { PARKING_PAD_POS } from '../data/campusLayout'
 
 /* World-level state (see MULTIVERSE_PLAN.md): which side of the walls the visitor is on,
    the two doors, the golf cart's parking state, and what the outside camera looks at.
@@ -8,11 +9,11 @@ import * as THREE from 'three'
 // Default point the outside diorama camera looks at when there's no cart yet (≈ room centre)
 export const OUTSIDE_DEFAULT_TARGET = [1.5, 0.8, 1.5]
 
-// Golf cart parking pad outside the EE 305 entrance walkway (GardenWorld draws it, the cart
-// spawns / resets on it). Doorway centre line is x = 0.497.
-export const PARKING_PAD = { x: 0.497, z: 9.6, size: 2.6 }
-// Cart rests facing the red road (-X): yaw -π/2 turns its local +Z forward onto -X
-export const CART_SPAWN = { position: [PARKING_PAD.x, 0.02, PARKING_PAD.z], yaw: -Math.PI / 2 }
+// Golf cart parking pad east of the hostel, beside the main road (GardenWorld draws it + the
+// path from the EE 305 entrance; the cart spawns / resets on it). See src/data/campusLayout.js.
+export const PARKING_PAD = PARKING_PAD_POS
+// Cart rests facing the main road (+X): yaw +π/2 turns its local +Z forward onto +X
+export const CART_SPAWN = { position: [PARKING_PAD.x, 0.02, PARKING_PAD.z], yaw: Math.PI / 2 }
 
 /* Live golf-cart telemetry, written by GolfCart every frame and read by CameraRig inside
    useFrame. A plain mutable object on purpose — NOT Zustand state — so 60 updates a second

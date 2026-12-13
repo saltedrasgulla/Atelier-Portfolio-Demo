@@ -1,0 +1,64 @@
+/* Thapar campus layout (MULTIVERSE_PLAN.md) — every exterior piece reads its coordinates from
+   here, so new props (shop sensor pads, trees, lamps…) can plug into exact spots.
+   World metres, from Vibhu's top-down map "multiverse (tiet)": -Z = North (top of the map),
+   +Z = South, -X = West, +X = East. The hostel room never moves: x 0 → 2.67, z 0 → 3.40
+   (EE 305 entrance faces +Z / South, the balcony faces -Z / North). */
+
+// Height layers above the ground plane (top y = -0.02), 6 mm apart → no z-fighting even from
+// far away (near plane 0.1). The room floor is y = 0; nothing raised overlaps the room.
+export const Y = {
+  ground: -0.02,
+  lawn: -0.014,
+  paving: -0.008, // plaza tiles, hostel paths
+  curb: -0.002, // grey strip under every road, 0.25 m wider each side
+  road: 0.004, // asphalt, Red Road strip, parking pad
+  line: 0.01, // painted lines
+}
+
+// 120 × 120 m ground; invisible perimeter walls 1 m inside its edge
+export const GROUND = { x0: -55, x1: 65, z0: -75, z1: 45 }
+
+// Dark asphalt roads (rectangles; intersections simply overlap)
+export const ROADS = {
+  mainNS: { x0: 6.5, x1: 13.5, z0: GROUND.z0, z1: GROUND.z1 }, // main vertical, east of the hostel
+  mainEW: { x0: GROUND.x0, x1: 17.0, z0: -15.25, z1: -8.75 }, // main horizontal, north of the hostel (east stub ends at the bollards)
+  westNS: { x0: -12.5, x1: -7.5, z0: -8.75, z1: GROUND.z1 }, // secondary vertical, west of the hostel plot
+  cosSpur: { x0: -8.0, x1: -3.5, z0: -21.6, z1: -15.25 }, // dead-end stub north into the COS plaza
+  upperEast: { x0: 13.5, x1: GROUND.x1, z0: -39, z1: -33 }, // east off the main road, north of the Skywalk
+}
+export const CURB_W = 0.25
+
+// East arm past the bollards: Red Road (south) · brown verge · cream walkway (north)
+export const RED_STRIP = {
+  x0: 18.2,
+  redRoad: { x1: GROUND.x1, z0: -12.2, z1: -8.75 },
+  verge: { x1: 41, z0: -12.8, z1: -12.2 },
+  walkway: { x1: 41, z0: -15.25, z1: -12.8 },
+}
+// 5 knockable bollards between the asphalt and the Red Road
+export const BOLLARDS = { x: 17.6, z0: -15.25, z1: -8.75, count: 5, r: 0.13, h: 0.85 }
+
+// Deep-green lawn blocks
+export const LAWNS = [
+  { x0: GROUND.x0, x1: -14.5, z0: -6.75, z1: GROUND.z1 }, // bottom-left, west of the secondary road
+  { x0: 15.5, x1: GROUND.x1, z0: -6.75, z1: GROUND.z1 }, // bottom-right, south of the Red Road
+  { x0: 15.5, x1: GROUND.x1, z0: GROUND.z0, z1: -41 }, // top-right, north of the Upper East Road
+]
+
+// Hostel plot: room + paths + golf-cart pad (east of the room, beside the main road)
+export const PARKING_PAD_POS = { x: 4.6, z: 6.2, size: 2.6 }
+export const DOOR_X = 0.497 // both doorways' centre line
+
+// COS Market (landmarks/COSMarket.jsx): a red-brick arcade on a ring around a centre to the
+// North-West, its curved face looking South / South-East over a tiled plaza
+export const COS = {
+  centre: { x: -16, z: -58 },
+  r: 32, // shop-front line — a long, gentle curve that bends north at its east end
+  a0: (58 * Math.PI) / 180, // east end (angle from +X toward +Z)
+  a1: (125 * Math.PI) / 180, // west end
+  plazaR: 38.5, // tiled plaza reaches this radius
+  lawn: { x0: -34, x1: -10, z0: -19.4, z1: -16.2 }, // framed lawn with the COS MARKET label
+}
+
+// Thapar Skywalk (landmarks/Skywalk.jsx): west ramp → raised span → east ramp, along X
+export const SKYWALK = { x0: 16, rampL: 9.5, deckL: 9, zc: -24, topW: 7, footW: 4.6, h: 2.8 }
