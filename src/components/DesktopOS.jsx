@@ -159,7 +159,7 @@ export default function DesktopOS() {
       style={{
         width: '100%',
         height: '100%',
-        backgroundImage: 'url("/wallpaper.jpg")',
+        backgroundImage: 'url("/desktop%20wallpaper.jpeg")',
         backgroundColor: WALLPAPER_GREY,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
@@ -168,7 +168,7 @@ export default function DesktopOS() {
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        fontFamily: '"Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif',
         color: '#ffffff',
         overflow: 'hidden',
         cursor: 'default',

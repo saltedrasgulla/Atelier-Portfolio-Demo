@@ -11,7 +11,7 @@ const RETURN_SPEED = 4
 const RETURN_EPS = 0.005
 
 // World transitions (room ↔ outside diorama, MULTIVERSE_PLAN.md Phase 1)
-const INTERIOR_FOV = 45
+const INTERIOR_FOV = 56
 const OUTSIDE_FOV = 32 // telephoto, Bruno-style diorama look
 // Outside: Bruno-style follow camera on the golf cart (Phase 2). Diagonal diorama offset
 // [13, 13, 13] from the look-at, i.e. this direction × the follow distance (wheel: 10 → 28)

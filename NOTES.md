@@ -12,7 +12,7 @@ A running handover log so any Claude session (or any machine) can pick up exactl
 - **Rough first pass, refine later.** Get each feature working quickly; Vibhu will polish everything repeatedly later. Don't over-polish unasked — suggest polish ideas instead.
 - **Small, isolated, easy-to-revert steps.** Vibhu tests in the browser and reverts freely when something doesn't feel right ("undo these changes, hate them"). Never mix unrelated changes in one step.
 - **Vibhu chooses the commit messages** (short, e.g. `esc key`, `dialogue box structure`) and asks for commits explicitly. Don't commit or push unasked.
-- **Aesthetic:** warm, handmade, "lived-in room" (beige walls, wood, cream paper, navy book, hand-drawn fonts, cat wallpaper, keycap ESC). Avoid generic "slick web app" glassmorphism unless asked — Vibhu called the current dialogue box "so Claude coded".
+- **Aesthetic:** warm, handmade, "lived-in room" (beige walls, wood, cream paper, navy book, hand-drawn fonts, keycap ESC). Avoid generic "slick web app" glassmorphism unless asked — Vibhu called the current dialogue box "so Claude coded".
 - Run `npm run build` (and `npx eslint <changed files>`) after every change.
 
 ---
@@ -166,7 +166,7 @@ Henry-Heffernan-style 3D zoom into the monitor (no 2D modal).
 - Interactive meshes that stop propagation (switches, book) still act while focused and don't exit — known/accepted.
 
 ### Desktop OS — `src/components/DesktopOS.jsx`
-Wallpaper (cat), **Something** (was Papers; store key still `papers`) / Photos icons, a simple window showing **"Coming soon"** in Amatic SC (title from `WINDOW_TITLES`), taskbar with a **live IST clock** (`IstClock`: device clock → `Asia/Kolkata` via `Intl.DateTimeFormat`, 24 h `HH:MM IST`, checked every second, re-renders only when the minute changes — correct for visitors in any timezone, no network call). Open window is shared via the store (`desktopActiveWindow`). Icon/window/taskbar clicks stop DOM propagation.
+Wallpaper (`public/desktop wallpaper.jpeg` — fantasy landscape, two figures + red moons, since 2026-12-23; was the cat `wallpaper.jpg`), **Something** (was Papers; store key still `papers`) / Photos icons, a simple window showing **"Coming soon"** in Amatic SC (title from `WINDOW_TITLES`), taskbar with a **live IST clock** (`IstClock`: device clock → `Asia/Kolkata` via `Intl.DateTimeFormat`, 24 h `HH:MM IST`, checked every second, re-renders only when the minute changes — correct for visitors in any timezone, no network call). Open window is shared via the store (`desktopActiveWindow`). Icon/window/taskbar clicks stop DOM propagation.
 
 ### Dialogue & status box — `src/components/DialogueBox.jsx` + `src/data/dialogues.js`
 Starts **minimised** (`collapsed` initial `true`, 2026-12-02); the unread dot on the tab shows when there are lines to read.
@@ -175,7 +175,7 @@ Top-right, flush against the sidebar (`right: 72px`), above modals (`zIndex 1100
 - **Bottom line:** hover hint `{ tag, text }` from `HOVER_HINTS`, default "Hover over objects in the room to inspect."
 - Collapse tab slides the panel under the sidebar; pulsing dot if new banter arrives while collapsed.
 - Store: `hoverHint`, `setHoverHint`, `clearHoverHint(hint)` (only clears if that hint is still showing — prevents stuck/wiped hints), `dialogueQueue`, `currentDialogueIndex`, `dialogueSeq`, `triggerDialogue(key)` (won't restart the same sequence mid-play), `nextDialogue()`.
-- **All lines/hints/colours are in `src/data/dialogues.js`** — edit there. Sequences: `intro` (1.2 s after load), `book`, `switchboard`, `monitor`, `balcony`.
+- **All lines/hints/colours are in `src/data/dialogues.js`** — edit there. Sequences: `intro` (1.2 s after START on the boot screen), `book`, `switchboard`, `monitor`, `balcony`.
 - **Look (current):** game "achievement card" style from a reference Vibhu liked — solid dark card (`rgba(30,26,34,.96)`, square corners, no blur), speaker name as a big Amatic SC title in the speaker colour (Mr. Koal lime `#cdea8a`, Leo `#7c9cff`), line text in Nunito, `✓ n/N` counter on the right (✓ lights up when the exchange is done), and a 3 px **progress line on the top edge anchored right that grows leftward** as the exchange plays (full when the last line finishes typing). One line shown at a time. Text is left-aligned.
 - Previous look (dark glass + JetBrains Mono) was felt to be too generic/"Claude coded".
 
@@ -227,6 +227,16 @@ Electrical (`taskLightOn`, `isFairyLightsOn`), book (`isBookOpen`), camera state
 - Google Fonts in `index.html`: Amatic SC 400/700, Khand 400/700 (portfolio names/titles; 700 = sidebar name), IBM Plex Serif 400/600/700 (portfolio window body), JetBrains Mono 400/600 (unused), Nunito 600/700 (dialogue card).
 - Self-hosted: `public/fonts/AmaticSC-Bold.ttf` / `-Regular.ttf` (used by the shelf-book spine). **Don't overwrite these** (one session accidentally did and restored from git).
 
+### Boot sequence — `BootOverlay.jsx` + `SceneReadyProbe.jsx` + `#pre-boot` in `index.html` (2026-12-23)
+Two black full-screen stages over the canvas (Vibhu asked for it explicitly this time — the earlier intro attempts are in Tried & rejected).
+- **`#pre-boot`** (inline style in `index.html`, html/body/#root `#060608`): black screen + blinking cursor before JS loads; BootOverlay removes it on mount, same spot so there is no jump.
+- **Screen 1 — typing loader:** JetBrains Mono lines typed one after another (`LINES` at the top of `BootOverlay.jsx`), then **ALL SYSTEMS READY.** only once the scene is ready *and* at least 2.2 s have passed; 450 ms hold, 350 ms fade. Progress bar + % written straight to the DOM from rAF (no re-renders): eases toward 92 % on its own, follows `useProgress` but holds at ≤ 97 % until ready, then 100 %.
+- **Readiness** (`useWorldStore`: `isSceneReady`, `bootParts`, `markBootPart`, `setSceneReady`): `<BootMark id="roomPhysics"/>` and `id="exteriorPhysics"` inside each `<Physics>` mark Rapier as mounted; `<SceneReadyProbe/>` (in the Canvas) waits for `useProgress` idle + all `BOOT_PARTS` + 5 rendered frames. 15 s safety net forces ready. Exterior shaders still compile on first exit (that world is hidden while IN_ROOM).
+- **Screen 2 — START:** eyebrow "EE 305 · SALTED RASGULLA", Amatic SC START button (1 px rgba(255,255,255,.28) border, hover inverts), "PRESS ENTER". Click / Enter → `bootStage` `LOADING → READY → STARTED`, 800 ms fade (pointer-events off at once), then unmount. The same gesture unlocks RoomBGM (YouTube) — there is no Web Audio context.
+- **Shortcuts blocked until STARTED:** a `document` capture-phase keydown/keyup listener stops propagation (all app shortcuts listen on `window`); RoomBGM’s window-capture unlock still sees the key. The intro banter in `DialogueBox` waits for `bootStage === "STARTED"`.
+- **S = skip (dev only for now):** pressing **S** at any boot stage jumps straight into the room (no fade, no waiting for readiness), with a faint "S · SKIP" hint bottom-right. Gated by `SKIP_ENABLED = import.meta.env.DEV` in `BootOverlay.jsx`, so it works in `npm run dev` but not on the live site; set it to `true` to give it to everyone. Typing runs at `TYPE_SPEED = 1.75`× the original pace.
+- Headless (swiftshader) took ~14 s to reach START because the slow software renderer starves the typing timers; a real GPU should be ~3 s.
+
 ---
 
 ## Performance rules (the room is ~10% built — keep it light)
@@ -277,6 +287,7 @@ ROOM` floating in front (Vibhu dropped the `CLICK OR PRESS ENTER` subhead) in dr
 | Round half-cylinder book spine | Too curved → now a shallow arc. |
 | Paper-note / torn-notebook style dialogue box | Built and reverted — Vibhu preferred the dark box. |
 | Little Pumpkin font | Licence concern → Gaegu Bold, then temporarily Amatic SC. |
+| Golf cart rebuilt as the 6-seater EVYO shuttle (2026-12-23): procedural model from Vibhu’s photos + Rapier `DynamicRayCastVehicleController` (suspension, free rotation, stabiliser, flip recovery), H horn, swinging grab handles, contact shadow, skid marks, boost zoom | Vibhu disliked it — fully reverted to `601cb13` (the old cart). Don’t redo without asking |
 
 ---
 
@@ -359,3 +370,8 @@ Short-term ideas offered: left-align the text (Vite's default `text-align: cente
 | 2026-12-23 | *(uncommitted)* | **Almirah turned 90°**: back against the Entrance Wall (z 2.795 → 3.395, x 1.765 → 2.665), doors face the bed foot. Built in a local frame in `Almirah.jsx` + one rotated group; `furnitureConfig.js` footprint updated (colliders follow), bed kept exactly where it was (`BED_FOOT_Z`). Doors now open only as far as the ~30 cm gap to the bed allows (≈ 38°, computed from the gap — moving the bed away opens them wider, max 88°) |
 | 2026-12-23 | *(uncommitted)* | **Bed slid into the Window-Wall corner** (z 0.005 → 2.005, was 0.495 → 2.495) so the turned almirah doors open the full 88° (bed foot ~79 cm from the door fronts; the angle cap in `Almirah.jsx` still auto-limits if the bed ever moves closer). Verified headless: both doors open, clear of the bed |
 | 2026-12-23 | *(uncommitted)* | **Books: ← / → arrow keys turn pages** (all three books, after the PIN for Book 1); How to Explore list updated. Verified headless |
+| 2026-12-23 | *(uncommitted)* | EVYO 6-seater cart + raycast-vehicle physics built, then **reverted** at Vibhu’s request (see Tried & rejected) |
+| 2026-12-23 | *(uncommitted)* | **Boot sequence**: black `#pre-boot` in `index.html` → typing LARP loader with progress bar (waits for assets + both Rapier worlds + 5 frames, min 2.2 s) → black START screen (click / Enter) → 800 ms fade into the room. Shortcuts blocked until START; intro banter waits for START. New `BootOverlay.jsx`, `SceneReadyProbe.jsx`, boot state in `useWorldStore`. Verified headless |
+| 2026-12-23 | *(uncommitted)* | Boot: typing 1.75× faster (`TYPE_SPEED`), EE 308 → **EE 305** to match the door, **S skips the boot** straight into the room (dev builds only, `SKIP_ENABLED`). Verified headless |
+| 2026-12-23 | *(uncommitted)* | **Default room view zoomed out**: same position / angle, fov 45 → **56** (`App.jsx` + CameraRig `INTERIOR_FOV`). Dollying the camera back 1.3× was tried first, but from outside the 4th wall the almirah fills the left of the frame, so the FOV was widened instead. Both doors now fully in frame |
+| 2026-12-23 | *(uncommitted)* | **Monitor desktop wallpaper changed** to Vibhu's `public/desktop wallpaper.jpeg` (`DesktopOS.jsx`); old `wallpaper.jpg` left in `public/` |

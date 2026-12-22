@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useElectricalStore } from '../store/useElectricalStore'
+import { useWorldStore } from '../store/useWorldStore'
 import { SPEAKERS, DEFAULT_HINT } from '../data/dialogues'
 
 const TYPE_MS = 22 // typewriter speed per character
@@ -59,11 +60,13 @@ export default function DialogueBox() {
 
   const accent = line ? (SPEAKERS[line.speaker]?.color ?? '#ffffff') : MUTED
 
-  // Intro banter once, shortly after load
+  // Intro banter once, shortly after the visitor presses START on the boot screen
+  const started = useWorldStore((s) => s.bootStage === 'STARTED')
   useEffect(() => {
+    if (!started) return
     const t = setTimeout(() => triggerDialogue('intro'), INTRO_DELAY_MS)
     return () => clearTimeout(t)
-  }, [triggerDialogue])
+  }, [started, triggerDialogue])
 
   // Type the current line
   useEffect(() => {

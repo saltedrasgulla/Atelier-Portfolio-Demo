@@ -20,6 +20,8 @@ import ContactLinks from './components/ContactLinks'
 import ControlsList from './components/ControlsList'
 import WorldControls from './components/WorldControls'
 import OrbitDragGuard from './components/OrbitDragGuard'
+import BootOverlay from './components/BootOverlay'
+import SceneReadyProbe, { BootMark } from './components/SceneReadyProbe'
 import RoomExteriorShell from './components/RoomExteriorShell'
 import GardenWorld from './components/GardenWorld'
 import GolfCart from './components/GolfCart'
@@ -102,12 +104,15 @@ export default function App() {
       {/* Outside: bottom-left driving keys hint */}
       <DriveHud />
 
+      {/* Black boot sequence: typing loader → START → fades out to reveal the room */}
+      <BootOverlay />
+
       <Canvas
         // 1. Desk mid-frame, EE 305 door (with its sign + handle) on the left, balcony door on the
         //    right; slightly raised so it looks down onto the desk top. Vibhu's pick (2026-12-02),
         //    Back to the pre-multiverse orbit view (2026-12-23); the 4th wall faces into the room
         //    only, so it's see-through from here.
-        camera={{ position: [2.75, 1.68, 1.86], fov: 45 }}
+        camera={{ position: [2.75, 1.68, 1.86], fov: 56 }}
         gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
         // Performance: cap pixel ratio at 1.5x (default goes up to 2x = up to 4x the pixels on
         // hi-DPI screens), and let <AdaptiveDpr> drop to 60% of that while the camera moves
@@ -139,6 +144,7 @@ export default function App() {
             <Physics gravity={[0, -18, 0]} paused={worldMode === 'IN_ROOM'}>
               <GardenWorld />
               <GolfCart blocked={anyModalOpen} />
+              <BootMark id="exteriorPhysics" />
             </Physics>
           </Suspense>
         </group>
@@ -148,8 +154,12 @@ export default function App() {
           <Physics gravity={[0, -9.81, 0]}>
             <RoomColliders />
             <PhysicsLetters />
+            <BootMark id="roomPhysics" />
           </Physics>
         </Suspense>
+
+        {/* Boot screen waits on this: loaders done + physics mounted + 5 settled frames */}
+        <SceneReadyProbe />
 
         {/* Orbit Controls */}
         {/* Lowers resolution while the camera is moving, restores it when still */}

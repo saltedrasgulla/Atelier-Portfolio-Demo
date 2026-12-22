@@ -25,7 +25,23 @@ export const cartTelemetry = {
   ready: false, // true once the cart's rigid body exists
 }
 
+// Suspense trees that must have mounted before the scene counts as ready (see SceneReadyProbe)
+export const BOOT_PARTS = ['roomPhysics', 'exteriorPhysics']
+
 export const useWorldStore = create((set, get) => ({
+  // Boot sequence (BootOverlay): typing loader → START screen → room. Every keyboard shortcut
+  // is held back by BootOverlay until 'STARTED'.
+  bootStage: 'LOADING', // 'LOADING' | 'READY' | 'STARTED'
+  isSceneReady: false, // assets loaded + physics mounted + a few frames rendered
+  bootParts: {}, // BOOT_PARTS ids that have mounted
+  markBootPart: (id) => {
+    if (!get().bootParts[id]) set((s) => ({ bootParts: { ...s.bootParts, [id]: true } }))
+  },
+  setSceneReady: () => {
+    if (!get().isSceneReady) set({ isSceneReady: true })
+  },
+  setBootStage: (stage) => set({ bootStage: stage }),
+
   worldMode: 'IN_ROOM', // 'IN_ROOM' | 'TRANSITIONING' | 'OUTSIDE_ROOM'
   transitionTo: null, // destination mode while TRANSITIONING
   openDoors: { entrance: false, balcony: false },

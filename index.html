@@ -9,8 +9,21 @@
     <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@400;700&family=IBM+Plex+Serif:wght@400;600;700&family=JetBrains+Mono:wght@400;600&family=Nunito:wght@600;700&family=Khand:wght@400;700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Vibhu Gupta</title>
+    <!-- Black from the very first paint (before any JS / CSS bundle loads), and a static
+         blinking cursor where the boot loader's first line will start (BootOverlay removes it) -->
+    <style>
+      html, body, #root { background-color: #060608; margin: 0; overflow: hidden; }
+      #pre-boot { position: fixed; inset: 0; z-index: 10000; background: #060608; }
+      #pre-boot span {
+        position: absolute; left: calc(50% - min(310px, 43vw)); top: calc(50% - 118px);
+        width: 8px; height: 14px; margin-top: 5px; background: #ffffff;
+        animation: preBootBlink 1s steps(1) infinite;
+      }
+      @keyframes preBootBlink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+    </style>
   </head>
   <body>
+    <div id="pre-boot"><span></span></div>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
