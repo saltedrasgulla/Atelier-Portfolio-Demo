@@ -10,7 +10,7 @@ import { useElectricalStore } from '../store/useElectricalStore'
 
 const LENGTH = 1.0
 const Y = 2.9 - 0.45 // 45 cm below the 2.90 m ceiling
-const Z = 1.3 // above the bed (bed z 0.495 → 2.495), a bit towards the window, as in the photo
+const Z = 1.3 // above the bed (bed z 0.005 → 2.005 since 2026-12-23), as in the photo
 const WALL_X = 2.67
 
 const COOL_WHITE = '#eef4ff'

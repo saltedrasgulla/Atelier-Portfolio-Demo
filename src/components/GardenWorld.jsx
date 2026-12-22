@@ -1,7 +1,10 @@
-import { RigidBody, CuboidCollider } from '@react-three/rapier'
+import { createRef, useEffect, useMemo } from 'react'
+import { RigidBody, CuboidCollider, CylinderCollider } from '@react-three/rapier'
+import * as THREE from 'three'
 import { useWorldStore, PARKING_PAD } from '../store/useWorldStore'
 import { Y, GROUND, LAWNS, ROADS, DOOR_X } from '../data/campusLayout'
 import CampusRoad from './CampusRoad'
+import CampusFoliage from './CampusFoliage'
 import Bollards from './Bollards'
 import COSMarket from './landmarks/COSMarket'
 import Skywalk from './landmarks/Skywalk'
@@ -32,6 +35,66 @@ const GC = { x: (GROUND.x0 + GROUND.x1) / 2, z: (GROUND.z0 + GROUND.z1) / 2 }
 const POD = { x0: -0.075, x1: 2.825, z0: -0.1, z1: 3.63, h: 3.3 }
 const WALL_INSET = 1 // perimeter walls this far inside the ground's edge
 const WALL_H = 3
+
+const CONE_H = 0.56
+const CONE_R = 0.2
+const CONE_SPOTS = [
+  [16.2, -7.2],
+  [17.6, -7.4],
+  [19.0, -7.1],
+  [20.6, -7.5],
+  [22.8, -7.3],
+  [16.6, -5.5],
+  [18.4, -5.2],
+].map(([x, z]) => [x, Y.road + CONE_H / 2 + 0.002, z])
+
+function TrafficCones() {
+  const bodies = useMemo(() => CONE_SPOTS.map(() => createRef()), [])
+  const assets = useMemo(
+    () => ({
+      baseGeo: new THREE.BoxGeometry(0.42, 0.05, 0.42),
+      coneGeo: new THREE.CylinderGeometry(0.055, CONE_R, CONE_H - 0.05, 10),
+      stripeGeo: new THREE.CylinderGeometry(0.11, 0.145, 0.12, 10),
+      baseMat: new THREE.MeshStandardMaterial({ color: '#2b2d32', roughness: 0.85, flatShading: true }),
+      coneMat: new THREE.MeshStandardMaterial({ color: '#ef5d28', roughness: 0.65, flatShading: true }),
+      stripeMat: new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.55, flatShading: true }),
+    }),
+    []
+  )
+  useEffect(
+    () => () => {
+      assets.baseGeo.dispose()
+      assets.coneGeo.dispose()
+      assets.stripeGeo.dispose()
+      assets.baseMat.dispose()
+      assets.coneMat.dispose()
+      assets.stripeMat.dispose()
+    },
+    [assets]
+  )
+
+  const resetSeq = useWorldStore((s) => s.cartResetSeq)
+  useEffect(() => {
+    bodies.forEach((ref, i) => {
+      const rb = ref.current
+      if (!rb) return
+      const [px, py, pz] = CONE_SPOTS[i]
+      rb.setTranslation({ x: px, y: py, z: pz }, true)
+      rb.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true)
+      rb.setLinvel({ x: 0, y: 0, z: 0 }, true)
+      rb.setAngvel({ x: 0, y: 0, z: 0 }, true)
+    })
+  }, [resetSeq, bodies])
+
+  return CONE_SPOTS.map((p, i) => (
+    <RigidBody key={i} ref={bodies[i]} type="dynamic" colliders={false} position={p} linearDamping={0.45} angularDamping={0.6}>
+      <CylinderCollider args={[CONE_H / 2, CONE_R]} density={8} friction={0.6} restitution={0.25} />
+      <mesh geometry={assets.baseGeo} material={assets.baseMat} position={[0, -CONE_H / 2 + 0.025, 0]} />
+      <mesh geometry={assets.coneGeo} material={assets.coneMat} position={[0, 0.025, 0]} />
+      <mesh geometry={assets.stripeGeo} material={assets.stripeMat} position={[0, 0.04, 0]} />
+    </RigidBody>
+  ))
+}
 
 const flat = [-Math.PI / 2, 0, 0]
 function Rect({ x0, x1, z0, z1, y, color }) {
@@ -98,9 +161,11 @@ export default function GardenWorld() {
       {/* Driveway apron: pad → main N–S road */}
       <Rect x0={pad.x + half} x1={ROADS.mainNS.x0} z0={pad.z - half} z1={pad.z + half} y={Y.road} color={ASPHALT} />
 
-      {/* Roads + Red Road strip, bollards, landmarks */}
+      {/* Roads + Red Road strip, foliage, bollards, traffic cones, landmarks */}
       <CampusRoad />
+      <CampusFoliage />
       <Bollards />
+      <TrafficCones />
       <COSMarket />
       <Skywalk />
 

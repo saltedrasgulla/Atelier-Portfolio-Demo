@@ -1,4 +1,5 @@
-/* Almirah (wardrobe) in the corner of the wall opposite the desk and the Entrance Wall.
+/* Almirah (wardrobe) in the corner of the wall opposite the desk and the Entrance Wall, back
+   against the Entrance Wall, doors facing the bed's foot.
    Vibhu's sketch: 90 wide × 60 deep × 211 tall, 20 mm doors, round pulls 1 m below the top.
    Three parts: the carcass (hollow, wood back board + hanging rod) and two hinged doors with
    the photo's irregular vertical grooves. Click a door to swing it open / shut. */
@@ -8,10 +9,18 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { HOVER_HINTS } from '../data/dialogues'
-import { ALMIRAH } from './furnitureConfig'
+import { ALMIRAH, BED } from './furnitureConfig'
 import { makeWoodTexture } from './woodTexture'
 
-const { w, h, doorT, plinthH, x0, x1, z0, z1 } = ALMIRAH
+const { w, d, h, doorT, plinthH } = ALMIRAH
+// Built in a local frame — back board at x = 0, door fronts at x = -d (doors face local -X),
+// width centred on z = 0 — then turned -90° about Y so the doors face world -Z (towards the
+// bed's foot) and the back sits against the Entrance Wall (see <Almirah> below)
+const x0 = -d
+const x1 = 0
+const z0 = -w / 2
+const z1 = w / 2
+const PLACE = { position: [(ALMIRAH.x0 + ALMIRAH.x1) / 2, 0, ALMIRAH.z1], rotation: [0, -Math.PI / 2, 0] }
 const BOARD = 0.018 // carcass board thickness
 const XB = x0 + doorT // carcass front (doors sit in front of it)
 const ZMID = (z0 + z1) / 2
@@ -22,7 +31,10 @@ const DOOR_Y0 = plinthH + 0.003
 const DOOR_H = h - 0.003 - DOOR_Y0
 const DOOR_W = (w - 2 * EDGE_GAP - MID_GAP) / 2
 const HANDLE_Y = h - 1.0 - DOOR_Y0 // door-local; 1 m below the top (sketch)
-const OPEN_ANGLE = THREE.MathUtils.degToRad(88) // left door would hit the bed past 90°
+// The doors swing towards the bed's foot: open 88°, or less if the bed is ever moved closer
+// (keeps 1.5 cm between the door edge and the bed). Bed foot is ~79 cm away now → full 88°.
+const BED_GAP = ALMIRAH.z0 - BED.z1
+const OPEN_ANGLE = Math.min(THREE.MathUtils.degToRad(88), Math.asin(THREE.MathUtils.clamp((BED_GAP - 0.015) / DOOR_W, 0, 1)))
 const DOOR_SPEED = 3.5
 
 // Groove positions across each door, fraction from its left edge as seen from the room (photo)
@@ -140,7 +152,7 @@ export default function Almirah() {
   const inZ0 = z0 + BOARD
   const inZ1 = z1 - BOARD
   return (
-    <group>
+    <group {...PLACE}>
       {/* ---------- Carcass ---------- */}
       <Box a={[XB, 0, z0]} b={[x1, h, inZ0]} material={mats.body} castShadow receiveShadow />
       <Box a={[XB, 0, inZ1]} b={[x1, h, z1]} material={mats.body} castShadow receiveShadow />

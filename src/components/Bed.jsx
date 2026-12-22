@@ -1,4 +1,4 @@
-/* Single bed along the wall opposite the desk, foot against the almirah (Vibhu's sketch):
+/* Single bed along the wall opposite the desk, head in the Window-Wall corner, foot ~79 cm from the almirah doors (was against the almirah; Vibhu's sketch):
    two parts — the base (200 × 90 laminate box on a plinth 3 cm smaller on every side)
    and the mattress on top. */
 

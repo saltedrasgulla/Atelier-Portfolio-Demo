@@ -5,8 +5,7 @@
    - The signature pale-concrete ribs: one per pier, rising up its face and sweeping forward
      to hold the overhanging canopy (ExtrudeGeometry of a curved 2D shape).
    - Roof: pink-terracotta deck over the shops, grey concrete canopy rim with skylight cutouts.
-   - South of it, the framed deep-green lawn (low concrete seating wall) with COS MARKET.
-   Fixed colliders on the shop fronts / piers / benches / lawn wall; the plaza is drivable
+   Fixed colliders on the shop fronts / piers / benches; the plaza is drivable
    (reached by the asphalt spur off the main E–W road). Layout: src/data/campusLayout.js. */
 
 import { Suspense, useEffect, useMemo } from 'react'
@@ -14,8 +13,10 @@ import * as THREE from 'three'
 import { Text } from '@react-three/drei'
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
 import { COS, Y } from '../../data/campusLayout'
+import { useWorldStore } from '../../store/useWorldStore'
 
 const FONT = '/fonts/YanoneKaffeesatz-Bold.ttf'
+
 const { centre: C, r: R, a0: A0, a1: A1 } = COS
 const BAYS = 8
 const STEP = (A1 - A0) / BAYS
@@ -28,7 +29,14 @@ const CANOPY = { r1: R + 3.5, y0: 4.25, t: 0.32 }
 const DECK = { y0: 4.2, t: 0.3 }
 const SIGN_PIERS = [2, 4, 6]
 const BENCH_BAYS = [1, 3, 5, 7]
-const WALL = { t: 0.35, h: 0.45 } // lawn seating wall
+const KIOSK_R = R + 3.8
+const KIOSK_PAD = { depth: 1.9, width: 2.5, line: 0.08 }
+const KIOSKS = [
+  { bay: 5, id: 'CONTACT' },
+  { bay: 4, id: 'SPOTIFY' },
+  { bay: 3, id: 'DIARY' },
+  { bay: 2, id: 'SHOW LOVE' },
+]
 
 const polar = (r, a, y = 0) => [C.x + r * Math.cos(a), y, C.z + r * Math.sin(a)]
 const chord = (r, half) => 2 * r * Math.sin(half)
@@ -115,19 +123,21 @@ function RCollider({ r0, r1, a, w, y0, y1 }) {
 }
 
 export default function COSMarket() {
+  const activeZone = useWorldStore((s) => s.activeCampusZone)
+  const setActiveCampusZone = useWorldStore((s) => s.setActiveCampusZone)
+  const clearActiveCampusZone = useWorldStore((s) => s.clearActiveCampusZone)
+  const isCart = (e) => e.other.rigidBodyObject?.name === 'golfCart'
   const geo = useMemo(() => {
     const holes = Array.from({ length: BAYS }, (_, i) => {
       const am = A0 + STEP * (i + 0.5)
       const half = 0.55 / (R + 2)
       return { r0: R + 1.4, r1: R + 2.4, a0: am - half, a1: am + half }
     })
-    const lawn = COS.lawn
     return {
       deck: ringSlab(R_IN, R - 0.2, A0 - 0.03, A1 + 0.03, DECK.y0, DECK.t),
       canopy: ringSlab(R - 0.2, CANOPY.r1, A0 - 0.03, A1 + 0.03, CANOPY.y0, CANOPY.t, holes),
       rib: ribGeometry(),
       plaza: new THREE.RingGeometry(R - SHOP_D, COS.plazaR, 64, 1, -A1 - 0.06, A1 - A0 + 0.12),
-      lawn,
     }
   }, [])
   const mats = useMemo(
@@ -142,8 +152,20 @@ export default function COSMarket() {
       signRim: new THREE.MeshStandardMaterial({ color: '#7d1f1a', roughness: 0.6 }),
       signFace: new THREE.MeshStandardMaterial({ color: '#fff4d8', emissive: '#ffe3a8', emissiveIntensity: 0.9, roughness: 0.4 }),
       plaza: new THREE.MeshStandardMaterial({ map: tileTexture(), roughness: 0.95 }),
-      lawn: new THREE.MeshStandardMaterial({ color: '#1ca84d', roughness: 1 }),
       wall: new THREE.MeshStandardMaterial({ color: '#d3d3cd', roughness: 0.9, flatShading: true }),
+      kioskPad: new THREE.MeshStandardMaterial({ color: '#2b2f36', roughness: 0.92 }),
+      kioskBorderIdle: new THREE.MeshStandardMaterial({
+        color: '#f4efe4',
+        emissive: '#ffe7a8',
+        emissiveIntensity: 0.18,
+        roughness: 0.85,
+      }),
+      kioskBorderActive: new THREE.MeshStandardMaterial({
+        color: '#fff6d6',
+        emissive: '#ffe7a8',
+        emissiveIntensity: 0.95,
+        roughness: 0.6,
+      }),
     }),
     []
   )
@@ -159,17 +181,6 @@ export default function COSMarket() {
   const piers = Array.from({ length: BAYS + 1 }, (_, i) => A0 + STEP * i)
   const bays = Array.from({ length: BAYS }, (_, i) => A0 + STEP * (i + 0.5))
   const half = STEP / 2
-  const { lawn } = geo
-  const lawnW = lawn.x1 - lawn.x0
-  const lawnD = lawn.z1 - lawn.z0
-  const lawnC = [(lawn.x0 + lawn.x1) / 2, (lawn.z0 + lawn.z1) / 2]
-  const walls = [
-    // [cx, cz, sx, sz]
-    [lawnC[0], lawn.z0 + WALL.t / 2, lawnW, WALL.t],
-    [lawnC[0], lawn.z1 - WALL.t / 2, lawnW, WALL.t],
-    [lawn.x0 + WALL.t / 2, lawnC[1], WALL.t, lawnD],
-    [lawn.x1 - WALL.t / 2, lawnC[1], WALL.t, lawnD],
-  ]
 
   return (
     <group>
@@ -224,31 +235,46 @@ export default function COSMarket() {
       <mesh geometry={geo.deck} material={mats.deck} />
       <mesh geometry={geo.canopy} material={mats.canopy} />
 
-      {/* ---- Framed lawn + label ---- */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[lawnC[0], Y.lawn, lawnC[1]]} material={mats.lawn}>
-        <planeGeometry args={[lawnW, lawnD]} />
-      </mesh>
-      {walls.map(([cx, cz, sx, sz], i) => (
-        <mesh key={i} position={[cx, Y.ground + WALL.h / 2, cz]} material={mats.wall}>
-          <boxGeometry args={[sx, WALL.h, sz]} />
-        </mesh>
-      ))}
-      <Suspense fallback={null}>
-        <Text
-          font={FONT}
-          fontSize={1.9}
-          letterSpacing={0.08}
-          color="#ffffff"
-          anchorX="right"
-          anchorY="middle"
-          rotation={[-Math.PI / 2, 0, 0]}
-          position={[lawn.x1 - 1.0, Y.lawn + 0.004, lawnC[1]]}
-        >
-          COS MARKET
-        </Text>
-      </Suspense>
+      {/* ---- Drive-up COS Market kiosk pads ---- */}
+      {KIOSKS.map(({ bay, id }) => {
+        const a = bays[bay]
+        const active = activeZone === id
+        const borderMat = active ? mats.kioskBorderActive : mats.kioskBorderIdle
+        const { depth, width, line } = KIOSK_PAD
+        return (
+          <group key={id} position={polar(KIOSK_R, a, Y.paving + 0.004)} rotation={[0, -a, 0]}>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} material={mats.kioskPad}>
+              <planeGeometry args={[depth, width]} />
+            </mesh>
+            {[
+              [depth / 2 - line / 2, 0, line, width],
+              [-depth / 2 + line / 2, 0, line, width],
+              [0, width / 2 - line / 2, depth, line],
+              [0, -width / 2 + line / 2, depth, line],
+            ].map(([lx, lz, sx, sz], bi) => (
+              <mesh key={bi} rotation={[-Math.PI / 2, 0, 0]} position={[lx, 0.002, lz]} material={borderMat}>
+                <planeGeometry args={[sx, sz]} />
+              </mesh>
+            ))}
+            <Suspense fallback={null}>
+              <Text
+                font={FONT}
+                fontSize={0.44}
+                letterSpacing={0.08}
+                color={active ? '#ffe7a8' : '#ffffff'}
+                anchorX="center"
+                anchorY="middle"
+                rotation={[-Math.PI / 2, 0, Math.PI / 2]}
+                position={[0, 0.004, 0]}
+              >
+                {id}
+              </Text>
+            </Suspense>
+          </group>
+        )
+      })}
 
-      {/* ---- Fixed colliders: shop fronts, piers (+ rib feet), benches, lawn wall ---- */}
+      {/* ---- Fixed colliders: shop fronts, piers (+ rib feet), benches, kiosk sensors ---- */}
       <RigidBody type="fixed" colliders={false}>
         {bays.map((a, i) => (
           <RCollider key={i} r0={R_IN} r1={R} a={a} w={chord(R, half)} y0={0} y1={H} />
@@ -259,9 +285,20 @@ export default function COSMarket() {
         {BENCH_BAYS.map((i) => (
           <RCollider key={i} r0={R + 0.55} r1={R + 1.1} a={bays[i]} w={2.0} y0={0} y1={0.46} />
         ))}
-        {walls.map(([cx, cz, sx, sz], i) => (
-          <CuboidCollider key={i} args={[sx / 2, WALL.h / 2, sz / 2]} position={[cx, Y.ground + WALL.h / 2, cz]} />
-        ))}
+        {KIOSKS.map(({ bay, id }) => {
+          const a = bays[bay]
+          return (
+            <CuboidCollider
+              key={id}
+              sensor
+              args={[KIOSK_PAD.depth / 2, 0.6, KIOSK_PAD.width / 2]}
+              position={polar(KIOSK_R, a, 0.6)}
+              rotation={[0, -a, 0]}
+              onIntersectionEnter={(e) => isCart(e) && setActiveCampusZone(id)}
+              onIntersectionExit={(e) => isCart(e) && clearActiveCampusZone(id)}
+            />
+          )
+        })}
       </RigidBody>
     </group>
   )

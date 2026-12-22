@@ -26,7 +26,7 @@ From Vibhu's top-down map *multiverse (tiet)* (2026-12-14): **-Z = North** (top 
 | Bollards (5, knockable) | x 17.6, z -15.25 → -8.75, r 0.13, h 0.85 (`Bollards.jsx`) — stand back up on every cart reset |
 | East arm strip (from x 18.2) | Red Road `#d65a62` z -12.2 → -8.75 to the east edge (dashed centre); brown verge z -12.8 → -12.2 and cream walkway `#efe0b0` z -15.25 → -12.8, both to x 41 |
 | Deep-green lawns `#1ca84d` | bottom-left x -55 → -14.5, z -6.75 → 45; bottom-right x 15.5 → 65, z -6.75 → 45; top-right x 15.5 → 65, z -75 → -41 |
-| **COS Market** (NW) | ring centre (-16, -58), shop fronts at r 32, angles 58° (east end ≈ (1, -31)) → 125° (west end ≈ (-34, -32)); 8 bays; building r 26 → 32, canopy to r 35.5 (4.25 m up); tiled plaza r 28.8 → 38.5; framed lawn x -34 → -10, z -19.4 → -16.2 (`landmarks/COSMarket.jsx`) |
+| **COS Market** (NW) | ring centre (-16, -58), shop fronts at r 32, angles 58° (east end ≈ (1, -31)) → 125° (west end ≈ (-34, -32)); 8 bays; building r 26 → 32, canopy to r 35.5 (4.25 m up); tiled plaza r 28.8 → 38.5 (`landmarks/COSMarket.jsx`) |
 | **Thapar Skywalk** (NE) | along X at z -24: west ramp foot x 16 → top x 25.5, span x 25.5 → 34.5 at 2.8 m (open underneath, 2.2 m+ clearance), east ramp → foot x 44; 7 m wide at the top, 4.6 m at the feet (`landmarks/Skywalk.jsx`) |
 
 ## State architecture
@@ -60,7 +60,7 @@ From Vibhu's top-down map *multiverse (tiet)* (2026-12-14): **-Z = North** (top 
 ### Phase 2.5 — Campus re-layout from Vibhu's map ✅ (built 2026-12-14)
 - Whole exterior redrawn from the top-down map *multiverse (tiet)* + COS Market photos, around the fixed room; all coordinates in `src/data/campusLayout.js` (table above).
 - `CampusRoad.jsx` = asphalt road grid + curbs + East-arm Red Road / verge / walkway; `Bollards.jsx` = 5 dynamic knockable bollards; `GardenWorld.jsx` = 120 m ground, lawns, hostel paths, pad + apron + sensor (only the cart counts), colliders.
-- `landmarks/COSMarket.jsx`: curved red-brick arcade (8 recessed glowing shop bays, brick piers, benches, 3 round signboards), extruded curved concrete ribs holding the canopy, terracotta roof deck + grey canopy with skylight holes, tiled plaza, framed lawn + COS MARKET label; fixed colliders on shop fronts / piers / benches / lawn wall.
+- `landmarks/COSMarket.jsx`: curved red-brick arcade (8 recessed glowing shop bays, brick piers, benches, 3 round signboards), extruded curved concrete ribs holding the canopy, terracotta roof deck + grey canopy with skylight holes, tiled plaza; fixed colliders on shop fronts / piers / benches. (Framed green COS MARKET lawn removed 2026-12-15.)
 - `landmarks/Skywalk.jsx` moved NE and restyled coral red: tapered ramp wings, raised span on 4 piers with an arched side beam (drive over **or under** it), dark joint trim, SKYWALK on the south rail. Kept drivable (Vibhu's 2026-12-11 ramp ask) rather than a non-drivable pavilion.
 - Verified headless: pad → road, through the bollards (knocked), up / across / down the Skywalk (y 2.84 at 7.6 m/s), under the span, up the spur into the COS plaza (stops at the shop fronts), R back to the pad; the room view unchanged.
 - **Driving hint** (`DriveHud.jsx`): black bottom-left `WASD / ARROWS Drive · SPACE Drift · SHIFT Boost · R Reset`, dims after the first throttle.
@@ -88,7 +88,7 @@ From Vibhu's top-down map *multiverse (tiet)* (2026-12-14): **-Z = North** (top 
 | `src/components/GardenWorld.jsx` | ground, lawns, paths, parking pad + apron + sensor, exterior colliders; mounts the rest |
 | `src/components/CampusRoad.jsx` | asphalt road grid + curbs, Red Road / verge / walkway strip |
 | `src/components/Bollards.jsx` | 5 knockable dynamic bollards (reset with the cart) |
-| `src/components/landmarks/COSMarket.jsx` | COS Market arcade, plaza, framed lawn |
+| `src/components/landmarks/COSMarket.jsx` | COS Market arcade and plaza |
 | `src/components/landmarks/Skywalk.jsx` | Thapar Skywalk: coral-red ramp / raised span / ramp, open underneath |
 | `src/components/GolfCart.jsx` | drivable golf cart (physics + visuals + dust) |
 | `src/components/CameraRig.jsx` | monitor focus + world glides + golf-cart follow camera |

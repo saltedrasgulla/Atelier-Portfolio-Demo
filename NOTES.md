@@ -38,7 +38,7 @@ A running handover log so any Claude session (or any machine) can pick up exactl
 
 **Features from the plan**
 - [ ] Balcony door: PIN lock (planned), something outside the doorway (balcony floor/railing), move `doorOpen` to the store if needed.
-- [ ] Book: Escape to close, ←/→ to flip pages.
+- [ ] Book: Escape to close. *(←/→ page turns done 2026-12-23.)*
 - [ ] Poster on the pinboard, InfoModal copy, live Patiala time + weather, tour mode.
 
 **Housekeeping**
@@ -99,6 +99,7 @@ Realistic upright hardcover titled **"CHILDHOOD"** (childhood photos), right cup
 - **PIN: `2580`** (was 2008).
 - Keypad digits + display **temporarily in Amatic SC** (34px keys / 32px display) until Vibhu picks a final font. Gaegu Bold was tried before that. *Little Pumpkin was rejected — FontSpace licence is likely personal-use only; the site is a public portfolio.*
 - **Physical keyboard:** 0–9 (top row + numpad) type, Backspace deletes one digit, Enter submits (only while the PIN screen shows). On-screen ✕ clears all.
+- **← / → keys turn pages** in every book once its pages show (same flip as Prev/Next, ignored mid-flip / at the ends; 2026-12-23).
 - Unlocked: 1.45:1 open book, `/book/pic1.jpeg`–`pic8.jpeg` (8 childhood photos), **3D CSS page-flip** animation on Prev/Next (`FLIP_MS`), clicks ignored mid-flip.
 - **Open book = the original look (restored 2026-12-02 from `eee74d1`):** cream gradient pages, white `#fdfaf3` 6px photo borders, "Page N" labels. Then tweaked: cover **darker navy** `#0f1a2c → #070d18` (was `#1b2b44 → #101b2d`) with **sharp corners** (radius 0, was 10px); Prev/Next **black Amatic SC 700, 24px** (was Georgia brown 14px). Vibhu disliked the restyle and asked to revert it.
 - **Rejected restyle (in `94e873e`, reverted):** Vibhu's paper images (`public/book/paper/`, files still there, unused), pure-black cover, black polaroid frames with Amatic captions ("RUDOLF READY", "THANDI THANDI HAWA"), black Amatic Prev/Next, tan stacked edges. Before that: my procedural aged paper, a scanned old book page. Don't bring these back without asking.
@@ -252,6 +253,7 @@ Applied after Vibhu noticed sluggish panning:
 
 **Read `MULTIVERSE_PLAN.md`** for the 4-phase roadmap (Bruno Simon–style garden + drivable car; adapt his math/feel only, never copy his code).
 - `src/store/useWorldStore.js`: `worldMode` `IN_ROOM | TRANSITIONING | OUTSIDE_ROOM` (+ `transitionTo`), `openDoors { entrance, balcony }` (**both doors now read/write here** instead of local state), `activeExitDoor`, `outsideCameraTarget` (default `[1.5, 0.8, 1.5]`; Phase 2's car writes it).
+- **2026-12-23 — reversed:** the room is back in the **black void with the orbit camera** while `IN_ROOM` (Vibhu: the first-person camera felt weird, shimmered while moving; "the camera movement and control was way better earlier"). The world is hidden, not unmounted, inside and appears as soon as LEAVE ROOM starts the glide. The paragraphs below describe the 2026-12-10 → 12-23 always-on setup.
 - **The outside world is ALWAYS on** (Vibhu, 2026-12-10, after the first version hid it while inside → orbiting out of the room showed black void + mirrored portal text). Room and garden are one continuous place; `worldMode` only changes the camera style (room orbit vs 32° diorama) and the dollhouse cutaway.
 - `DoorPortal.jsx`: **see-through** doorway (option (a) — the real garden/sky shows): an invisible one-sided hit plane fills the opening (balcony z −0.06; entrance world z 3.55, outside the mirrored door group, turned π), only `LEAVE
 ROOM` floating in front (Vibhu dropped the `CLICK OR PRESS ENTER` subhead) in drei `<Text>` — **Amatic SC Bold** (self-hosted `public/fonts/AmaticSC-Bold.ttf`), white with a thin black outline for contrast, own `<Suspense>`, **FrontSide base material** so it's never seen mirrored from outside. Fades in when the door is open and IN_ROOM, hover scales 1.06. Click → `leaveRoom(door)`. (First version was a black void — replaced.)
@@ -285,7 +287,7 @@ Short-term ideas offered: left-align the text (Vite's default `text-align: cente
 
 **From the original plan (`CLAUDE.md` §5):** PIN-locked hinged balcony door; live Patiala time + weather outside the window; tour mode camera waypoints; poster on the pinboard; InfoModal copy; Spotify bar; Vercel deploy.
 
-**Small optional:** Escape to close the book, ←/→ to flip pages.
+**Small optional:** Escape to close the book (←/→ page turns done).
 
 ---
 
@@ -352,3 +354,8 @@ Short-term ideas offered: left-align the text (Vite's default `text-align: cente
 | 2026-12-10 | *(uncommitted)* | **Multiverse Phase 2 — Thapar campus**: exterior Rapier world (paused inside), drivable golf cart (`GolfCart.jsx`), follow camera, pad sensor + ENTER ROOM / RETURN TO ROOM, driving hint, Thapar Skywalk blockout; MULTIVERSE_PLAN.md rewritten for the Thapar theme; vendor chunk split, lint + build fully clean |
 | 2026-12-11 | *(uncommitted)* | Grey blocks → **drivable Skywalk** (ramp up / 3 m deck / ramp down, rails); glass footbridge deleted; golf cart: driving moved into the physics step, ball + raised-box colliders, surface-following on slopes + visual tilt |
 | 2026-12-14 | *(uncommitted)* | **Campus re-layout from Vibhu's map** (*multiverse (tiet)* + COS photos): `campusLayout.js` (all coords, -Z = North), 120 m ground + deep-green lawns, asphalt road grid with curbs, East-arm Red Road / verge / walkway, 5 knockable bollards, **COS Market** (curved brick arcade, ribs, canopy, plaza, framed lawn), Skywalk moved NE + coral restyle (still drivable, open underneath), pad moved to (4.6, 6.2) facing the main road; pad sensor only counts the cart; ground collider at road level. Old Red Road along Z removed |
+| 2026-12-15 | *(uncommitted)* | Removed the framed green COS MARKET lawn patch (mesh, seating walls, label, colliders) from `COSMarket.jsx` and `COS.lawn` from `campusLayout.js` |
+| 2026-12-23 | *(uncommitted)* | Fixed the duplicated "OPEN zone" button in `WorldControls.jsx`. **Room camera back to the pre-multiverse orbit view in a black void**: OrbitControls (drag orbit, zoom 0.5–5 m) inside, default `[2.75, 1.68, 1.86]` fov 45; outside world hidden (`visible={false}`, still mounted) + black background while `IN_ROOM`, shown from the moment you leave; `RoomLookControls` unmounted (file kept); CameraRig interior fov 50 → 45, `controls.update()` after the monitor return again. Outside unchanged. **`OrbitDragGuard.jsx`**: a drag > 6 px while orbiting swallows the following click, so doors / monitor / books only react to real clicks (off during monitor focus). *(Also uncommitted from an earlier session, not logged before: COS Market kiosk pads → CONTACT / SPOTIFY / DIARY / SHOW LOVE modals via `activeCampusZone`, knockable traffic cones, `CampusFoliage.jsx` grass / trees / streetlamps.)* |
+| 2026-12-23 | *(uncommitted)* | **Almirah turned 90°**: back against the Entrance Wall (z 2.795 → 3.395, x 1.765 → 2.665), doors face the bed foot. Built in a local frame in `Almirah.jsx` + one rotated group; `furnitureConfig.js` footprint updated (colliders follow), bed kept exactly where it was (`BED_FOOT_Z`). Doors now open only as far as the ~30 cm gap to the bed allows (≈ 38°, computed from the gap — moving the bed away opens them wider, max 88°) |
+| 2026-12-23 | *(uncommitted)* | **Bed slid into the Window-Wall corner** (z 0.005 → 2.005, was 0.495 → 2.495) so the turned almirah doors open the full 88° (bed foot ~79 cm from the door fronts; the angle cap in `Almirah.jsx` still auto-limits if the bed ever moves closer). Verified headless: both doors open, clear of the bed |
+| 2026-12-23 | *(uncommitted)* | **Books: ← / → arrow keys turn pages** (all three books, after the PIN for Book 1); How to Explore list updated. Verified headless |

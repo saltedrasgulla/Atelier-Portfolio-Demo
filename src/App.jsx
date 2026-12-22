@@ -1,4 +1,4 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useCallback, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { AdaptiveDpr, OrbitControls } from '@react-three/drei'
 import { Physics } from '@react-three/rapier'
@@ -19,7 +19,7 @@ import { ROOM_TWIN, DEVELOPERS_DESK, CONTACT, CONTROLS, SHOW_LOVE } from './data
 import ContactLinks from './components/ContactLinks'
 import ControlsList from './components/ControlsList'
 import WorldControls from './components/WorldControls'
-import RoomLookControls from './components/RoomLookControls'
+import OrbitDragGuard from './components/OrbitDragGuard'
 import RoomExteriorShell from './components/RoomExteriorShell'
 import GardenWorld from './components/GardenWorld'
 import GolfCart from './components/GolfCart'
@@ -27,7 +27,7 @@ import DriveHud from './components/DriveHud'
 import { useWorldStore } from './store/useWorldStore'
 
 // Stable reference so re-renders never re-apply (and snap) the controls target
-const ORBIT_TARGET = [0, 1.12, 1.73] // initial look-at; RoomLookControls take over the view from here
+const ORBIT_TARGET = [0, 1.12, 1.73] // room orbit centre: desk wall at the room's mid-length
 
 // Clicking anything that isn't the monitor while zoomed in returns to the room
 const exitIfFocused = () => {
@@ -45,7 +45,20 @@ export default function App() {
 
   // Exterior physics (golf cart) only runs outside — zero physics cost while in the room
   const worldMode = useWorldStore((s) => s.worldMode)
+  // Inside, the room floats in a black void (the pre-multiverse look); the campus + sky only
+  // show from the moment you leave until you're back in
+  const showWorld = worldMode !== 'IN_ROOM'
+  // OrbitControls (room orbit) only inside, and off while focused on / gliding back from the monitor
+  const roomCamFree = useElectricalStore((s) => s.cameraMode !== 'MONITOR_FOCUS' && !s.isTransitioningBack)
+  const controlsEnabled = roomCamFree && !showWorld
   const anyModalOpen = isInfoOpen || isDeskOpen || isContactOpen || isSpotifyOpen || isControlsOpen || isLoveOpen
+
+  const openCampusZone = useCallback((zone) => {
+    if (zone === 'CONTACT') setIsContactOpen(true)
+    else if (zone === 'SPOTIFY') setIsSpotifyOpen(true)
+    else if (zone === 'DIARY') useElectricalStore.getState().openDiary()
+    else if (zone === 'SHOW LOVE') setIsLoveOpen(true)
+  }, [])
 
   return (
     <div style={{ width: '100vw', height: '100vh', background: '#0a0a0c', position: 'relative' }}>
@@ -85,15 +98,16 @@ export default function App() {
 
 
       {/* Leave / enter the room: Enter + Esc keys, ENTER ROOM / RETURN TO ROOM while outside */}
-      <WorldControls anyModalOpen={anyModalOpen} />
+      <WorldControls anyModalOpen={anyModalOpen} onOpenCampusZone={openCampusZone} />
       {/* Outside: bottom-left driving keys hint */}
       <DriveHud />
 
       <Canvas
         // 1. Desk mid-frame, EE 305 door (with its sign + handle) on the left, balcony door on the
         //    right; slightly raised so it looks down onto the desk top. Vibhu's pick (2026-12-02),
-        //    moved 0.3 m forward to stand inside the (new) 4th wall, fov 45 → 50 to keep the framing.
-        camera={{ position: [2.45, 1.62, 1.86], fov: 50 }}
+        //    Back to the pre-multiverse orbit view (2026-12-23); the 4th wall faces into the room
+        //    only, so it's see-through from here.
+        camera={{ position: [2.75, 1.68, 1.86], fov: 45 }}
         gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
         // Performance: cap pixel ratio at 1.5x (default goes up to 2x = up to 4x the pixels on
         // hi-DPI screens), and let <AdaptiveDpr> drop to 60% of that while the camera moves
@@ -101,8 +115,8 @@ export default function App() {
         performance={{ min: 0.6 }}
         onPointerMissed={exitIfFocused}
       >
-        {/* Sky: the outside world is always there (seen through open doors / when orbiting out) */}
-        <color attach="background" args={['#c9e1e8']} />
+        {/* Black void inside the room, sky once you step outside */}
+        <color attach="background" args={[showWorld ? '#c9e1e8' : '#0a0a0c']} />
 
         {/* Ambient base lighting = the "main light off" level; TubeLight adds +0.15 while on */}
         <ambientLight intensity={0.35} />
@@ -115,16 +129,19 @@ export default function App() {
           <Room />
         </group>
 
-        {/* Outside world (MULTIVERSE_PLAN.md): always on, building always closed */}
-        <RoomExteriorShell />
-        {/* Exterior Rapier world (ground / pod / buildings / Skywalk colliders, pad sensor, golf
-            cart) — its own world, paused while you're inside the room */}
-        <Suspense fallback={null}>
-          <Physics gravity={[0, -18, 0]} paused={worldMode === 'IN_ROOM'}>
-            <GardenWorld />
-            <GolfCart blocked={anyModalOpen} />
-          </Physics>
-        </Suspense>
+        {/* Outside world (MULTIVERSE_PLAN.md): stays mounted (cart state, no remount cost) but
+            hidden while you're inside the room, so the room sits in the black void */}
+        <group visible={showWorld}>
+          <RoomExteriorShell />
+          {/* Exterior Rapier world (ground / pod / buildings / Skywalk colliders, pad sensor, golf
+              cart) — its own world, paused while you're inside the room */}
+          <Suspense fallback={null}>
+            <Physics gravity={[0, -18, 0]} paused={worldMode === 'IN_ROOM'}>
+              <GardenWorld />
+              <GolfCart blocked={anyModalOpen} />
+            </Physics>
+          </Suspense>
+        </group>
 
         {/* Rapier world: "saltedrasgulla" letters on the cupboard + invisible room colliders */}
         <Suspense fallback={null}>
@@ -138,12 +155,19 @@ export default function App() {
         {/* Lowers resolution while the camera is moving, restores it when still */}
         <AdaptiveDpr />
 
-        {/* Never user-driven any more: inside, RoomLookControls drive; outside, CameraRig's
-            golf-cart follow camera. Kept (disabled) as the shared camera target holder. */}
-        <OrbitControls makeDefault enabled={false} target={ORBIT_TARGET} />
-
-        {/* Inside the room: stand + look (drag), zoom (wheel), walk (WASD / arrows) */}
-        <RoomLookControls blocked={anyModalOpen} />
+        {/* Inside the room: the original orbit camera (drag to orbit, scroll to zoom).
+            Outside, CameraRig's golf-cart follow camera drives (controls disabled). */}
+        <OrbitControls
+          makeDefault
+          regress // tells AdaptiveDpr "camera is moving"
+          enabled={controlsEnabled}
+          target={ORBIT_TARGET}
+          maxPolarAngle={Math.PI / 2 - 0.05}
+          minDistance={0.5}
+          maxDistance={5.0}
+        />
+        {/* Dragging to orbit never clicks the door / monitor / book it ends on */}
+        <OrbitDragGuard />
 
         {/* Hover lean-in / monitor focus / return glide */}
         <CameraRig />

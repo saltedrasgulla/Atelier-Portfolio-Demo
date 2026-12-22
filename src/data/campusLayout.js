@@ -57,7 +57,6 @@ export const COS = {
   a0: (58 * Math.PI) / 180, // east end (angle from +X toward +Z)
   a1: (125 * Math.PI) / 180, // west end
   plazaR: 38.5, // tiled plaza reaches this radius
-  lawn: { x0: -34, x1: -10, z0: -19.4, z1: -16.2 }, // framed lawn with the COS MARKET label
 }
 
 // Thapar Skywalk (landmarks/Skywalk.jsx): west ramp → raised span → east ramp, along X

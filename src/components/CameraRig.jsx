@@ -11,7 +11,7 @@ const RETURN_SPEED = 4
 const RETURN_EPS = 0.005
 
 // World transitions (room ↔ outside diorama, MULTIVERSE_PLAN.md Phase 1)
-const INTERIOR_FOV = 50
+const INTERIOR_FOV = 45
 const OUTSIDE_FOV = 32 // telephoto, Bruno-style diorama look
 // Outside: Bruno-style follow camera on the golf cart (Phase 2). Diagonal diorama offset
 // [13, 13, 13] from the look-at, i.e. this direction × the follow distance (wheel: 10 → 28)
@@ -25,7 +25,7 @@ const WORLD_RATE = 5 // damp rate: settles in ~1.1–1.3 s at 60 fps
 const WORLD_EPS = 0.03
 const MAX_STEP = 1 / 30 // a slow frame (e.g. the garden's shaders compiling) can't skip the glide
 // Fallback interior pose if we somehow never saved one (matches App.jsx defaults)
-const DEFAULT_INTERIOR = { pos: new THREE.Vector3(2.45, 1.62, 1.86), target: new THREE.Vector3(0, 1.12, 1.73) }
+const DEFAULT_INTERIOR = { pos: new THREE.Vector3(2.75, 1.68, 1.86), target: new THREE.Vector3(0, 1.12, 1.73) }
 
 // Scratch vectors (reused every frame, no allocations)
 const center = new THREE.Vector3()
@@ -58,7 +58,7 @@ export default function CameraRig() {
   // Outside follow distance (mouse wheel) + the damped speed zoom factor
   const follow = useRef({ dist: FOLLOW_DIST.initial, zoom: 1 })
 
-  // Mouse wheel zooms the follow camera while outside (inside, RoomLookControls own the wheel)
+  // Mouse wheel zooms the follow camera while outside (inside, OrbitControls own the wheel)
   useEffect(() => {
     const el = gl.domElement.parentElement ?? gl.domElement
     const onWheel = (e) => {
@@ -189,8 +189,7 @@ export default function CameraRig() {
       ) {
         camera.position.copy(s.pos)
         controls.target.copy(s.target)
-        // (no controls.update(): inside, RoomLookControls own the camera, and OrbitControls carry
-        //  the outside limits — minDistance 8 — which would fling the camera out of the room)
+        controls.update() // hand the exact pose back to the room OrbitControls
         s.valid = false
         finishCameraTransition()
       }

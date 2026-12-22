@@ -45,9 +45,29 @@ export default function SecretBookModal() {
     return () => window.removeEventListener('keydown', onKey)
   }, [isBookOpen, unlocked, pin, book.pin])
 
+  const totalSpreads = Math.ceil(Math.max(book.pageCount, book.photos.length) / 2)
+
+  // Physical keyboard → page turns (every book, once its pages show): → Next, ← Prev.
+  // Same flip as the buttons; ignored mid-flip and at the first / last spread.
+  useEffect(() => {
+    if (!isBookOpen || !unlocked) return
+    const onKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+      e.preventDefault()
+      if (flip) return
+      if (e.key === 'ArrowRight' && page < totalSpreads - 1) {
+        setFlip({ dir: 'next', frontIndex: page * 2 + 1, backIndex: (page + 1) * 2 })
+      } else if (e.key === 'ArrowLeft' && page > 0) {
+        setFlip({ dir: 'prev', frontIndex: page * 2, backIndex: page * 2 - 1 })
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isBookOpen, unlocked, flip, page, totalSpreads])
+
   if (!isBookOpen) return null
 
-  const totalSpreads = Math.ceil(Math.max(book.pageCount, book.photos.length) / 2)
   const isNext = flip?.dir === 'next'
   const canPrev = !flip && page > 0
   const canNext = !flip && page < totalSpreads - 1

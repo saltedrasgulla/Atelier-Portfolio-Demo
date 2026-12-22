@@ -15,10 +15,13 @@ const isTyping = () => {
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
 }
 
-export default function WorldControls({ anyModalOpen }) {
+export default function WorldControls({ anyModalOpen, onOpenCampusZone }) {
   const worldMode = useWorldStore((s) => s.worldMode)
   const enterRoom = useWorldStore((s) => s.enterRoom)
   const parked = useWorldStore((s) => s.isParkedOnPad)
+  const activeZone = useWorldStore((s) => s.activeCampusZone)
+  const isDiaryOpen = useElectricalStore((s) => s.isDiaryOpen)
+  const isBookOpen = useElectricalStore((s) => s.isBookOpen)
 
   useEffect(() => {
     const onKey = (e) => {
@@ -34,14 +37,19 @@ export default function WorldControls({ anyModalOpen }) {
         e.preventDefault()
         if (e.key === 'Enter') world.leaveRoom()
         else world.closeAllDoors()
-      } else if (world.worldMode === 'OUTSIDE_ROOM' && e.key === 'Enter' && world.isParkedOnPad) {
-        e.preventDefault()
-        world.enterRoom()
+      } else if (world.worldMode === 'OUTSIDE_ROOM' && e.key === 'Enter') {
+        if (world.isParkedOnPad) {
+          e.preventDefault()
+          world.enterRoom()
+        } else if (world.activeCampusZone) {
+          e.preventDefault()
+          onOpenCampusZone?.(world.activeCampusZone)
+        }
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [anyModalOpen])
+  }, [anyModalOpen, onOpenCampusZone])
 
   if (worldMode !== 'OUTSIDE_ROOM') return null
 
@@ -50,9 +58,42 @@ export default function WorldControls({ anyModalOpen }) {
     e.currentTarget.blur()
     enterRoom()
   }
+  const openZone = (e) => {
+    e.currentTarget.blur()
+    if (activeZone) onOpenCampusZone?.(activeZone)
+  }
+  const showZone = !parked && Boolean(activeZone) && !anyModalOpen && !isDiaryOpen && !isBookOpen
 
   return (
     <>
+    <button
+      onClick={openZone}
+      tabIndex={showZone ? 0 : -1}
+      style={{
+        position: 'fixed',
+        left: '50%',
+        bottom: '28px',
+        transform: `translateX(-50%) translateY(${showZone ? 0 : 10}px)`,
+        opacity: showZone ? 1 : 0,
+        pointerEvents: showZone ? 'auto' : 'none',
+        transition: 'opacity 0.25s ease, transform 0.25s ease',
+        zIndex: 150,
+        padding: '8px 26px',
+        background: '#000000',
+        color: '#ffffff',
+        border: '1px solid rgba(255, 255, 255, 0.25)',
+        borderRadius: '2px',
+        fontFamily: "'Amatic SC', cursive",
+        fontWeight: 700,
+        fontSize: '24px',
+        letterSpacing: '3px',
+        cursor: 'pointer',
+        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {`OPEN ${activeZone ?? ''} · ENTER ↵`}
+    </button>
     <button
       onClick={go}
       tabIndex={parked ? 0 : -1}

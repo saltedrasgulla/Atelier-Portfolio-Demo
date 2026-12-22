@@ -36,6 +36,7 @@ export const useWorldStore = create((set, get) => ({
   isParkedOnPad: true, // parking-pad sensor (GardenWorld); ENTER ROOM prompt shows while true
   hasDriven: false, // first throttle press of this outing → the controls hint dims
   cartResetSeq: 0, // bumped to ask GolfCart to put the cart back on the pad
+  activeCampusZone: null, // COS Market kiosk pad under the cart ('CONTACT' | 'SPOTIFY' | 'DIARY' | 'SHOW LOVE')
 
   setDoorOpen: (doorName, isOpen) => set((s) => ({ openDoors: { ...s.openDoors, [doorName]: isOpen } })),
   toggleDoor: (doorName) => set((s) => ({ openDoors: { ...s.openDoors, [doorName]: !s.openDoors[doorName] } })),
@@ -50,7 +51,7 @@ export const useWorldStore = create((set, get) => ({
   },
   enterRoom: () => {
     if (get().worldMode !== 'OUTSIDE_ROOM') return
-    set({ worldMode: 'TRANSITIONING', transitionTo: 'IN_ROOM' })
+    set({ worldMode: 'TRANSITIONING', transitionTo: 'IN_ROOM', activeCampusZone: null })
   },
   // Called by CameraRig when a glide arrives: doors shut behind you, destination mode starts.
   // Back inside, the cart is parked on the pad again for the next outing.
@@ -71,6 +72,12 @@ export const useWorldStore = create((set, get) => ({
 
   setParkedOnPad: (v) => {
     if (get().isParkedOnPad !== v) set({ isParkedOnPad: v })
+  },
+  setActiveCampusZone: (zone) => {
+    if (get().activeCampusZone !== zone) set({ activeCampusZone: zone })
+  },
+  clearActiveCampusZone: (zone) => {
+    if (get().activeCampusZone === zone) set({ activeCampusZone: null })
   },
   markDriven: () => {
     if (!get().hasDriven) set({ hasDriven: true })
