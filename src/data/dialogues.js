@@ -72,5 +72,5 @@ export const HOVER_HINTS = {
   mainSwitch: { tag: 'SWITCHBOARD', text: 'Left switch: main tube light' },
   balcony: { tag: 'BALCONY DOOR', text: 'Click the handle to open or close it.' },
   sidebar: { tag: 'NAVIGATION', text: 'Explore profile info, music player, and room controls.' },
-  music: { tag: 'MUSIC', text: 'Toggle room music — Daydream (Johnny Orlando). Press M.' },
+  music: { tag: 'MUSIC', text: 'Toggle room music — Daydream (Johnny Orlando). Press M in the room.' },
 }

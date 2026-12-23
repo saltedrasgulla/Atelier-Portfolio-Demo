@@ -133,6 +133,16 @@ export default function CameraRig() {
         f.zoom = THREE.MathUtils.damp(f.zoom, 1 + SPEED_ZOOM.max * speed01, 2, dt)
         cartLookAt(worldTarget, LOOK_AHEAD)
         worldPos.copy(FOLLOW_DIR).multiplyScalar(f.dist * f.zoom).add(worldTarget)
+        if (cartTelemetry.snapCamera) {
+          // Fast travel (campus map): jump straight to the follow pose — no flight across campus
+          cartTelemetry.snapCamera = false
+          f.zoom = 1
+          worldPos.copy(FOLLOW_DIR).multiplyScalar(f.dist).add(worldTarget)
+          controls.target.copy(worldTarget)
+          camera.position.copy(worldPos)
+          camera.lookAt(controls.target)
+          return
+        }
         const t = 1 - Math.exp(-FOLLOW_LAMBDA * dt)
         controls.target.lerp(worldTarget, t)
         camera.position.lerp(worldPos, t)

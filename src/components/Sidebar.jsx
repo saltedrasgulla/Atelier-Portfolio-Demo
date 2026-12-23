@@ -1,4 +1,5 @@
 import { useElectricalStore } from '../store/useElectricalStore'
+import { useWorldStore } from '../store/useWorldStore'
 import { HOVER_HINTS } from '../data/dialogues'
 
 // 1. Premium Dark Mode Button Styles
@@ -20,8 +21,9 @@ const btnStyle = {
   position: 'relative'
 }
 
-const NavButton = ({ icon, label, onClick, active }) => (
+const NavButton = ({ icon, label, onClick, active, ariaLabel }) => (
   <button 
+    aria-label={ariaLabel}
     style={{
       ...btnStyle,
       // Dim inactive buttons to a 50% opacity white
@@ -47,12 +49,36 @@ const NavButton = ({ icon, label, onClick, active }) => (
   </button>
 )
 
-// ... (keep btnStyle and NavButton exactly as they are)
+// Campus-map icon: a folded map with a pin, in a white circle like the other icons. To swap in an
+// illustrated one later, drop public/map.jpg in and set MAP_ICON_SRC = '/map.jpg'.
+const MAP_ICON_SRC = null
+function MapIcon() {
+  if (MAP_ICON_SRC) {
+    return <img src={MAP_ICON_SRC} alt="" style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} />
+  }
+  return (
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden style={{ display: 'block' }}>
+      <circle cx="20" cy="20" r="20" fill="#ffffff" />
+      {/* three folded panels */}
+      <path d="M9 13.5 L16 11 L16 28.5 L9 31 Z" fill="#a8e06c" stroke="#2b2f36" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M16 11 L24 13.5 L24 31 L16 28.5 Z" fill="#7fc95a" stroke="#2b2f36" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M24 13.5 L31 11 L31 28.5 L24 31 Z" fill="#a8e06c" stroke="#2b2f36" strokeWidth="1.3" strokeLinejoin="round" />
+      {/* a road across it */}
+      <path d="M10 25 C14 23, 18 24, 22 21 S28 17, 30 17.5" fill="none" stroke="#d65a62" strokeWidth="1.6" strokeLinecap="round" />
+      {/* pin */}
+      <path d="M22.5 6.5 a4.6 4.6 0 0 1 4.6 4.6 c0 3.4 -4.6 8.4 -4.6 8.4 s-4.6 -5 -4.6 -8.4 a4.6 4.6 0 0 1 4.6 -4.6 Z" fill="#e0453a" stroke="#2b2f36" strokeWidth="1.2" />
+      <circle cx="22.5" cy="11.1" r="1.7" fill="#ffffff" />
+    </svg>
+  )
+}
+
 
 export default function Sidebar({ onOpenInfo, onOpenDesk, onOpenContact, onOpenSpotify, onOpenControls, onOpenLove }) {
   const musicOn = false
   const setHoverHint = useElectricalStore((s) => s.setHoverHint)
   const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
+  const outside = useWorldStore((s) => s.worldMode === 'OUTSIDE_ROOM')
+  const openMap = useWorldStore((s) => s.openMap)
 
   return (
     <div
@@ -165,6 +191,19 @@ export default function Sidebar({ onOpenInfo, onOpenDesk, onOpenContact, onOpenS
           active={false}
           onClick={onOpenLove}
         />
+
+        {/* Campus map — outside only, always the last button (M also opens it) */}
+        {outside && (
+          <NavButton
+            icon={<MapIcon />}
+            ariaLabel="Open campus map (M)"
+            active={false}
+            onClick={(e) => {
+              e.currentTarget.blur() // Space (drift) / Enter must never re-press it
+              openMap()
+            }}
+          />
+        )}
       </div>
 
     </div>

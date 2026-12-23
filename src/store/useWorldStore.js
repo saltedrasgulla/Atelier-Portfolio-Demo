@@ -22,7 +22,9 @@ export const cartTelemetry = {
   position: new THREE.Vector3(...CART_SPAWN.position),
   velocity: new THREE.Vector3(),
   speed: 0,
+  yaw: CART_SPAWN.yaw, // heading: forward = (sin yaw, cos yaw); the campus map's cart marker
   ready: false, // true once the cart's rigid body exists
+  snapCamera: false, // set by a fast travel: CameraRig jumps straight behind the cart, then clears it
 }
 
 // Suspense trees that must have mounted before the scene counts as ready (see SceneReadyProbe)
@@ -54,6 +56,20 @@ export const useWorldStore = create((set, get) => ({
   cartResetSeq: 0, // bumped to ask GolfCart to put the cart back on the pad
   activeCampusZone: null, // COS Market kiosk pad under the cart ('CONTACT' | 'SPOTIFY' | 'DIARY' | 'SHOW LOVE')
 
+  // Campus map (CampusMap.jsx): open only outside; while open the cart takes no input and stops.
+  // Fast travel: cartTravelTarget = { x, z, yaw } + bump cartTravelSeq → GolfCart moves the body.
+  isMapOpen: false,
+  cartTravelSeq: 0,
+  cartTravelTarget: null,
+  openMap: () => {
+    if (get().worldMode === 'OUTSIDE_ROOM' && !get().isMapOpen) set({ isMapOpen: true })
+  },
+  closeMap: () => {
+    if (get().isMapOpen) set({ isMapOpen: false })
+  },
+  travelTo: ({ x, z, yaw }) =>
+    set((s) => ({ cartTravelTarget: { x, z, yaw }, cartTravelSeq: s.cartTravelSeq + 1 })),
+
   setDoorOpen: (doorName, isOpen) => set((s) => ({ openDoors: { ...s.openDoors, [doorName]: isOpen } })),
   toggleDoor: (doorName) => set((s) => ({ openDoors: { ...s.openDoors, [doorName]: !s.openDoors[doorName] } })),
   closeAllDoors: () => set({ openDoors: { entrance: false, balcony: false } }),
@@ -67,7 +83,7 @@ export const useWorldStore = create((set, get) => ({
   },
   enterRoom: () => {
     if (get().worldMode !== 'OUTSIDE_ROOM') return
-    set({ worldMode: 'TRANSITIONING', transitionTo: 'IN_ROOM', activeCampusZone: null })
+    set({ worldMode: 'TRANSITIONING', transitionTo: 'IN_ROOM', activeCampusZone: null, isMapOpen: false })
   },
   // Called by CameraRig when a glide arrives: doors shut behind you, destination mode starts.
   // Back inside, the cart is parked on the pad again for the next outing.

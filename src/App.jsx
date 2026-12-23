@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useState } from 'react'
+import { Suspense, lazy, useCallback, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { AdaptiveDpr, OrbitControls } from '@react-three/drei'
 import { Physics } from '@react-three/rapier'
@@ -19,6 +19,7 @@ import { ROOM_TWIN, DEVELOPERS_DESK, CONTACT, CONTROLS, SHOW_LOVE } from './data
 import ContactLinks from './components/ContactLinks'
 import ControlsList from './components/ControlsList'
 import WorldControls from './components/WorldControls'
+import CampusMap from './components/CampusMap'
 import OrbitDragGuard from './components/OrbitDragGuard'
 import BootOverlay from './components/BootOverlay'
 import SceneReadyProbe, { BootMark } from './components/SceneReadyProbe'
@@ -27,6 +28,9 @@ import GardenWorld from './components/GardenWorld'
 import GolfCart from './components/GolfCart'
 import DriveHud from './components/DriveHud'
 import { useWorldStore } from './store/useWorldStore'
+
+// Dev-only campus-map capture tool (MapCapture.jsx) — never part of the production bundle
+const MapCapture = import.meta.env.DEV ? lazy(() => import('./components/MapCapture')) : null
 
 // Stable reference so re-renders never re-apply (and snap) the controls target
 const ORBIT_TARGET = [0, 1.12, 1.73] // room orbit centre: desk wall at the room's mid-length
@@ -104,6 +108,9 @@ export default function App() {
       {/* Outside: bottom-left driving keys hint */}
       <DriveHud />
 
+      {/* Full-screen campus map (outside only): Map button / M → fast travel */}
+      <CampusMap anyModalOpen={anyModalOpen} />
+
       {/* Black boot sequence: typing loader → START → fades out to reveal the room */}
       <BootOverlay />
 
@@ -136,7 +143,7 @@ export default function App() {
 
         {/* Outside world (MULTIVERSE_PLAN.md): stays mounted (cart state, no remount cost) but
             hidden while you're inside the room, so the room sits in the black void */}
-        <group visible={showWorld}>
+        <group name="exteriorWorld" visible={showWorld}>
           <RoomExteriorShell />
           {/* Exterior Rapier world (ground / pod / buildings / Skywalk colliders, pad sensor, golf
               cart) — its own world, paused while you're inside the room */}
@@ -160,6 +167,11 @@ export default function App() {
 
         {/* Boot screen waits on this: loaders done + physics mounted + 5 settled frames */}
         <SceneReadyProbe />
+        {MapCapture && (
+          <Suspense fallback={null}>
+            <MapCapture />
+          </Suspense>
+        )}
 
         {/* Orbit Controls */}
         {/* Lowers resolution while the camera is moving, restores it when still */}

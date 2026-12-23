@@ -240,9 +240,12 @@ export default function CampusFoliage() {
           {type === 'campus' ? (
             <>
               <mesh geometry={shared.campusTrunkGeo} material={shared.trunkMat} position={[0, 1.25, 0]} />
-              <mesh geometry={shared.canopyGeo} material={shared.canopyDarkMat} position={[0, 2.85, 0]} scale={[1.25, 0.95, 1.2]} />
-              <mesh geometry={shared.canopyGeo} material={shared.canopyMidMat} position={[0.42, 3.25, 0.28]} scale={[0.9, 0.85, 0.9]} />
-              <mesh geometry={shared.canopyGeo} material={shared.canopyLightMat} position={[-0.36, 3.35, -0.25]} scale={[0.85, 0.8, 0.85]} />
+              {/* (mapCanopy: the campus-map capture hides canopies that cover a road / path) */}
+              <group userData={{ mapCanopy: true }}>
+                <mesh geometry={shared.canopyGeo} material={shared.canopyDarkMat} position={[0, 2.85, 0]} scale={[1.25, 0.95, 1.2]} />
+                <mesh geometry={shared.canopyGeo} material={shared.canopyMidMat} position={[0.42, 3.25, 0.28]} scale={[0.9, 0.85, 0.9]} />
+                <mesh geometry={shared.canopyGeo} material={shared.canopyLightMat} position={[-0.36, 3.35, -0.25]} scale={[0.85, 0.8, 0.85]} />
+              </group>
             </>
           ) : (
             <>
@@ -251,7 +254,7 @@ export default function CampusFoliage() {
               <mesh geometry={shared.palmSegGeo} material={shared.palmTrunkMat} position={[0, 2.1, 0.08]} rotation={[0.08, 0, 0]} />
               <mesh geometry={shared.palmSegGeo} material={shared.palmTrunkMat} position={[0, 3.45, 0.22]} rotation={[0.1, 0, 0]} />
               {/* Crown + fronds */}
-              <group position={[0, 4.18, 0.3]}>
+              <group position={[0, 4.18, 0.3]} userData={{ mapCanopy: true }}>
                 <mesh geometry={shared.coconutGeo} material={shared.coconutMat} position={[0.14, -0.14, 0.1]} />
                 <mesh geometry={shared.coconutGeo} material={shared.coconutMat} position={[-0.14, -0.16, -0.08]} />
                 {palmAngles.map((a, fi) => (

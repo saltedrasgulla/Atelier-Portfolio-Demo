@@ -55,6 +55,6 @@ export const CONTROLS = {
     ['Outside: park on the pad → ENTER ROOM (or Enter)', 'Glide back into the room (RETURN TO ROOM works from anywhere)'],
     ['Hover / click the letters on the cupboard', 'Wobble them / knock them off'],
     ['R (inside)', 'Put the letters back on the cupboard'],
-    ['M', 'Music on / off'],
+    ['M', 'In the room: music on / off · Outside: campus map'],
   ],
 }

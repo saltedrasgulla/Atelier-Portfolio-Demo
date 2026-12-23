@@ -35,16 +35,18 @@ From Vibhu's top-down map *multiverse (tiet)* (2026-12-14): **-Z = North** (top 
 - `openDoors: { entrance, balcony }`, `activeExitDoor`
 - `isParkedOnPad` (parking-pad sensor), `hasDriven` (dims the controls hint), `cartResetSeq` (bump → cart back on the pad; also bumped every time you arrive back inside)
 - `outsideCameraTarget` — fallback look-at only
-- **`cartTelemetry`** — a plain mutable `{ position, velocity, speed, ready }` object exported next to the store (not Zustand state): GolfCart writes it every frame, CameraRig reads it in `useFrame` → zero React re-renders at 60 fps
+- `activeCampusZone` (COS kiosk pad under the cart), boot state (`bootStage`, `isSceneReady`, …)
+- Campus map: `isMapOpen`, `cartTravelSeq` + `cartTravelTarget` (fast travel)
+- **`cartTelemetry`** — a plain mutable `{ position, velocity, speed, yaw, ready, snapCamera }` object exported next to the store (not Zustand state): GolfCart writes it every frame, CameraRig reads it in `useFrame` → zero React re-renders at 60 fps
 - Constants: `PARKING_PAD`, `CART_SPAWN`
-- Actions: `setDoorOpen`, `toggleDoor`, `closeAllDoors`, `leaveRoom`, `enterRoom`, `finishWorldTransition`, `setWorldMode`, `setOutsideCameraTarget`, `setParkedOnPad`, `markDriven`, `resetCart`
+- Actions: `setDoorOpen`, `toggleDoor`, `closeAllDoors`, `leaveRoom`, `enterRoom`, `finishWorldTransition`, `setWorldMode`, `setOutsideCameraTarget`, `setParkedOnPad`, `setActiveCampusZone`, `markDriven`, `resetCart`, `openMap`, `closeMap`, `travelTo`
 
 ## Phases
 
 ### Phase 1 — World states, doorway portals, camera rig ✅ (built)
 - `IN_ROOM` / `TRANSITIONING` / `OUTSIDE_ROOM` modes in `useWorldStore`.
 - Diegetic **LEAVE ROOM** portal (`DoorPortal.jsx`) inside both opened doorways (EE 305 entrance + balcony): click it or press **Enter** → leave; **Esc** closes the doors.
-- **One continuous world:** the campus, sky and the closed hostel-pod shell (`RoomExteriorShell.jsx`) are **always rendered**; `worldMode` only switches the camera style. Inside, the first-person camera (`RoomLookControls.jsx`: drag look ±6° tilt, wheel zoom, WASD walk, fenced inside the walls) never sees the outside except through open doors / the see-through windows.
+- ~~One continuous world, first-person room camera (`RoomLookControls.jsx`)~~ — **superseded 2026-12-23**: inside, the room sits in a black void with the original orbit camera; the whole outside (shell + exterior physics group, `exteriorWorld`) stays mounted but `visible={false}` while `IN_ROOM`, shown from the moment you leave. `RoomLookControls.jsx` is unmounted (kept in the repo).
 - `CameraRig.jsx` glides room ↔ outside (damped ~1.1 s, FOV 50 ↔ 32).
 
 ### Phase 2 — Rapier physics, Thapar golf cart, follow camera, pad sensor, Skywalk ✅ (built 2026-12-10)
@@ -64,6 +66,9 @@ From Vibhu's top-down map *multiverse (tiet)* (2026-12-14): **-Z = North** (top 
 - `landmarks/Skywalk.jsx` moved NE and restyled coral red: tapered ramp wings, raised span on 4 piers with an arched side beam (drive over **or under** it), dark joint trim, SKYWALK on the south rail. Kept drivable (Vibhu's 2026-12-11 ramp ask) rather than a non-drivable pavilion.
 - Verified headless: pad → road, through the bollards (knocked), up / across / down the Skywalk (y 2.84 at 7.6 m/s), under the span, up the spur into the COS plaza (stops at the shop fronts), R back to the pad; the room view unchanged.
 - **Driving hint** (`DriveHud.jsx`): black bottom-left `WASD / ARROWS Drive · SPACE Drift · SHIFT Boost · R Reset`, dims after the first throttle.
+
+### Phase 2.6 — Campus map + fast travel ✅ (built 2026-12-23)
+- Full-screen to-scale map (`CampusMap.jsx`) from a real top-down capture (`MapCapture.jsx`, dev only → `public/map/`), Map button / M, diamond markers for the built places (`src/data/mapPlaces.js`), live cart arrow, click → fast travel (Rapier body move + camera snap). How it works + how to re-capture: NOTES.md → Campus map. **Re-capture whenever a landmark is added.**
 
 ### Phase 3 — Thapar campus landmarks & garden (next)
 - Refine the Skywalk to the real campus details; add real campus buildings (red-brick blocks from the reference photos).
@@ -91,4 +96,7 @@ From Vibhu's top-down map *multiverse (tiet)* (2026-12-14): **-Z = North** (top 
 | `src/components/landmarks/COSMarket.jsx` | COS Market arcade and plaza |
 | `src/components/landmarks/Skywalk.jsx` | Thapar Skywalk: coral-red ramp / raised span / ramp, open underneath |
 | `src/components/GolfCart.jsx` | drivable golf cart (physics + visuals + dust) |
-| `src/components/CameraRig.jsx` | monitor focus + world glides + golf-cart follow camera |
+| `src/components/CameraRig.jsx` | monitor focus + world glides + golf-cart follow camera (snaps after a fast travel) |
+| `src/components/CampusMap.jsx` | full-screen campus map, markers, cart arrow, fast travel |
+| `src/components/MapCapture.jsx` | dev-only top-down capture → `public/map/campus-map.webp` + `.json` |
+| `src/data/mapPlaces.js` / `src/utils/mapCoords.js` | map places (from campusLayout) / the one world → map helper |

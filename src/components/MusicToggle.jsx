@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useElectricalStore } from '../store/useElectricalStore'
+import { useWorldStore } from '../store/useWorldStore'
 import { HOVER_HINTS } from '../data/dialogues'
 import { KEYCAP_CSS, KEYCAP_SIZE, HUD_EDGE } from './keycapStyles'
 
@@ -33,21 +34,24 @@ function SpeakerIcon({ muted }) {
   )
 }
 
-// Top-left speaker keycap: mutes / unmutes the background music (also the M key)
+// Top-left speaker keycap: mutes / unmutes the background music. The M key does the same, but
+// only in the room — outside, M opens the campus map (CampusMap.jsx); the button works anywhere.
 export default function MusicToggle() {
   const muted = useElectricalStore((s) => s.musicMuted)
   const toggleMusicMuted = useElectricalStore((s) => s.toggleMusicMuted)
   const setHoverHint = useElectricalStore((s) => s.setHoverHint)
   const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
+  const inRoom = useWorldStore((s) => s.worldMode === 'IN_ROOM')
 
   // Keycap looks pressed while M is held (same animation as clicking it)
   const [pressed, setPressed] = useState(false)
 
-  // M toggles music (ignored while typing in a text field)
+  // M toggles music in the room (ignored while typing in a text field, and outside)
   useEffect(() => {
     const isM = (e) => e.key === 'm' || e.key === 'M'
     const onKeyDown = (e) => {
       if (!isM(e) || e.ctrlKey || e.metaKey || e.altKey) return
+      if (useWorldStore.getState().worldMode !== 'IN_ROOM') return
       const tag = e.target?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return
       setPressed(true)
@@ -79,9 +83,9 @@ export default function MusicToggle() {
         onPointerDown={(e) => e.stopPropagation()}
         onMouseEnter={() => setHoverHint(HOVER_HINTS.music)}
         onMouseLeave={() => clearHoverHint(HOVER_HINTS.music)}
-        aria-label={muted ? 'Unmute music (M)' : 'Mute music (M)'}
+        aria-label={`${muted ? 'Unmute' : 'Mute'} music${inRoom ? ' (M)' : ''}`}
         aria-pressed={!muted}
-        title={muted ? 'Unmute music (M)' : 'Mute music (M)'}
+        title={`${muted ? 'Unmute' : 'Mute'} music${inRoom ? ' (M)' : ''}`}
         style={{
           top: `${HUD_EDGE}px`,
           left: `${HUD_EDGE}px`,

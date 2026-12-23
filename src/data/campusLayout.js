@@ -61,3 +61,19 @@ export const COS = {
 
 // Thapar Skywalk (landmarks/Skywalk.jsx): west ramp → raised span → east ramp, along X
 export const SKYWALK = { x0: 16, rampL: 9.5, deckL: 9, zc: -24, topW: 7, footW: 4.6, h: 2.8 }
+
+// COS Market shop bays + the four drive-up kiosk pads in front of them (COSMarket.jsx draws the
+// pads + their sensors; the campus map marks them). Bay i's centre angle: cosBayAngle(i).
+export const COS_BAYS = 8
+export const cosBayAngle = (i) => COS.a0 + ((COS.a1 - COS.a0) / COS_BAYS) * (i + 0.5)
+export const cosPolar = (r, a) => ({ x: COS.centre.x + r * Math.cos(a), z: COS.centre.z + r * Math.sin(a) })
+export const COS_KIOSKS = {
+  r: COS.r + 3.8, // pad centres
+  pad: { depth: 1.9, width: 2.5, line: 0.08 }, // depth = radial
+  list: [
+    { bay: 5, id: 'CONTACT' },
+    { bay: 4, id: 'SPOTIFY' },
+    { bay: 3, id: 'DIARY' },
+    { bay: 2, id: 'SHOW LOVE' },
+  ],
+}

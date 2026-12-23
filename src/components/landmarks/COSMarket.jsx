@@ -12,13 +12,13 @@ import { Suspense, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { Text } from '@react-three/drei'
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
-import { COS, Y } from '../../data/campusLayout'
+import { COS, COS_BAYS, COS_KIOSKS, Y } from '../../data/campusLayout'
 import { useWorldStore } from '../../store/useWorldStore'
 
 const FONT = '/fonts/YanoneKaffeesatz-Bold.ttf'
 
 const { centre: C, r: R, a0: A0, a1: A1 } = COS
-const BAYS = 8
+const BAYS = COS_BAYS
 const STEP = (A1 - A0) / BAYS
 const R_IN = R - 6 // back of the building
 const SHOP_D = 3.2 // shop recess depth
@@ -29,14 +29,10 @@ const CANOPY = { r1: R + 3.5, y0: 4.25, t: 0.32 }
 const DECK = { y0: 4.2, t: 0.3 }
 const SIGN_PIERS = [2, 4, 6]
 const BENCH_BAYS = [1, 3, 5, 7]
-const KIOSK_R = R + 3.8
-const KIOSK_PAD = { depth: 1.9, width: 2.5, line: 0.08 }
-const KIOSKS = [
-  { bay: 5, id: 'CONTACT' },
-  { bay: 4, id: 'SPOTIFY' },
-  { bay: 3, id: 'DIARY' },
-  { bay: 2, id: 'SHOW LOVE' },
-]
+// Drive-up kiosk pads (shared with the campus map via campusLayout.js)
+const KIOSK_R = COS_KIOSKS.r
+const KIOSK_PAD = COS_KIOSKS.pad
+const KIOSKS = COS_KIOSKS.list
 
 const polar = (r, a, y = 0) => [C.x + r * Math.cos(a), y, C.z + r * Math.sin(a)]
 const chord = (r, half) => 2 * r * Math.sin(half)

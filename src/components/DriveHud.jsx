@@ -8,6 +8,7 @@ const KEYS = [
   ['SPACE', 'Drift'],
   ['SHIFT', 'Boost'],
   ['R', 'Reset'],
+  ['M', 'Map'],
 ]
 
 export default function DriveHud() {

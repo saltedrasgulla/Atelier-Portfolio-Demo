@@ -225,9 +225,11 @@ export default function GolfCart({ blocked }) {
     [m, dustObj]
   )
 
-  // Driving keys — only outside, never with a modal / book / diary open or while typing
+  // Driving keys — only outside, never with a modal / book / diary / the campus map open or
+  // while typing
   const canDrive = () => {
-    if (useWorldStore.getState().worldMode !== 'OUTSIDE_ROOM' || blockedRef.current || isTyping()) return false
+    const world = useWorldStore.getState()
+    if (world.worldMode !== 'OUTSIDE_ROOM' || world.isMapOpen || blockedRef.current || isTyping()) return false
     const r = useElectricalStore.getState()
     return !r.isBookOpen && !r.isDiaryOpen
   }
@@ -240,6 +242,9 @@ export default function GolfCart({ blocked }) {
       }
       if (!DRIVE_KEYS.has(e.code)) return
       e.preventDefault() // arrows / space must not scroll or "click" a focused button
+      // A key still held from before the keys were cleared (e.g. W held through the map) only
+      // auto-repeats — ignore it until it's pressed again
+      if (e.repeat && !keys.current.has(e.code)) return
       keys.current.add(e.code)
     }
     const up = (e) => {
@@ -275,6 +280,32 @@ export default function GolfCart({ blocked }) {
     cartTelemetry.speed = 0
     useWorldStore.getState().setParkedOnPad(true)
   }, [resetSeq])
+
+  // Fast travel from the campus map: move the body itself to the place's arrival point (clear
+  // ground, outside every trigger), facing the place, at rest; the camera snaps behind it
+  const travelSeq = useWorldStore((s) => s.cartTravelSeq)
+  useEffect(() => {
+    const rb = body.current
+    const target = useWorldStore.getState().cartTravelTarget
+    if (!rb || !travelSeq || !target) return
+    const y = CART_SPAWN.position[1]
+    rb.setTranslation({ x: target.x, y, z: target.z }, true)
+    rb.setRotation(spawnQuat.setFromAxisAngle(UP, target.yaw), true)
+    rb.setLinvel({ x: 0, y: 0, z: 0 }, true)
+    rb.setAngvel({ x: 0, y: 0, z: 0 }, true)
+    keys.current.clear()
+    st.current.steer = 0
+    st.current.fs = 0
+    cartTelemetry.position.set(target.x, y, target.z)
+    cartTelemetry.velocity.set(0, 0, 0)
+    cartTelemetry.speed = 0
+    cartTelemetry.yaw = target.yaw
+    cartTelemetry.snapCamera = true
+    // Arrivals are never on the pad or a kiosk pad (the sensors' exit events follow anyway)
+    const world = useWorldStore.getState()
+    world.setParkedOnPad(false)
+    world.setActiveCampusZone(null)
+  }, [travelSeq])
 
   /* ---- Driving model: runs inside Rapier's fixed physics step (frame-rate independent) ----
      Grounded (probe hits the surface just below): velocity lives in the surface's plane —
@@ -346,6 +377,11 @@ export default function GolfCart({ blocked }) {
       fs = moveToward(fs, 0, T.handbrake * dt)
       braking = braking || Math.abs(fs) > 0.5
     }
+    // Campus map open: no input (keys cleared above) and the cart brakes to a stop
+    if (store.isMapOpen) {
+      fs = moveToward(fs, 0, T.brake * dt)
+      braking = Math.abs(fs) > 0.05
+    }
 
     // Lateral grip: kill the sideways slide (less while drifting)
     lat.multiplyScalar(Math.exp(-(hb ? T.driftGrip : T.grip) * dt))
@@ -377,6 +413,7 @@ export default function GolfCart({ blocked }) {
     cartTelemetry.position.set(p.x, p.y, p.z)
     cartTelemetry.velocity.copy(out)
     cartTelemetry.speed = speedAbs
+    cartTelemetry.yaw = Math.atan2(fwd.x, fwd.z) // heading (forward = (sin yaw, cos yaw)), for the map
     cartTelemetry.ready = true
   })
 
@@ -497,7 +534,7 @@ export default function GolfCart({ blocked }) {
         ))}
         </group>
       </RigidBody>
-      <primitive ref={dustMesh} object={dustObj} />
+      <primitive ref={dustMesh} object={dustObj} name="cartDust" />
     </>
   )
 }
