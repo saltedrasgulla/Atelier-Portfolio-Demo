@@ -6,7 +6,7 @@ import { useWorldStore } from '../store/useWorldStore'
    Screen 1 (bootStage LOADING) — terminal-style lines type out while the 3D scene loads behind
    it; thin progress bar (real loader progress blended with an eased creep, holds ≤ 97 % until
    the scene is truly ready). Min 2.2 s; once `isSceneReady` → "ALL SYSTEMS READY." → fade.
-   Screen 2 (READY) — eyebrow + START button (click or Enter). START → bootStage STARTED, the
+   Screen 2 (READY) — eyebrow + 'saltedrasgulla' title (Mansalva) + START button (click or Enter). START → bootStage STARTED, the
    overlay fades out over 0.8 s and unmounts.
    Until STARTED every keyboard shortcut is swallowed here (capture phase on `document`; the
    app's shortcuts all listen on `window` in the bubble phase). RoomBGM's "first key / click
@@ -77,6 +77,7 @@ export default function BootOverlay() {
   // Hand-off from the static #pre-boot screen in index.html
   useEffect(() => {
     document.getElementById('pre-boot')?.remove()
+    document.fonts?.load('40px Mansalva') // the START-screen title font, fetched while the loader runs
     const t = setTimeout(() => setMinPassed(true), MIN_MS)
     const f = setTimeout(() => useWorldStore.getState().setSceneReady(), FORCE_READY_MS)
     return () => {
@@ -270,6 +271,19 @@ export default function BootOverlay() {
           }}
         >
           <div style={{ fontSize: '11px', letterSpacing: '0.32em', color: 'rgba(255,255,255,0.42)' }}>EE 305 · SALTED RASGULLA</div>
+          <h1
+            style={{
+              margin: '0 0 6px',
+              fontFamily: "'Mansalva', cursive",
+              fontWeight: 400,
+              fontSize: 'clamp(30px, 7.2vw, 80px)',
+              lineHeight: 1,
+              letterSpacing: '0.01em',
+              color: '#f4f1ea', // warm off-white
+            }}
+          >
+            saltedrasgulla
+          </h1>
           <button
             className="boot-start"
             onClick={start}
