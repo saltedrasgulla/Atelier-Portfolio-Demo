@@ -6,7 +6,7 @@ import { PORTFOLIO as P } from '../../data/portfolio'
 /*
   "My Portfolio" — a retro personal-site layout inside a RetroWindow:
   Home (big name + links), then pages with a left sidebar:
-  About · Experience · Projects (Software / Music / Art) · Contact.
+  About · Experience · Projects (Software / Hardware / Art) · Contact.
   All text/links come from src/data/portfolio.js.
 */
 
@@ -239,6 +239,8 @@ function HomePage({ go }) {
 
 function AboutPage({ notify }) {
   const a = P.about
+  // Figures are numbered 1, 2, … over the sections that have one
+  const figNo = a.sections.map((s, i) => a.sections.slice(0, i + 1).filter((t) => t.figure).length)
   return (
     <>
       <PageTitle khand>Welcome</PageTitle>
@@ -253,13 +255,13 @@ function AboutPage({ notify }) {
       {a.sections.map((s, i) => (
         <section key={s.heading} style={{ overflow: 'hidden', marginBottom: '6px' }}>
           <h2 style={subheadBold('26px', { margin: '6px 0 8px' })}>{s.heading}</h2>
-          {s.figure && !s.figure.wide && <Figure figure={s.figure} index={i + 1} />}
+          {s.figure && !s.figure.wide && <Figure figure={s.figure} index={figNo[i]} />}
           {s.paragraphs.map((t, j) => (
             <p key={j} className="pf-p">
               {t}
             </p>
           ))}
-          {s.figure?.wide && <Figure figure={s.figure} index={i + 1} />}
+          {s.figure?.wide && <Figure figure={s.figure} index={figNo[i]} />}
         </section>
       ))}
       <p className="pf-p" style={{ marginTop: '8px' }}>
@@ -281,9 +283,13 @@ function ExperiencePage({ notify }) {
               <div style={subheading('23px', { marginTop: '2px' })}>{x.role}</div>
             </div>
             <div style={{ textAlign: 'right', fontFamily: SERIF, fontSize: '11px', fontWeight: 700, color: INK }}>
-              <ExtLink url={x.url} onMissing={() => notify('Link coming soon!')}>
-                {x.urlLabel}
-              </ExtLink>
+              {x.url ? (
+                <ExtLink url={x.url} onMissing={() => notify('Link coming soon!')}>
+                  {x.urlLabel}
+                </ExtLink>
+              ) : (
+                x.urlLabel
+              )}
               <div style={{ fontWeight: 600, marginTop: '4px' }}>{x.dates}</div>
             </div>
           </div>

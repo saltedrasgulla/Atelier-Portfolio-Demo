@@ -67,7 +67,8 @@ export default function InfoModal({ isOpen, onClose, title, paragraphs = [], chi
           fontSize: '48px',        // Scaled up for Amatic SC visual balance
           fontWeight: '700', 
           fontFamily: '"Amatic SC", cursive, sans-serif',
-          letterSpacing: '1px'
+          letterSpacing: '1px',
+          color: '#ffffff', // explicit: never follow the visitor's light / dark system theme
         }}>
           {title}
         </h2>

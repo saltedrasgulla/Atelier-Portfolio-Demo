@@ -4,6 +4,7 @@ import { OS_WIDTH_PX, OS_HEIGHT_PX, DESKTOP_TASKBAR_H } from './monitorConfig'
 import PortfolioWindow from './os/PortfolioWindow'
 import StartMenu from './os/StartMenu'
 import PowerScreen from './os/PowerScreen'
+import PhotosWindow from './os/PhotosWindow'
 
 const TASKBAR_H = DESKTOP_TASKBAR_H
 
@@ -19,7 +20,7 @@ const NEXT_POWER = {
 // Desktop area above the taskbar, in DesktopOS layout px (windows live in here)
 const DESK_BOUNDS = { w: OS_WIDTH_PX, h: OS_HEIGHT_PX - TASKBAR_H }
 
-const WINDOW_TITLES = { portfolio: 'My Portfolio', papers: 'Something', photos: 'Photos' }
+const WINDOW_TITLES = { portfolio: 'My Portfolio', papers: 'Something', photos: 'sem1pics' }
 
 // Grey behind the wallpaper image (shows while it loads)
 const WALLPAPER_GREY = '#61616d'
@@ -114,7 +115,7 @@ export default function DesktopOS() {
   const startItems = [
     { icon: '📁', label: 'My Portfolio', name: 'portfolio' },
     { icon: '📁', label: 'Something', name: 'papers' },
-    { icon: '🖼️', label: 'Photos', name: 'photos' },
+    { icon: '🖼️', label: 'sem1pics', name: 'photos' },
   ].map((it) => ({
     ...it,
     onClick: () => {
@@ -181,7 +182,7 @@ export default function DesktopOS() {
 
         <DesktopIcon icon="📁" label="My Portfolio" onOpen={openWindow('portfolio')} />
         <DesktopIcon icon="📁" label="Something" onOpen={openWindow('papers')} />
-        <DesktopIcon icon="🖼️" label="Photos" onOpen={openWindow('photos')} />
+        <DesktopIcon icon="🖼️" label="sem1pics" onOpen={openWindow('photos')} />
 
       </div>
 
@@ -196,8 +197,13 @@ export default function DesktopOS() {
         />
       )}
 
-      {/* Simple Active Window Modal (Something / Photos) — "Coming soon" for now */}
-      {activeWindow && activeWindow !== 'portfolio' && !minimized && (
+      {/* sem1pics — photo folder (thumbnails → click to view) */}
+      {activeWindow === 'photos' && !minimized && (
+        <PhotosWindow title={WINDOW_TITLES.photos} onClose={closeWindow} />
+      )}
+
+      {/* Simple Active Window Modal (Something) — "Coming soon" for now */}
+      {activeWindow && activeWindow !== 'portfolio' && activeWindow !== 'photos' && !minimized && (
         <div
           onClick={stop}
           style={{

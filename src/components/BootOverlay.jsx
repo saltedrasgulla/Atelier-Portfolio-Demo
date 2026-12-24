@@ -6,7 +6,7 @@ import { useWorldStore } from '../store/useWorldStore'
    Screen 1 (bootStage LOADING) — terminal-style lines type out while the 3D scene loads behind
    it; thin progress bar (real loader progress blended with an eased creep, holds ≤ 97 % until
    the scene is truly ready). Min 2.2 s; once `isSceneReady` → "ALL SYSTEMS READY." → fade.
-   Screen 2 (READY) — eyebrow + 'saltedrasgulla' title (Mansalva) + START button (click or Enter). START → bootStage STARTED, the
+   Screen 2 (READY) — eyebrow + 'saltedrasgulla' title (Amatic SC Bold) + START button (click or Enter). START → bootStage STARTED, the
    overlay fades out over 0.8 s and unmounts.
    Until STARTED every keyboard shortcut is swallowed here (capture phase on `document`; the
    app's shortcuts all listen on `window` in the bubble phase). RoomBGM's "first key / click
@@ -77,7 +77,7 @@ export default function BootOverlay() {
   // Hand-off from the static #pre-boot screen in index.html
   useEffect(() => {
     document.getElementById('pre-boot')?.remove()
-    document.fonts?.load('40px Mansalva') // the START-screen title font, fetched while the loader runs
+    document.fonts?.load("700 40px 'Amatic SC'") // the START-screen title font, fetched while the loader runs
     const t = setTimeout(() => setMinPassed(true), MIN_MS)
     const f = setTimeout(() => useWorldStore.getState().setSceneReady(), FORCE_READY_MS)
     return () => {
@@ -274,9 +274,9 @@ export default function BootOverlay() {
           <h1
             style={{
               margin: '0 0 6px',
-              fontFamily: "'Mansalva', cursive",
-              fontWeight: 400,
-              fontSize: 'clamp(30px, 7.2vw, 80px)',
+              fontFamily: "'Amatic SC', cursive",
+              fontWeight: 700,
+              fontSize: 'clamp(40px, 9vw, 100px)', // Amatic is narrow: a bit bigger than the old Mansalva size
               lineHeight: 1,
               letterSpacing: '0.01em',
               color: '#f4f1ea', // warm off-white

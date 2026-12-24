@@ -26,18 +26,42 @@ export const PORTFOLIO = {
   // ---- About ----
   about: {
     intro: [
-      "Welcome to my little corner of the internet — a 1:1 digital twin of my hostel room in Patiala, built in 3D. I'm a first-year B.E. Electronics & Computer Engineering student at Thapar Institute of Engineering & Technology, originally from Noida. I'm into ...",
-      "Thanks for taking the time to poke around the room. [Add a line inviting people to say hi — and point them to the Contact page.]",
+      "Welcome to my little corner of the internet — a 1:1 digital twin of my hostel room in Patiala, built in 3D. I'm a first-year BTech Electronics & Computer Engineering student at Thapar Institute of Engineering & Technology, originally from Noida. I'm into creative technology, interactive web development and software engineering — anything where engineering meets design.",
+      "Thanks for taking the time to poke around the room. If you'd like to say hi, or have an opportunity in mind, head over to the Contact page — I'd love to hear from you!",
     ],
     sections: [
       {
         heading: 'About Me',
         paragraphs: [
-          '[My story — how I got into building things, what got me curious.]',
-          "Right now I'm in my first year at Thapar, graduating in 2030. [What you're learning or building these days.]",
+          "I like building things people can actually play with. This room is my biggest one so far: I took the real AutoCAD measurements of my hostel room (3.40 m × 2.67 m × 2.90 m) and rebuilt it piece by piece in React Three Fiber — the desk, the shelf, the switchboard, even the computer you're using right now.",
+          "Right now I'm in my first year at Thapar, graduating in 2030. I mostly code in JavaScript and Python, and I'm strengthening my foundations in Data Structures and Algorithms. Next, I want to explore game development and more work at the intersection of engineering and creative design.",
         ],
         // wide: full-width photo under the text (like the reference)
-        figure: { image: '/portfolio/about.png', caption: '[Add a caption]', wide: true },
+        figure: { image: '/portfolio/about.png', caption: 'Little me', wide: true },
+      },
+      {
+        heading: 'Education',
+        paragraphs: [
+          'Thapar Institute of Engineering & Technology, Patiala — BTech, Electronics & Computer Engineering (2026 – 2030).',
+          'Delhi Public School, R.K. Puram — CBSE Class 12 (Physics, Chemistry, Maths, Computer Science): 93.8%.',
+          'Delhi Public School, Sector-30, Noida — CBSE Class 10 (Mathematics, French): 95.6%.',
+        ],
+      },
+      {
+        heading: 'Skills',
+        paragraphs: [
+          'Languages & databases: Python, JavaScript, SQL.',
+          'Web & 3D: HTML5, CSS3, React, Three.js, React Three Fiber, Vite, Zustand, Rapier physics.',
+          'Tools: Blender, AutoCAD, Git, GitHub, Vercel.',
+          'I also love leading teams, solving problems and pitching ideas — in English, Hindi or French.',
+        ],
+      },
+      {
+        heading: 'Achievements',
+        paragraphs: [
+          'Merit Scholarship recipient, Thapar Institute of Engineering & Technology (Summer Semester 2026–27).',
+          'Gold Medalist (Academic Scholar) at Delhi Public School, for academic excellence seven years in a row (Grades 5–12).',
+        ],
       },
       {
         heading: 'My Hobbies',
@@ -45,32 +69,34 @@ export const PORTFOLIO = {
         figure: { image: '', caption: '[Add a photo]' },
       },
     ],
-    outro: "Thanks for reading about me! I hope you enjoy exploring the rest of the room. [Hint at an easter egg?]",
+    outro: "Thanks for reading about me! I hope you enjoy exploring the rest of the room — and stepping outside, too. Not everything in here is just for show.",
   },
 
-  // ---- Experience (add as many as you like) ----
+  // ---- Experience (newest first; add as many as you like) ----
+  // url: '' → urlLabel shows as plain text (no link)
   experience: [
     {
-      title: '[Company / Club]',
-      role: '[Your role]',
-      dates: '[Start – End]',
-      url: '',
-      urlLabel: '[website.com]',
-      summary: '[One or two lines about the organisation and what it does.]',
+      title: 'Girl Up',
+      role: 'Member',
+      dates: 'Sept 2026 – Present',
+      url: 'https://girlup.org',
+      urlLabel: 'girlup.org',
+      summary: 'A UN initiative for gender equality.',
       bullets: [
-        '[Something you built or achieved — add a number if you can.]',
-        '[Another highlight.]',
-        '[A skill or tool you used.]',
+        'Part of a pan-India regional team working to empower, train and connect young women as leaders and advocates for gender equality.',
       ],
     },
     {
-      title: '[Another place]',
-      role: '[Your role]',
-      dates: '[Start – End]',
+      title: 'The Catalyst',
+      role: 'President',
+      dates: 'Aug 2024 – Mar 2026',
       url: '',
-      urlLabel: '[website.com]',
-      summary: '[One or two lines about it.]',
-      bullets: ['[Highlight.]', '[Highlight.]'],
+      urlLabel: 'DPS R.K. Puram',
+      summary: "The chemistry society of Delhi Public School, R.K. Puram.",
+      bullets: [
+        "Led the school's chemistry society, overseeing club direction, student coordination and academic initiatives.",
+        'Managed club operations and worked with faculty advisors and members to plan and run society events and competitions.',
+      ],
     },
   ],
 
@@ -85,30 +111,24 @@ export const PORTFOLIO = {
         icon: '💻',
         items: [
           {
-            title: 'Atelier',
-            meta: 'React · Three.js · React Three Fiber',
+            title: 'Room Twin',
+            meta: 'React · Three.js · React Three Fiber · Rapier · AutoCAD',
             description:
-              "This website! A 1:1 CAD-accurate 3D twin of my hostel room — with a working desk lamp, a PIN-locked book, a balcony door, and the very computer you're using right now.",
-            url: '',
-          },
-          {
-            title: '[Project name]',
-            meta: '[Tech used]',
-            description: '[What it does and why you built it.]',
+              "This website! A 1:1 digital twin of my hostel room, built from exact AutoCAD measurements. Flick the switches, knock the physics letters off the shelf, crack the PIN-locked book, use the very computer you're on right now — then step outside and drive a golf cart around campus.",
             url: '',
           },
         ],
       },
       {
-        id: 'music',
-        title: 'Music',
-        subtitle: 'Playlists & more',
-        icon: '🎵',
+        id: 'hardware',
+        title: 'Hardware',
+        subtitle: 'Things I built',
+        icon: '🛠️',
         items: [
           {
-            title: '[Playlist / track]',
-            meta: '[Spotify · SoundCloud]',
-            description: '[What it is.]',
+            title: '[Project name]',
+            meta: '[Parts / tools used]',
+            description: '[What it does and how you built it.]',
             url: '',
           },
         ],
