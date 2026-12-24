@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import * as THREE from 'three'
 import { PARKING_PAD_POS } from '../data/campusLayout'
+import { track } from '../utils/analytics'
 
 /* World-level state (see MULTIVERSE_PLAN.md): which side of the walls the visitor is on,
    the two doors, the golf cart's parking state, and what the outside camera looks at.
@@ -79,6 +80,7 @@ export const useWorldStore = create((set, get) => ({
     const s = get()
     if (s.worldMode !== 'IN_ROOM') return
     const door = doorName ?? (s.openDoors.entrance ? 'entrance' : s.openDoors.balcony ? 'balcony' : null)
+    track('leave_room', { door: door ?? 'unknown' })
     set({ worldMode: 'TRANSITIONING', transitionTo: 'OUTSIDE_ROOM', activeExitDoor: door, hasDriven: false })
   },
   enterRoom: () => {

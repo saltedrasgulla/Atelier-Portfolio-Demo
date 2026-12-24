@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import RetroWindow from './RetroWindow'
 import { useScrollAssist } from './useScrollAssist'
 import { PORTFOLIO as P } from '../../data/portfolio'
+import { track } from '../../utils/analytics'
 
 /*
   "My Portfolio" — a retro personal-site layout inside a RetroWindow:
@@ -109,10 +110,10 @@ const PF_CSS = `
 
 // External link that works once a URL is added; until then it reports "coming soon"
 // `download` (a filename) makes the browser save the file instead of opening it
-function ExtLink({ url, children, onMissing, className = 'pf-link', style, title, download }) {
+function ExtLink({ url, children, onMissing, onClick, className = 'pf-link', style, title, download }) {
   if (url) {
     return (
-      <a href={url} target="_blank" rel="noreferrer" className={className} style={style} title={title} download={download}>
+      <a href={url} target="_blank" rel="noreferrer" className={className} style={style} title={title} download={download} onClick={onClick}>
         {children}
       </a>
     )
@@ -156,6 +157,7 @@ function ResumeBox({ notify }) {
         <ExtLink
           url={P.resumeUrl}
           download="Vibhu Gupta Resume.pdf"
+          onClick={() => track('resume_download')}
           onMissing={() => notify('Resume coming soon — check back later!')}
           style={{ fontSize: '11px', display: 'inline-block', marginTop: '2px' }}
         >
@@ -369,6 +371,7 @@ function ContactPage({ notify }) {
     }
     if (P.email) {
       // No backend yet: hand the message to the visitor's own mail app
+      track('contact_click', { method: 'form', location: 'portfolio' }) // nothing typed is sent
       const subject = `Portfolio message from ${form.name}`
       const body = `${form.message}\n\n— ${form.name} (${form.email})${form.company ? `, ${form.company}` : ''}`
       window.location.href = `mailto:${P.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
@@ -402,6 +405,7 @@ function ContactPage({ notify }) {
               url={s.url}
               className="pf-square"
               title={s.label}
+              onClick={() => track('contact_click', { method: s.label.toLowerCase(), location: 'portfolio' })}
               onMissing={() => notify(`${s.label} link coming soon!`)}
             >
               {s.icon ? (
@@ -426,7 +430,12 @@ function ContactPage({ notify }) {
       <p className="pf-p" style={{ fontWeight: 700 }}>
         Email:{' '}
         {P.email ? (
-          <a className="pf-link" style={{ fontWeight: 400 }} href={`mailto:${P.email}`}>
+          <a
+            className="pf-link"
+            style={{ fontWeight: 400 }}
+            href={`mailto:${P.email}`}
+            onClick={() => track('contact_click', { method: 'email', location: 'portfolio' })}
+          >
             {P.email}
           </a>
         ) : (

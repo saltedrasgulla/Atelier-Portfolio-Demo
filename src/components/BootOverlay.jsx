@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useProgress } from '@react-three/drei'
 import { useWorldStore } from '../store/useWorldStore'
+import { track } from '../utils/analytics'
 
 /* Full-screen black boot sequence (outside <Canvas>, above everything):
    Screen 1 (bootStage LOADING) — terminal-style lines type out while the 3D scene loads behind
@@ -42,6 +43,8 @@ const KEYFRAMES = `
 @keyframes bootBlink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
 @keyframes bootIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 .boot-start { transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease; }
+.boot-about { color: rgba(255,255,255,0.3); text-decoration: none; transition: color 0.2s ease; }
+.boot-about:hover, .boot-about:focus-visible { color: rgba(255,255,255,0.75); outline: none; text-decoration: underline; text-underline-offset: 4px; }
 .boot-start:hover, .boot-start:focus-visible { background: #ffffff !important; color: #060608 !important; box-shadow: 0 0 28px rgba(255,255,255,0.22); outline: none; }
 `
 
@@ -137,6 +140,7 @@ export default function BootOverlay() {
 
   const start = useCallback(() => {
     if (useWorldStore.getState().bootStage !== 'READY') return
+    track('start_room')
     setLeaving(true) // pointer-events off immediately
     setBootStage('STARTED')
     setTimeout(() => setGone(true), FADE_OUT_MS)
@@ -155,6 +159,7 @@ export default function BootOverlay() {
     const onKey = (e) => {
       e.stopPropagation()
       if (e.type === 'keydown' && e.key === 'Enter') {
+        if (e.target?.closest?.('a')) return // Enter on the focused About link follows the link
         e.preventDefault()
         start()
       } else if (
@@ -303,6 +308,10 @@ export default function BootOverlay() {
             START
           </button>
           <div style={{ fontSize: '10px', letterSpacing: '0.3em', color: 'rgba(255,255,255,0.3)' }}>PRESS ENTER</div>
+          {/* Plain text page for search engines + anyone without 3D (seo/seoPages.js) */}
+          <a className="boot-about" href="/about/" style={{ fontSize: '10px', letterSpacing: '0.3em', marginTop: '-12px' }}>
+            ABOUT
+          </a>
         </div>
       )}
     </div>

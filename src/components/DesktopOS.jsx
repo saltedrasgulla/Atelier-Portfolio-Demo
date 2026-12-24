@@ -5,6 +5,7 @@ import PortfolioWindow from './os/PortfolioWindow'
 import StartMenu from './os/StartMenu'
 import PowerScreen from './os/PowerScreen'
 import PhotosWindow from './os/PhotosWindow'
+import { track } from '../utils/analytics'
 
 const TASKBAR_H = DESKTOP_TASKBAR_H
 
@@ -91,7 +92,10 @@ export default function DesktopOS() {
   const startBtnRef = useRef(null)
 
   const open = (name) => {
-    if (name === 'portfolio' && activeWindow !== 'portfolio') triggerDialogue('portfolio')
+    if (name === 'portfolio' && activeWindow !== 'portfolio') {
+      triggerDialogue('portfolio')
+      track('open_portfolio')
+    }
     setActiveWindow(name)
     setMinimized(false)
   }

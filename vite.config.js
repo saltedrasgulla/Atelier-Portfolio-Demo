@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { Buffer } from 'node:buffer'
+import seoPages from './seo/seoPages.js'
 
 // Path separator in module ids (/ or \ on Windows)
 const SEP = String.raw`[/\\]`
@@ -44,7 +45,8 @@ function campusMapSaver() {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), campusMapSaver()],
+  // seoPages: /about/ text page, structured data, live-only Google tag (seo/seoPages.js)
+  plugins: [react(), campusMapSaver(), seoPages()],
   build: {
     // The two big vendor chunks are single libraries that can't be split further:
     // @dimforge/rapier3d-compat ships its WASM inlined as base64 (~2.2 MB) and three.js is ~1 MB.
