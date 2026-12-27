@@ -7,17 +7,17 @@ A running handover log so any Claude session (or any machine) can pick up exactl
 
 ---
 
-## How Vibhu works (read this first)
+## How Vibhu works
 
 - **Rough first pass, refine later.** Get each feature working quickly; Vibhu will polish everything repeatedly later. Don't over-polish unasked — suggest polish ideas instead.
 - **Small, isolated, easy-to-revert steps.** Vibhu tests in the browser and reverts freely when something doesn't feel right ("undo these changes, hate them"). Never mix unrelated changes in one step.
 - **Vibhu chooses the commit messages** (short, e.g. `esc key`, `dialogue box structure`) and asks for commits explicitly. Don't commit or push unasked.
 - **Aesthetic:** warm, handmade, "lived-in room" (beige walls, wood, cream paper, navy book, hand-drawn fonts, keycap ESC). Avoid generic "slick web app" glassmorphism unless asked — Vibhu called the current dialogue box "so Claude coded".
-- Run `npm run build` (and `npx eslint <changed files>`) after every change.
+- Run `npm run build` (and `npx eslint <changed files>`) after logic changes and before publishing, not for small visual or text changes.
 
 ---
 
-## 📌 Figure out next session (start here)
+## 📌 Figure out next session
 
 **First thing — fonts & music**
 - [ ] **Music source.** Currently a hidden 1×1 YouTube player playing "Daydream" (`RoomBGM.jsx`). Problems: breaks YouTube's embed policy (visible ≥200×200, no audio-only), possible invisible ads, silent on iPhones/most mobile, blocked by ad blockers. Options: visible mini player (e.g. a music app window in DesktopOS), Spotify embed (30 s preview when logged out), back to the public-domain rain loop (`BackgroundMusic.jsx` + `rain-drizzle-loop.mp3` still in the repo), or a royalty-free track. Decide, then test on desktop + phone.
@@ -172,7 +172,7 @@ Henry-Heffernan-style 3D zoom into the monitor (no 2D modal).
 - Interactive meshes that stop propagation (switches, book) still act while focused and don't exit — known/accepted.
 
 ### Desktop OS — `src/components/DesktopOS.jsx`
-Wallpaper (`public/desktop wallpaper.jpeg` — fantasy landscape, two figures + red moons, since 2026-12-23; was the cat `wallpaper.jpg`), **Something** (was Papers; store key still `papers`) / **sem1pics** icons (sem1pics was Photos; store key still `photos`). Something shows a simple **"Coming soon"** window in Amatic SC (title from `WINDOW_TITLES`). **sem1pics** (`os/PhotosWindow.jsx`, 2026-12-24) is a photo folder: thumbnails of `public/sem1 pics/1.jpeg` + `2.jpeg` (list `PHOTOS` at the top of the file; the folder name has a space → `%20` in the URL), click one to view it fitted in the window, ← back, ✕ close. taskbar with a **live IST clock** (`IstClock`: device clock → `Asia/Kolkata` via `Intl.DateTimeFormat`, 24 h `HH:MM IST`, checked every second, re-renders only when the minute changes — correct for visitors in any timezone, no network call). Open window is shared via the store (`desktopActiveWindow`). Icon/window/taskbar clicks stop DOM propagation.
+Wallpaper (`public/desktop wallpaper.jpeg` — fantasy landscape, two figures + red moons, since 2026-12-23; was the cat `wallpaper.jpg`), **Something** (was Papers; store key still `papers`) / **sem1pics** icons (sem1pics was Photos; store key still `photos`). Something shows a simple **"Coming soon"** window in Amatic SC (title from `WINDOW_TITLES`). **sem1pics** (`os/PhotosWindow.jsx`, 2026-12-24) is a photo folder: thumbnails of the photos in `public/sem1 pics/` (1.jpeg, 2.jpeg, 3.png, 4.jpeg, 5.jpeg since 2026-12-27; list `PHOTOS` at the top of the file; the folder name has a space → `%20` in the URL), click one to view it fitted in the window, ← back, ✕ close. Photo view (2026-12-27): small thin ‹ › arrows at the sides (same height, 10×22 px), ← → keys while zoomed into the monitor (like the book), swipe on touch, 0.22 s slide-in from the direction you moved. Stops at the ends like the book: no ‹ / ← on the first photo, no › / → on the last (the arrow is dimmed and disabled). Desktop icon is a 📁 folder like the others. taskbar with a **live IST clock** (`IstClock`: device clock → `Asia/Kolkata` via `Intl.DateTimeFormat`, 24 h `HH:MM IST`, checked every second, re-renders only when the minute changes — correct for visitors in any timezone, no network call). Open window is shared via the store (`desktopActiveWindow`). Icon/window/taskbar clicks stop DOM propagation.
 
 ### Dialogue & status box — `src/components/DialogueBox.jsx` + `src/data/dialogues.js`
 Starts **minimised** (`collapsed` initial `true`, 2026-12-02); the unread dot on the tab shows when there are lines to read.
@@ -230,7 +230,7 @@ Right-edge 72 px glass sidebar (`zIndex 100`), icon-only buttons top → bottom:
 Electrical (`taskLightOn`, `isFairyLightsOn`), book (`isBookOpen`), camera state machine, dialogue/hover state, `desktopActiveWindow`.
 
 ### Fonts
-- Google Fonts in `index.html`: Amatic SC 400/700, Khand 400/700 (portfolio names/titles; 700 = sidebar name), IBM Plex Serif 400/600/700 (portfolio window body), JetBrains Mono 400/600 (unused), Nunito 600/700 (dialogue card); Amatic SC 700 is also the START-screen title (Mansalva removed 2026-12-24).
+- Google Fonts in `index.html`: Amatic SC 400/700, Khand 400/700 (portfolio names/titles; 700 = sidebar name), IBM Plex Serif 400/600/700 (portfolio window body), JetBrains Mono 400/600 (unused), Nunito 600/700 (dialogue card); Amatic SC 700 is also the START button (Mansalva removed 2026-12-24).
 - Self-hosted: `public/fonts/AmaticSC-Bold.ttf` / `-Regular.ttf` (used by the shelf-book spine). **Don't overwrite these** (one session accidentally did and restored from git).
 
 ### Boot sequence — `BootOverlay.jsx` + `SceneReadyProbe.jsx` + `#pre-boot` in `index.html` (2026-12-23)
@@ -238,7 +238,7 @@ Two black full-screen stages over the canvas (Vibhu asked for it explicitly this
 - **`#pre-boot`** (inline style in `index.html`, html/body/#root `#060608`): black screen + blinking cursor before JS loads; BootOverlay removes it on mount, same spot so there is no jump.
 - **Screen 1 — typing loader:** JetBrains Mono lines typed one after another (`LINES` at the top of `BootOverlay.jsx`), then **ALL SYSTEMS READY.** only once the scene is ready *and* at least 2.2 s have passed; 450 ms hold, 350 ms fade. Progress bar + % written straight to the DOM from rAF (no re-renders): eases toward 92 % on its own, follows `useProgress` but holds at ≤ 97 % until ready, then 100 %.
 - **Readiness** (`useWorldStore`: `isSceneReady`, `bootParts`, `markBootPart`, `setSceneReady`): `<BootMark id="roomPhysics"/>` and `id="exteriorPhysics"` inside each `<Physics>` mark Rapier as mounted; `<SceneReadyProbe/>` (in the Canvas) waits for `useProgress` idle + all `BOOT_PARTS` + 5 rendered frames. 15 s safety net forces ready. Exterior shaders still compile on first exit (that world is hidden while IN_ROOM).
-- **Screen 2 — START:** eyebrow "EE 305 · SALTED RASGULLA", big **"saltedrasgulla" title in Amatic SC Bold** (was Mansalva until 2026-12-24; `clamp(40px, 9vw, 100px)`, warm off-white `#f4f1ea`, preloaded with `document.fonts.load` while the loader runs), Amatic SC START button (1 px rgba(255,255,255,.28) border, hover inverts), "PRESS ENTER". Click / Enter → `bootStage` `LOADING → READY → STARTED`, 800 ms fade (pointer-events off at once), then unmount. The same gesture unlocks RoomBGM (YouTube) — there is no Web Audio context.
+- **Screen 2 — START:** eyebrow "EE 305 · SALTED RASGULLA", Amatic SC START button (the big "saltedrasgulla" title above it — Mansalva, then Amatic SC Bold — was **removed 2026-12-27**, Vibhu's call; Amatic SC 700 is still preloaded with `document.fonts.load` for the button) (1 px rgba(255,255,255,.28) border, hover inverts), "PRESS ENTER". Click / Enter → `bootStage` `LOADING → READY → STARTED`, 800 ms fade (pointer-events off at once), then unmount. The same gesture unlocks RoomBGM (YouTube) — there is no Web Audio context.
 - **Shortcuts blocked until STARTED:** a `document` capture-phase keydown/keyup listener stops propagation (all app shortcuts listen on `window`); RoomBGM’s window-capture unlock still sees the key. The intro banter in `DialogueBox` waits for `bootStage === "STARTED"`.
 - **S = skip (dev only for now):** pressing **S** at any boot stage jumps straight into the room (no fade, no waiting for readiness), with a faint "S · SKIP" hint bottom-right. Gated by `SKIP_ENABLED = import.meta.env.DEV` in `BootOverlay.jsx`, so it works in `npm run dev` but not on the live site; set it to `true` to give it to everyone. Typing runs at `TYPE_SPEED = 1.75`× the original pace.
 - Headless (swiftshader) took ~14 s to reach START because the slow software renderer starves the typing timers; a real GPU should be ~3 s.
@@ -422,3 +422,4 @@ Short-term ideas offered: left-align the text (Vite's default `text-align: cente
 | 2026-12-24 | *(uncommitted)* | **Portfolio filled from Vibhu's resume** (`portfolio.js`): About intro + About Me, new Education / Skills / Achievements sections, outro; Experience = Girl Up (member) + The Catalyst (president); Software project renamed **Room Twin**, empty placeholder project dropped. Experience link label shows as plain text when `url` is empty; figure numbers count only sections with a photo. Phone number and college email deliberately left off. Hobbies still a placeholder. Verified headless |
 | 2026-12-24 | *(uncommitted)* | START-screen "saltedrasgulla" title: Mansalva → **Amatic SC Bold** (Mansalva dropped from the Google Fonts link) |
 | 2026-12-25 | *(uncommitted)* | **Search + analytics:** new title / description / canonical / Open Graph + Twitter tags + `og-image.jpg` screenshot; WebSite + Person JSON-LD; `/about/` text page generated from `portfolio.js` (no resume link); robots.txt + sitemap.xml; GA4 tag (live domain only) + 5 events; ABOUT link on the START screen. Verified: prod build + preview (`/about/` with JS off, robots / sitemap / image 200, loader → START → room, ABOUT link, no tag on localhost), events with a gtag stub on dev, no console errors |
+| 2026-12-27 | *(uncommitted)* | sem1pics: photos 3.png / 4.jpeg / 5.jpeg added; photo slider (‹ › arrows, ← → keys while zoomed in, swipe, slide-in; stops at the first / last photo like the book); 📁 icon. START screen: big "saltedrasgulla" title removed |

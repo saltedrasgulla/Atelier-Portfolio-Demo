@@ -1,8 +1,11 @@
 # Project Atelier — 3D Interactive Hostel Room Portfolio
 
-> **Start every session by reading [`NOTES.md`](NOTES.md)** (and [`MULTIVERSE_PLAN.md`](MULTIVERSE_PLAN.md) for the Thapar campus multiverse: step outside, golf cart, Red Road, landmarks). It has the per-element details, how Vibhu likes to work, what was tried and rejected, gotchas, and the session log. Update it whenever a feature lands or is reverted.
+> **Read [`NOTES.md`](NOTES.md) only when the task needs it, and only the relevant section** (search its headings first; don't read the whole file). Don't read it before small visual or text changes, but still log them there. Same for [`MULTIVERSE_PLAN.md`](MULTIVERSE_PLAN.md) (Thapar campus multiverse: step outside, golf cart, Red Road, landmarks): only for campus work. `NOTES.md` has the per-element details, how Vibhu likes to work, what was tried and rejected, gotchas, and the session log. Update it whenever a feature lands or is reverted.
 
 @PLAN.md
+
+## Quick edits
+For small visual or text changes, edit directly. Don't plan, build, run or take screenshots unless I ask. Only test changes to logic, or before publishing.
 
 ## 1. Project Overview
 - **Owner:** Vibhu Gupta
@@ -84,7 +87,7 @@
 - Always inspect existing variable names in `DeskWall.jsx` (e.g., `topThickness`, `cupboardBottomY`, `cupboardPly`) before editing—do not invent duplicate dimension constants.
 - Never include unused imports (ESLint flags `React is defined but never used`).
 - Keep 2D overlays/modals outside `<Canvas>` in `App.jsx` and sync 3D click triggers via Zustand (`useElectricalStore`).
-- Run `npm run build` after multi-file edits to verify there are zero Vite or ESLint errors.
+- Run `npm run build` (and `npx eslint <changed files>`) after logic changes and before publishing, to verify there are zero Vite or ESLint errors. Not for small visual or text changes, even across several files.
 - Read Zustand with selectors (`useElectricalStore((s) => s.x)`) in 3D components — whole-store reads re-render the scene on every hover/dialogue change.
 - Don't commit or push unless Vibhu asks; Vibhu picks the commit message, used exactly as given — **no `Co-Authored-By: Claude` or any other attribution line**.
 - Keep `NOTES.md` up to date (element sections, rejected ideas, session log).

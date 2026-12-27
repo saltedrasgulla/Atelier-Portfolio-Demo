@@ -119,7 +119,7 @@ export default function DesktopOS() {
   const startItems = [
     { icon: '📁', label: 'My Portfolio', name: 'portfolio' },
     { icon: '📁', label: 'Something', name: 'papers' },
-    { icon: '🖼️', label: 'sem1pics', name: 'photos' },
+    { icon: '📁', label: 'sem1pics', name: 'photos' },
   ].map((it) => ({
     ...it,
     onClick: () => {
@@ -186,7 +186,7 @@ export default function DesktopOS() {
 
         <DesktopIcon icon="📁" label="My Portfolio" onOpen={openWindow('portfolio')} />
         <DesktopIcon icon="📁" label="Something" onOpen={openWindow('papers')} />
-        <DesktopIcon icon="🖼️" label="sem1pics" onOpen={openWindow('photos')} />
+        <DesktopIcon icon="📁" label="sem1pics" onOpen={openWindow('photos')} />
 
       </div>
 
@@ -321,7 +321,7 @@ export default function DesktopOS() {
                 textOverflow: 'ellipsis',
               }}
             >
-              {activeWindow === 'photos' ? '🖼️' : '📁'} {WINDOW_TITLES[activeWindow] ?? activeWindow}
+              📁 {WINDOW_TITLES[activeWindow] ?? activeWindow}
             </button>
           )}
         </div>
