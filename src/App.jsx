@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { AdaptiveDpr, OrbitControls } from '@react-three/drei'
+import { OrbitControls } from '@react-three/drei'
 import { Physics } from '@react-three/rapier'
 import Room from './components/Room'
 import Sidebar from './components/Sidebar'
@@ -24,6 +24,7 @@ import CampusMap from './components/CampusMap'
 import OrbitDragGuard from './components/OrbitDragGuard'
 import BootOverlay from './components/BootOverlay'
 import SceneReadyProbe, { BootMark } from './components/SceneReadyProbe'
+import RenderQuality from './components/RenderQuality'
 import RoomExteriorShell from './components/RoomExteriorShell'
 import GardenWorld from './components/GardenWorld'
 import GolfCart from './components/GolfCart'
@@ -32,6 +33,10 @@ import { useWorldStore } from './store/useWorldStore'
 
 // Dev-only campus-map capture tool (MapCapture.jsx) — never part of the production bundle
 const MapCapture = import.meta.env.DEV ? lazy(() => import('./components/MapCapture')) : null
+
+// Render quality: 100 % = the screen's pixel ratio capped at 1.5×. RenderQuality keeps it there
+// while the camera rests (every PC) and drops to 70 % while it moves only on slow PCs.
+const FULL_DPR = Math.min(typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1, 1.5)
 
 // Stable reference so re-renders never re-apply (and snap) the controls target
 const ORBIT_TARGET = [0, 1.12, 1.73] // room orbit centre: desk wall at the room's mid-length
@@ -126,10 +131,8 @@ export default function App() {
         //    only, so it's see-through from here.
         camera={{ position: [2.75, 1.68, 1.86], fov: 56 }}
         gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
-        // Performance: cap pixel ratio at 1.5x (default goes up to 2x = up to 4x the pixels on
-        // hi-DPI screens), and let <AdaptiveDpr> drop to 60% of that while the camera moves
-        dpr={[1, 1.5]}
-        performance={{ min: 0.6 }}
+        // Pixel ratio: 100 % (capped at 1.5x); RenderQuality lowers it to 70 % while moving on slow PCs
+        dpr={FULL_DPR}
         onPointerMissed={exitIfFocused}
       >
         {/* Black void inside the room, sky once you step outside */}
@@ -178,15 +181,15 @@ export default function App() {
           </Suspense>
         )}
 
+        {/* 100 % at rest on every PC; 70 % while the camera moves, only on slow PCs */}
+        <RenderQuality fullDpr={FULL_DPR} />
+
         {/* Orbit Controls */}
-        {/* Lowers resolution while the camera is moving, restores it when still */}
-        <AdaptiveDpr />
 
         {/* Inside the room: the original orbit camera (drag to orbit, scroll to zoom).
             Outside, CameraRig's golf-cart follow camera drives (controls disabled). */}
         <OrbitControls
           makeDefault
-          regress // tells AdaptiveDpr "camera is moving"
           enabled={controlsEnabled}
           target={ORBIT_TARGET}
           maxPolarAngle={Math.PI / 2 - 0.05}

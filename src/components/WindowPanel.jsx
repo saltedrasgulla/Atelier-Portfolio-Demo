@@ -34,14 +34,28 @@ const DOOR_W = OPEN_W - GAP * 2
 const DOOR_Y0 = SILL_H + GAP
 const DOOR_H = OPEN_H - GAP - DOOR_Y0
 const HANDLE_X = 0.8
+const HANDLE_Y = 1.0 // handle height off the floor
 
 const DOOR_OPEN_ANGLE = THREE.MathUtils.degToRad(88) // into the room, just short of the Desk Wall
 const DOOR_SPEED = 3.5
 
-function DoorHandle({ position, onToggle }) {
+// Matte black lever handle on a square rose (Vibhu's reference, 2026-12-27; was a plain grey bar).
+// `side` 1 = on the room face (sticks out +Z), -1 = on the outer face. The lever points towards
+// the hinge (-X), so it never overhangs the door's free edge.
+const HANDLE_MAT = { color: '#1b1b1d', roughness: 0.55, metalness: 0.3 }
+const ROSE = 0.05 // square rose plate
+const ROSE_T = 0.008
+const NECK = 0.016 // square neck
+const NECK_L = 0.045 // rose face → lever centre
+const LEVER_L = 0.11 // lever length (was 0.13)
+const LEVER_H = 0.02
+const LEVER_T = 0.016
+
+function DoorHandle({ position, side = 1, onToggle }) {
   return (
-    <mesh
+    <group
       position={position}
+      scale={[1, 1, side]}
       onClick={(e) => {
         e.stopPropagation()
         onToggle()
@@ -53,9 +67,19 @@ function DoorHandle({ position, onToggle }) {
         document.body.style.cursor = 'auto'
       }}
     >
-      <boxGeometry args={[0.03, 0.15, 0.02]} />
-      <meshStandardMaterial color="#555555" roughness={0.3} metalness={0.8} />
-    </mesh>
+      <mesh position={[0, 0, ROSE_T / 2]}>
+        <boxGeometry args={[ROSE, ROSE, ROSE_T]} />
+        <meshStandardMaterial {...HANDLE_MAT} />
+      </mesh>
+      <mesh position={[0, 0, ROSE_T + NECK_L / 2]}>
+        <boxGeometry args={[NECK, NECK, NECK_L]} />
+        <meshStandardMaterial {...HANDLE_MAT} />
+      </mesh>
+      <mesh position={[NECK / 2 - LEVER_L / 2, 0, ROSE_T + NECK_L + LEVER_T / 2 - 0.004]}>
+        <boxGeometry args={[LEVER_L, LEVER_H, LEVER_T]} />
+        <meshStandardMaterial {...HANDLE_MAT} />
+      </mesh>
+    </group>
   )
 }
 
@@ -203,9 +227,9 @@ export default function WindowPanel() {
             <meshStandardMaterial color={doorColor} roughness={0.4} />
           </mesh>
 
-          {/* Door Handles (1m from floor) on both faces — click to open/close */}
-          <DoorHandle position={[HANDLE_X - DOOR_X0, 1.0, 0.01]} onToggle={toggleDoor} />
-          <DoorHandle position={[HANDLE_X - DOOR_X0, 1.0, -DOOR_T - 0.01]} onToggle={toggleDoor} />
+          {/* Door Handles (HANDLE_Y off the floor) on both faces — click to open/close */}
+          <DoorHandle position={[HANDLE_X - DOOR_X0, HANDLE_Y, 0]} onToggle={toggleDoor} />
+          <DoorHandle position={[HANDLE_X - DOOR_X0, HANDLE_Y, -DOOR_T]} side={-1} onToggle={toggleDoor} />
         </group>
 
         {/* Black LEAVE ROOM portal inside the opening, recessed behind the closed leaf

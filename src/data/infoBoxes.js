@@ -37,24 +37,36 @@ export const SHOW_LOVE = {
   ],
 }
 
-// Info (ⓘ) sidebar button: every control in the room. [what you do, what happens]
+// Info (ⓘ) sidebar button: every control, split into two slides (Next / Prev in ControlsList).
+// [what you do, what happens]
 export const CONTROLS = {
   title: 'How to Explore',
-  items: [
-    ['Drag / scroll', 'Orbit around the room / zoom in or out'],
-    ['Click the monitor', 'Zoom into the desktop and use it'],
-    ['Esc', 'Leave the monitor and go back to the room'],
-    ['Click the switchboard rockers', 'Left: desk light · Right: fairy lights on the shelf'],
-    ['Click a book in the cupboard', 'Open it (CHILDHOOD needs a PIN) · ← → turn pages'],
-    ['Click the diary on the desk', 'Read the leather diary (← → turn pages, Esc closes)'],
-    ['Click the balcony door handle', 'Swing the balcony door open / shut'],
-    ['Click the EE 305 door', 'Swing the entrance door open / shut'],
-    ['Open a door → click the black doorway (or Enter)', 'Step outside the room; Esc closes the doors'],
-    ['Outside: W A S D / arrows', 'Drive the campus golf cart (Space drift · Shift boost · R back to the pad)'],
-    ['Outside: scroll', 'Zoom the follow camera in / out'],
-    ['Outside: park on the pad → ENTER ROOM (or Enter)', 'Glide back into the room (RETURN TO ROOM works from anywhere)'],
-    ['Hover / click the letters on the cupboard', 'Wobble them / knock them off'],
-    ['R (inside)', 'Put the letters back on the cupboard'],
-    ['M', 'In the room: music on / off · Outside: campus map'],
+  slides: [
+    {
+      heading: 'In the room',
+      items: [
+        ['Drag / scroll', 'Orbit around the room / zoom in or out'],
+        ['Click the monitor', 'Zoom into the desktop and use it'],
+        ['Esc', 'Leave the monitor and go back to the room'],
+        ['Click the switchboard rockers', 'Left: desk light · Right: fairy lights on the shelf'],
+        ['Click a book in the cupboard', 'Open it (CHILDHOOD needs a PIN) · ← → turn pages'],
+        ['Click the diary on the desk', 'Read it (← → turn pages, Esc closes)'],
+        ['Click the mirror', 'Take a look (surprise selfie) · Esc steps back'],
+        ['Hover / click the letters on the cupboard', 'Wobble them / knock them off'],
+        ['R (inside)', 'Put the letters back on the cupboard'],
+      ],
+    },
+    {
+      heading: 'Doors & outside',
+      items: [
+        ['Click the balcony door handle', 'Swing the balcony door open / shut'],
+        ['Click the EE 305 door', 'Swing the entrance door open / shut'],
+        ['Open a door → click the doorway (or Enter)', 'Step outside the room; Esc closes the doors'],
+        ['Outside: W A S D / arrows', 'Drive the campus golf cart (Space drift · Shift boost · R back to the pad)'],
+        ['Outside: scroll', 'Zoom the follow camera in / out'],
+        ['Outside: park on the pad → ENTER ROOM (or Enter)', 'Glide back into the room (RETURN TO ROOM works from anywhere)'],
+        ['M', 'In the room: music on / off · Outside: campus map'],
+      ],
+    },
   ],
 }
