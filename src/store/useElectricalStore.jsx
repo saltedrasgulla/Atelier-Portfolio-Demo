@@ -34,16 +34,35 @@ export const useElectricalStore = create((set) => ({
   openDiary: () => set({ isDiaryOpen: true }),
   closeDiary: () => set({ isDiaryOpen: false }),
 
-  // Camera focus state machine: 'ROOM' | 'MONITOR_FOCUS' (click the monitor to zoom in;
-  // there's no hover lean any more — it shook the whole frame)
+  // Camera focus state machine: 'ROOM' | 'MONITOR_FOCUS' | 'MIRROR_FOCUS' (click the monitor /
+  // the wall mirror to glide up to it; there's no hover lean any more — it shook the whole frame).
+  // The two focus modes are mutually exclusive; CameraRig glides back to the saved room view.
   cameraMode: 'ROOM',
   isTransitioningBack: false, // gliding back to the room view; OrbitControls stays off until done
-  focusMonitor: () => set({ cameraMode: 'MONITOR_FOCUS', isTransitioningBack: false }),
+  focusMonitor: () =>
+    set((s) =>
+      s.cameraMode === 'MIRROR_FOCUS' ? s : { cameraMode: 'MONITOR_FOCUS', isTransitioningBack: false }
+    ),
   exitMonitor: () =>
     set((s) =>
       s.cameraMode === 'MONITOR_FOCUS' ? { cameraMode: 'ROOM', isTransitioningBack: true } : s
     ),
+  enterMirrorFocus: () =>
+    set((s) => (s.cameraMode === 'ROOM' ? { cameraMode: 'MIRROR_FOCUS', isTransitioningBack: false } : s)),
+  exitMirrorFocus: () =>
+    set((s) =>
+      s.cameraMode === 'MIRROR_FOCUS' ? { cameraMode: 'ROOM', isTransitioningBack: true } : s
+    ),
   finishCameraTransition: () => set({ isTransitioningBack: false }),
+
+  // Wall mirror selfie (WallMirror.jsx runs it, MirrorHud.jsx shows the buttons):
+  // 'IDLE' | 'CAPTURING' | 'CAPTURED' | 'FALLBACK'. RETAKE / SAVE bump a counter WallMirror watches.
+  mirrorPhase: 'IDLE',
+  setMirrorPhase: (phase) => set((s) => (s.mirrorPhase === phase ? s : { mirrorPhase: phase })),
+  mirrorRetakeSeq: 0,
+  retakeMirrorSelfie: () => set((s) => ({ mirrorRetakeSeq: s.mirrorRetakeSeq + 1 })),
+  mirrorSaveSeq: 0,
+  saveMirrorSelfie: () => set((s) => ({ mirrorSaveSeq: s.mirrorSaveSeq + 1 })),
 
   // Dialogue box — bottom line: hover hint ({ tag, text } from HOVER_HINTS)
   hoverHint: null,

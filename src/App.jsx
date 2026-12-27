@@ -10,6 +10,7 @@ import SecretBookModal from './components/SecretBookModal'
 import DiaryModal from './components/DiaryModal'
 import CameraRig from './components/CameraRig'
 import MonitorExitHud from './components/MonitorExitHud'
+import MirrorHud from './components/MirrorHud'
 import DialogueBox from './components/DialogueBox'
 import RoomBGM from './components/RoomBGM'
 import MusicToggle from './components/MusicToggle'
@@ -35,10 +36,11 @@ const MapCapture = import.meta.env.DEV ? lazy(() => import('./components/MapCapt
 // Stable reference so re-renders never re-apply (and snap) the controls target
 const ORBIT_TARGET = [0, 1.12, 1.73] // room orbit centre: desk wall at the room's mid-length
 
-// Clicking anything that isn't the monitor while zoomed in returns to the room
+// Clicking anything that isn't the monitor / mirror while zoomed in returns to the room
 const exitIfFocused = () => {
-  const { cameraMode, exitMonitor } = useElectricalStore.getState()
+  const { cameraMode, exitMonitor, exitMirrorFocus } = useElectricalStore.getState()
   if (cameraMode === 'MONITOR_FOCUS') exitMonitor()
+  else if (cameraMode === 'MIRROR_FOCUS') exitMirrorFocus()
 }
 
 export default function App() {
@@ -54,8 +56,9 @@ export default function App() {
   // Inside, the room floats in a black void (the pre-multiverse look); the campus + sky only
   // show from the moment you leave until you're back in
   const showWorld = worldMode !== 'IN_ROOM'
-  // OrbitControls (room orbit) only inside, and off while focused on / gliding back from the monitor
-  const roomCamFree = useElectricalStore((s) => s.cameraMode !== 'MONITOR_FOCUS' && !s.isTransitioningBack)
+  // OrbitControls (room orbit) only inside, and off while focused on / gliding back from the
+  // monitor or the wall mirror
+  const roomCamFree = useElectricalStore((s) => s.cameraMode === 'ROOM' && !s.isTransitioningBack)
   const controlsEnabled = roomCamFree && !showWorld
   const anyModalOpen = isInfoOpen || isDeskOpen || isContactOpen || isSpotifyOpen || isControlsOpen || isLoveOpen
 
@@ -94,6 +97,8 @@ export default function App() {
 
       {/* "← Back to Room" while zoomed into the monitor */}
       <MonitorExitHud />
+      {/* Wall mirror: STEP BACK / RETAKE / SAVE (bottom-centre) while looking in the mirror */}
+      <MirrorHud />
 
       {/* Leo / Mr. Koal banter + hover hints */}
       <DialogueBox />

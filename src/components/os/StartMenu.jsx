@@ -1,6 +1,6 @@
 /*
   Windows 95-style Start menu for the monitor's DesktopOS: a vertical "AtelierOS"
-  banner on the left, app shortcuts, a separator, and "Shut down…" at the bottom.
+  banner on the left, app shortcuts, a separator, and "Shut down" (power icon) at the bottom.
   Positioned by the parent (just above the taskbar).
 */
 
@@ -13,7 +13,7 @@ const SM_CSS = `
   background: none; border: none; text-align: left; cursor: pointer;
   font-family: ${MENU_FONT}; font-size: 11px; color: #000;
 }
-.sm-item:hover, .sm-item:focus-visible { background: #000080; color: #fff; outline: none; }
+.sm-item:hover, .sm-item:focus-visible { background: #33387f; color: #fff; outline: none; }
 .sm-icon { width: 22px; text-align: center; font-size: 17px; line-height: 1; }
 `
 
@@ -88,11 +88,13 @@ export default function StartMenu({ menuRef, items, onShutDown, style }) {
 
         <button role="menuitem" className="sm-item" onClick={onShutDown}>
           <span className="sm-icon" aria-hidden>
-            🖥️
+            {/* Power symbol; currentColor so it turns white with the text on hover */}
+            <svg width="18" height="18" viewBox="0 0 24 24" style={{ display: 'block', margin: '0 auto' }}>
+              <path d="M12 3v8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              <path d="M7.05 6.2a8 8 0 1 0 9.9 0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
           </span>
-          <span>
-            Sh<u>u</u>t down…
-          </span>
+          <span>Shut down</span>
         </button>
       </div>
     </div>

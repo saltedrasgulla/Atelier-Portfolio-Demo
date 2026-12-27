@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { MONITOR_SCREEN_ANCHOR, MONITOR_SCREEN_SIZE } from './monitorConfig'
 import { useWorldStore, cartTelemetry } from '../store/useWorldStore'
+import { MIRROR_ANCHOR, MIRROR_FOCUS_DIST, MIRROR_FILL_W, MIRROR_OUTER_W } from './mirrorConfig'
 
 const FOCUS_FILL = 0.8 // screen fills ~80% of the limiting viewport dimension
 const FOCUS_SPEED = 4
@@ -44,8 +45,10 @@ function cartLookAt(out, lookAhead) {
 }
 
 /*
-  Drives the camera for the monitor focus feature:
+  Drives the camera for the monitor / wall-mirror focus features:
   - MONITOR_FOCUS: glide square-on to the screen; OrbitControls disabled
+  - MIRROR_FOCUS: glide to MIRROR_FOCUS_DIST straight out from the mirror glass, looking
+    dead-centre at it (backs off on narrow screens so the frame still fits the width)
   - ROOM + isTransitioningBack: glide back to the exact saved view, then hand
     control back to OrbitControls
   The screen pose is read from the world each frame, so any monitor
@@ -54,7 +57,7 @@ function cartLookAt(out, lookAhead) {
 */
 export default function CameraRig() {
   const { gl } = useThree()
-  const anchor = useRef(null)
+  const anchors = useRef({}) // focus anchors by name, looked up once
   // Outside follow distance (mouse wheel) + the damped speed zoom factor
   const follow = useRef({ dist: FOLLOW_DIST.initial, zoom: 1 })
 
@@ -150,19 +153,13 @@ export default function CameraRig() {
       }
       return
     }
-    if (!anchor.current) anchor.current = scene.getObjectByName(MONITOR_SCREEN_ANCHOR)
-    const a = anchor.current
-    if (!a) return
-
     const { cameraMode, isTransitioningBack, finishCameraTransition } = useElectricalStore.getState()
     const s = saved.current
-
-    a.getWorldPosition(center)
-    normal.set(0, 0, 1).transformDirection(a.matrixWorld)
+    const focusing = cameraMode === 'MONITOR_FOCUS' || cameraMode === 'MIRROR_FOCUS'
 
     // Entering focus: snapshot the view we came from.
     // If we're re-focusing mid-return, keep the original snapshot.
-    if (cameraMode === 'MONITOR_FOCUS' && prevMode.current !== 'MONITOR_FOCUS') {
+    if (focusing && prevMode.current !== cameraMode) {
       if (!s.valid) {
         s.pos.copy(camera.position)
         s.target.copy(controls.target)
@@ -172,13 +169,28 @@ export default function CameraRig() {
     }
     prevMode.current = cameraMode
 
-    if (cameraMode === 'MONITOR_FOCUS') {
-      // Distance at which the screen fills FOCUS_FILL of the viewport (height or width, whichever limits)
+    if (focusing) {
+      const isMirror = cameraMode === 'MIRROR_FOCUS'
+      const name = isMirror ? MIRROR_ANCHOR : MONITOR_SCREEN_ANCHOR
+      if (!anchors.current[name]) anchors.current[name] = scene.getObjectByName(name)
+      const a = anchors.current[name]
+      if (!a) return
+      a.getWorldPosition(center)
+      normal.set(0, 0, 1).transformDirection(a.matrixWorld)
+
       const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)
-      const { width, height } = MONITOR_SCREEN_SIZE
-      const dH = height / FOCUS_FILL / (2 * tanHalf)
-      const dW = width / FOCUS_FILL / (2 * tanHalf * camera.aspect)
-      focusPos.copy(normal).multiplyScalar(Math.max(dH, dW)).add(center)
+      let dist
+      if (isMirror) {
+        // Fixed stand-off (frame fills ~75% of the height at FOV 56), further on narrow screens
+        dist = Math.max(MIRROR_FOCUS_DIST, MIRROR_OUTER_W / MIRROR_FILL_W / (2 * tanHalf * camera.aspect))
+      } else {
+        // Distance at which the screen fills FOCUS_FILL of the viewport (height or width, whichever limits)
+        const { width, height } = MONITOR_SCREEN_SIZE
+        const dH = height / FOCUS_FILL / (2 * tanHalf)
+        const dW = width / FOCUS_FILL / (2 * tanHalf * camera.aspect)
+        dist = Math.max(dH, dW)
+      }
+      focusPos.copy(normal).multiplyScalar(dist).add(center)
 
       const t = 1 - Math.exp(-FOCUS_SPEED * delta)
       camera.position.lerp(focusPos, t)

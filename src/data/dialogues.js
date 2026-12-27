@@ -69,6 +69,7 @@ export const HOVER_HINTS = {
   diary: { tag: 'DIARY', text: 'A worn leather diary. Click to read' },
   entrance: { tag: 'ENTRANCE DOOR', text: 'Click on it' },
   almirah: { tag: 'ALMIRAH', text: 'Click a door to open or close it' },
+  mirror: { tag: 'MIRROR', text: 'Click to look in the mirror' },
   mainSwitch: { tag: 'SWITCHBOARD', text: 'Left switch: main tube light' },
   balcony: { tag: 'BALCONY DOOR', text: 'Click the handle to open or close it.' },
   sidebar: { tag: 'NAVIGATION', text: 'Explore profile info, music player, and room controls.' },

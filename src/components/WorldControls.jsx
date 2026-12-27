@@ -5,7 +5,7 @@ import { useElectricalStore } from '../store/useElectricalStore'
 /* DOM side of the world modes (outside <Canvas>):
    - Keys. IN_ROOM with a door open: Enter → leave the room, Escape → close the doors.
      OUTSIDE_ROOM with the golf cart parked on the pad: Enter → go back in. Ignored while
-     zoomed into the monitor, while any modal / menu is open, or while typing in a field.
+     zoomed into the monitor or the mirror, while any modal / menu is open, or while typing in a field.
    - Outside: the big black ENTER ROOM prompt (bottom-centre) fades in while the cart is parked
      on the pad; once you drive off, a small RETURN TO ROOM button (bottom-right corner) lets
      you jump back in from anywhere. */
@@ -26,9 +26,10 @@ export default function WorldControls({ anyModalOpen, onOpenCampusZone }) {
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== 'Enter' && e.key !== 'Escape') return
+      if (e.defaultPrevented) return // already handled (e.g. Esc stepping back from the mirror)
       if (anyModalOpen || isTyping()) return
       const room = useElectricalStore.getState()
-      if (room.cameraMode === 'MONITOR_FOCUS' || room.isBookOpen || room.isDiaryOpen) return
+      if (room.cameraMode !== 'ROOM' || room.isBookOpen || room.isDiaryOpen) return // monitor / mirror focus
 
       const world = useWorldStore.getState()
       if (world.worldMode === 'IN_ROOM') {

@@ -5,7 +5,9 @@ import { useElectricalStore } from '../store/useElectricalStore'
 import { HOVER_HINTS } from '../data/dialogues'
 
 /* ------------------------------------------------------------------
-   Closed A5 leather hardcover diary lying flat on the desk.
+   Closed A5 black hardcover notebook lying flat on the desk (Vibhu's reference, 2026-12-27;
+   was a brown distressed-leather diary): matte black grained cover with rounded fore-edge
+   corners, cream pages, black elastic band near the fore-edge, dark grey ribbon.
    Local frame: lies in XZ, thickness up +Y from y = 0 (desk surface).
      X: spine (-W/2) → fore-edge (+W/2)
      Z: top of the diary (-L/2) → bottom (+L/2, where the ribbon hangs out)
@@ -14,12 +16,13 @@ import { HOVER_HINTS } from '../data/dialogues'
 
 const W = 0.15
 const L = 0.21
-const T = 0.024
+const T = 0.02
 const BOARD = 0.0025
 const OVERHANG = 0.003
 const SPINE_R = T / 2
 const SPINE_X = -W / 2 + SPINE_R // spine arc centre; boards run from here to the fore-edge
 const BOARD_LEN = W / 2 - SPINE_X
+const CORNER_R = 0.008 // rounded fore-edge corners
 
 const PAGE_X0 = SPINE_X
 const PAGE_X1 = W / 2 - OVERHANG
@@ -31,17 +34,29 @@ const RIBBON_OUT = 0.025 // peeks out of the bottom
 
 const HOVER_LIFT = 0.006
 
-const LEATHER = '#563822'
-const LEATHER_DARK = '#3b2414'
-const STITCH = '#2e1b0e'
-const PAPER = '#efe4ce'
-const RIBBON = '#382113'
+const BAND_W = 0.007 // elastic closure band
+const BAND_T = 0.0008
+const BAND_X = W / 2 - 0.02 // runs top → bottom this far in from the fore-edge
+
+const LEATHER = '#1d1d1f'
+const LEATHER_DARK = '#141416'
+const GLOW = '#3a3a40' // hover highlight (emissive)
+const PAPER = '#ece2cc'
+const RIBBON = '#4a4446'
+const BAND = '#0e0e10'
+
+// "2026" printed on the front cover in Khand (the font of the VIBHU GUPTA heading on the
+// portfolio's Home page), off-white, centred between the spine and the elastic band
+const YEAR = '2026'
+const YEAR_FONT = "'Khand', sans-serif"
+const YEAR_INK = '#cdcbc9'
+const YEAR_H = 0.042 // m, font size on the cover (1.4× the first 0.03; 1.5× was too big)
+const YEAR_V = 0.24 // centre, fraction of the cover length from the top
 
 /* ---------------------------- textures ---------------------------- */
 
-// Distressed saddle-brown leather: mottling + fine grain + scuffs, stitched border and a
-// blind-debossed monogram (bottom-right of the front cover). Returns colour + grain canvases.
-function makeLeatherCanvases(rand, { stitch = true, monogram = true } = {}) {
+// Matte black leatherette: faint mottling, fine grain, soft creases. Returns colour + grain canvases.
+function makeLeatherCanvases(rand) {
   const size = 1024
   const color = document.createElement('canvas')
   color.width = color.height = size
@@ -62,7 +77,7 @@ function makeLeatherCanvases(rand, { stitch = true, monogram = true } = {}) {
     const r = 20 + rand() * 90
     const dark = rand() < 0.62
     const g = c.createRadialGradient(x, y, 0, x, y, r)
-    g.addColorStop(0, dark ? 'rgba(59,36,20,0.28)' : 'rgba(110,73,46,0.22)')
+    g.addColorStop(0, dark ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.035)')
     g.addColorStop(1, 'rgba(0,0,0,0)')
     c.fillStyle = g
     c.fillRect(x - r, y - r, r * 2, r * 2)
@@ -72,11 +87,11 @@ function makeLeatherCanvases(rand, { stitch = true, monogram = true } = {}) {
   const img = c.getImageData(0, 0, size, size)
   const bimg = b.getImageData(0, 0, size, size)
   for (let i = 0; i < img.data.length; i += 4) {
-    const n = (rand() - 0.5) * 22
+    const n = (rand() - 0.5) * 9
     img.data[i] += n
-    img.data[i + 1] += n * 0.8
-    img.data[i + 2] += n * 0.6
-    const v = 128 + (rand() - 0.5) * 90
+    img.data[i + 1] += n
+    img.data[i + 2] += n
+    const v = 128 + (rand() - 0.5) * 70
     bimg.data[i] = bimg.data[i + 1] = bimg.data[i + 2] = v
   }
   c.putImageData(img, 0, 0)
@@ -88,7 +103,7 @@ function makeLeatherCanvases(rand, { stitch = true, monogram = true } = {}) {
     const y = rand() * size
     const len = 15 + rand() * 60
     const a = rand() * Math.PI
-    c.strokeStyle = rand() < 0.5 ? 'rgba(110,73,46,0.35)' : 'rgba(46,27,14,0.35)'
+    c.strokeStyle = rand() < 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.2)'
     c.lineWidth = 1 + rand() * 2
     c.beginPath()
     c.moveTo(x, y)
@@ -99,60 +114,9 @@ function makeLeatherCanvases(rand, { stitch = true, monogram = true } = {}) {
   // Slightly darker, worn edges
   const edge = c.createRadialGradient(size / 2, size / 2, size * 0.35, size / 2, size / 2, size * 0.75)
   edge.addColorStop(0, 'rgba(0,0,0,0)')
-  edge.addColorStop(1, 'rgba(30,16,6,0.35)')
+  edge.addColorStop(1, 'rgba(0,0,0,0.2)')
   c.fillStyle = edge
   c.fillRect(0, 0, size, size)
-
-  if (stitch) {
-    // Stitched perimeter seam, inset from the edge (dashes = stitches, holes pressed into bump)
-    const inset = size * 0.045
-    c.save()
-    c.setLineDash([14, 9])
-    c.lineCap = 'round'
-    c.strokeStyle = 'rgba(0,0,0,0.35)' // groove shadow
-    c.lineWidth = 6
-    c.strokeRect(inset + 1, inset + 2, size - inset * 2, size - inset * 2)
-    c.strokeStyle = STITCH
-    c.lineWidth = 4
-    c.strokeRect(inset, inset, size - inset * 2, size - inset * 2)
-    c.restore()
-    b.save()
-    b.setLineDash([14, 9])
-    b.strokeStyle = '#3a3a3a'
-    b.lineWidth = 6
-    b.strokeRect(inset, inset, size - inset * 2, size - inset * 2)
-    b.restore()
-  }
-
-  if (monogram) {
-    // Blind-debossed geometric monogram: nested diamonds + a bar, darker pressed imprint
-    const cx = size * 0.8
-    const cy = size * 0.84
-    const s = size * 0.055
-    const press = (ctx, colorStr, w) => {
-      ctx.save()
-      ctx.translate(cx, cy)
-      ctx.strokeStyle = colorStr
-      ctx.lineWidth = w
-      for (const k of [1, 0.62]) {
-        ctx.beginPath()
-        ctx.moveTo(0, -s * k)
-        ctx.lineTo(s * k, 0)
-        ctx.lineTo(0, s * k)
-        ctx.lineTo(-s * k, 0)
-        ctx.closePath()
-        ctx.stroke()
-      }
-      ctx.beginPath()
-      ctx.moveTo(-s * 1.5, s * 1.45)
-      ctx.lineTo(s * 1.5, s * 1.45)
-      ctx.stroke()
-      ctx.restore()
-    }
-    press(c, 'rgba(110,73,46,0.35)', 7) // worn rim highlight
-    press(c, 'rgba(40,22,10,0.55)', 4)
-    press(b, '#303030', 6)
-  }
 
   return { color, bump }
 }
@@ -199,10 +163,33 @@ function spineGeometry() {
   return geo
 }
 
+// Cover board: BOARD_LEN × BOARD × L, rounded at the two fore-edge corners. Local x 0 → BOARD_LEN
+// (spine → fore-edge), y 0 → BOARD (up), z -L/2 → L/2. Cap UVs remapped to 0..1 so the cover
+// canvas fills the board. Groups: 0 caps, 1 sides.
+function boardGeometry() {
+  const r = CORNER_R
+  const x1 = BOARD_LEN
+  const y0 = -L / 2
+  const y1 = L / 2
+  const shape = new THREE.Shape()
+  shape.moveTo(0, y0)
+  shape.lineTo(x1 - r, y0)
+  shape.quadraticCurveTo(x1, y0, x1, y0 + r)
+  shape.lineTo(x1, y1 - r)
+  shape.quadraticCurveTo(x1, y1, x1 - r, y1)
+  shape.lineTo(0, y1)
+  shape.closePath()
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: BOARD, bevelEnabled: false, curveSegments: 8 })
+  const uv = geo.attributes.uv
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / BOARD_LEN, (uv.getY(i) - y0) / L)
+  geo.rotateX(-Math.PI / 2) // shape y → world -z, extrusion → world +y
+  return geo
+}
+
 function buildDiary() {
   const rand = seeded(2024)
   const front = makeLeatherCanvases(rand)
-  const back = makeLeatherCanvases(rand, { monogram: false })
+  const back = makeLeatherCanvases(rand)
 
   const tex = (canvas, srgb) => {
     const t = new THREE.CanvasTexture(canvas)
@@ -211,6 +198,29 @@ function buildDiary() {
     return t
   }
   const frontMap = tex(front.color, true)
+
+  // Year on the front cover, drawn over a copy of the plain leather (redrawn once Khand loads)
+  const frontBase = document.createElement('canvas')
+  frontBase.width = front.color.width
+  frontBase.height = front.color.height
+  frontBase.getContext('2d').drawImage(front.color, 0, 0)
+  const drawYear = () => {
+    const c = front.color.getContext('2d')
+    const size = front.color.width // square canvas stretched over BOARD_LEN × L
+    c.drawImage(frontBase, 0, 0)
+    const u = ((SPINE_X + BAND_X) / 2 - SPINE_X) / BOARD_LEN // centre between spine and band
+    c.save()
+    c.translate(u * size, YEAR_V * size)
+    c.scale(L / BOARD_LEN, 1) // undo the horizontal squash of the stretched canvas
+    c.fillStyle = YEAR_INK
+    c.font = `400 ${Math.round((YEAR_H / L) * size)}px ${YEAR_FONT}`
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText(YEAR, 0, 0)
+    c.restore()
+    frontMap.needsUpdate = true
+  }
+  drawYear()
   const frontBump = tex(front.bump, false)
   const backMap = tex(back.color, true)
   const backBump = tex(back.bump, false)
@@ -221,31 +231,32 @@ function buildDiary() {
 
   const leather = (map, bumpMap) =>
     new THREE.MeshStandardMaterial({
-      color: '#ffffff', // the map already carries the brown
+      color: '#ffffff', // the map already carries the black
       map,
       bumpMap,
-      bumpScale: 0.6,
+      bumpScale: 0.35,
       roughnessMap: bumpMap,
-      roughness: 0.78,
+      roughness: 0.7,
       metalness: 0.02,
-      emissive: new THREE.Color(LEATHER_DARK),
+      emissive: new THREE.Color(GLOW),
       emissiveIntensity: 0,
     })
-  const edgeLeather = new THREE.MeshStandardMaterial({ color: LEATHER_DARK, roughness: 0.8, emissive: new THREE.Color(LEATHER_DARK), emissiveIntensity: 0 })
+  const edgeLeather = new THREE.MeshStandardMaterial({ color: LEATHER_DARK, roughness: 0.75, emissive: new THREE.Color(GLOW), emissiveIntensity: 0 })
 
   const mats = {
     front: leather(frontMap, frontBump),
     back: leather(backMap, backBump),
-    spine: new THREE.MeshStandardMaterial({ color: '#ffffff', map: spineMap, roughness: 0.78, emissive: new THREE.Color(LEATHER_DARK), emissiveIntensity: 0 }),
+    spine: new THREE.MeshStandardMaterial({ color: '#ffffff', map: spineMap, roughness: 0.7, emissive: new THREE.Color(GLOW), emissiveIntensity: 0 }),
     edge: edgeLeather,
     paperTop: new THREE.MeshStandardMaterial({ color: PAPER, roughness: 0.9 }),
     paperSide: new THREE.MeshStandardMaterial({ map: makePageEdgeTexture(rand, false), roughness: 0.9 }),
     paperEnd: new THREE.MeshStandardMaterial({ map: makePageEdgeTexture(rand, false), roughness: 0.9 }),
     ribbon: new THREE.MeshStandardMaterial({ color: RIBBON, roughness: 0.45, metalness: 0.1, side: THREE.DoubleSide }),
+    band: new THREE.MeshStandardMaterial({ color: BAND, roughness: 0.6, emissive: new THREE.Color(GLOW), emissiveIntensity: 0 }),
   }
-  // Cover-board box faces: +x, -x, +y, -y, +z, -z
-  const frontFaces = [mats.edge, mats.edge, mats.front, mats.edge, mats.edge, mats.edge]
-  const backFaces = [mats.edge, mats.edge, mats.edge, mats.back, mats.edge, mats.edge]
+  // Cover-board groups: caps (grained cover), sides (edge)
+  const frontFaces = [mats.front, mats.edge]
+  const backFaces = [mats.back, mats.edge]
   // Page block faces: fore-edge (+x), spine side (-x, hidden), top, bottom, bottom end (+z), top end (-z)
   const paperFaces = [mats.paperSide, mats.paperSide, mats.paperTop, mats.paperTop, mats.paperEnd, mats.paperEnd]
 
@@ -268,7 +279,9 @@ function buildDiary() {
   tipGeo.rotateX(Math.PI / 2) // lie flat, pointing +Z
 
   const geos = {
-    board: new THREE.BoxGeometry(BOARD_LEN, BOARD, L),
+    board: boardGeometry(),
+    bandTop: new THREE.BoxGeometry(BAND_W, BAND_T, L + BAND_T * 2),
+    bandEnd: new THREE.BoxGeometry(BAND_W, T + BAND_T, BAND_T),
     spine: spineGeometry(),
     pages: new THREE.BoxGeometry(PAGE_X1 - PAGE_X0, PAGE_T, PAGE_L),
     ribbon: new THREE.BoxGeometry(RIBBON_W, 0.0005, len),
@@ -276,7 +289,7 @@ function buildDiary() {
   }
 
   const textures = [frontMap, frontBump, backMap, backBump, spineMap, mats.paperSide.map, mats.paperEnd.map]
-  return { mats, geos, frontFaces, backFaces, paperFaces, ribbonQuat, ribbonPos, ribbonEnd: to, textures }
+  return { mats, geos, frontFaces, backFaces, paperFaces, ribbonQuat, ribbonPos, ribbonEnd: to, textures, drawYear }
 }
 
 /* ---------------------------- component --------------------------- */
@@ -299,6 +312,20 @@ export default function DeskDiary(props) {
     },
     [d]
   )
+
+  // Khand comes from Google Fonts: redraw the year once it's loaded (a canvas won't wait for it)
+  useEffect(() => {
+    let cancelled = false
+    document.fonts
+      ?.load(`400 64px ${YEAR_FONT}`)
+      .then(() => {
+        if (!cancelled) d.drawYear()
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [d])
 
   // Subtle hover lift + warm highlight (mutated via the scene graph, not the memo)
   useFrame((_, delta) => {
@@ -345,10 +372,14 @@ export default function DeskDiary(props) {
         }}
       >
         {/* Back (bottom) cover board */}
-        <mesh geometry={geo.board} material={d.backFaces} position={[SPINE_X + BOARD_LEN / 2, BOARD / 2, 0]} castShadow receiveShadow />
-        {/* Front (top) cover board — stitched border + debossed monogram */}
-        <mesh geometry={geo.board} material={d.frontFaces} position={[SPINE_X + BOARD_LEN / 2, T - BOARD / 2, 0]} castShadow receiveShadow />
-        {/* Rounded leather spine */}
+        <mesh geometry={geo.board} material={d.backFaces} position={[SPINE_X, 0, 0]} castShadow receiveShadow />
+        {/* Front (top) cover board */}
+        <mesh geometry={geo.board} material={d.frontFaces} position={[SPINE_X, T - BOARD, 0]} castShadow receiveShadow />
+        {/* Black elastic band: across the front cover top → bottom, wrapping over both ends */}
+        <mesh geometry={geo.bandTop} material={m.band} position={[BAND_X, T + BAND_T / 2, 0]} castShadow />
+        <mesh geometry={geo.bandEnd} material={m.band} position={[BAND_X, (T + BAND_T) / 2, -L / 2 - BAND_T / 2]} />
+        <mesh geometry={geo.bandEnd} material={m.band} position={[BAND_X, (T + BAND_T) / 2, L / 2 + BAND_T / 2]} />
+        {/* Rounded spine */}
         <mesh geometry={geo.spine} material={m.spine} castShadow receiveShadow />
         {/* Cream page block, recessed between the boards */}
         <mesh

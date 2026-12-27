@@ -4,6 +4,7 @@ import Monitor from './Monitor'
 import ShelfBook from './ShelfBook'
 import FairyLights from './FairyLights'
 import DeskDiary from './DeskDiary'
+import WallPoster from './WallPoster'
 import { BOOKS } from '../data/books'
 import { HOVER_HINTS } from '../data/dialogues'
 
@@ -34,6 +35,9 @@ export default function DeskWall() {
   const switchBoxPanelH = 0.21   // 210mm switch box panel at the bottom
   const lightBoxH = 0.10         // 100mm cuboidal light box at the top
   const pinboardH = 0.45         // 450mm grey pinboard in between (760 - 210 - 100 = 450mm)
+  const posterW = 0.244          // "SHARAM aati NAHi" wall poster width (after the side crop)
+  const posterGap = 0.10         // gap between the desk unit's right edge and the poster
+  const posterCrop = 0.14        // share of the image width trimmed off the pink sides
   const lightBoxDepth = 0.15     // 150mm light box depth in sideview
   const backPlyT = 0.015         // 15mm continuous backing ply
 
@@ -256,6 +260,17 @@ export default function DeskWall() {
          />
 
       </group>
+
+      {/* Taped paper poster on the bare Desk Wall right of the desk unit (towards the Window
+          Wall), just above the pinboard band's centre. Pink sides cropped; height from the image. */}
+      <WallPoster
+        src="/posters/2.jpg"
+        width={posterW}
+        cropX={posterCrop}
+        position={[0.003, deskHeight + switchBoxPanelH + pinboardH / 2 + 0.015, deskCenterZ - deskWidth / 2 - posterGap - posterW / 2]}
+        rotation={[0, Math.PI / 2, 0]}
+        rotationZ={0.014}
+      />
 
 
       {/* SHOE RACK & CLOTHESLINE CORD (Kept commented out per your instructions) */}

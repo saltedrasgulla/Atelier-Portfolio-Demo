@@ -7,6 +7,7 @@ import Almirah from './Almirah'
 import Bed from './Bed'
 import TubeLight from './TubeLight'
 import MainSwitchBox from './MainSwitchBox'
+import WallMirror from './WallMirror'
 
 const ROOM_DIMS = {
   deskWallLength: 3.40,   // Left wall (Z-axis)
@@ -149,6 +150,9 @@ export default function Room() {
       {/* 7. Main tube light above the bed + its wall switch plate left of the desk */}
       <TubeLight />
       <MainSwitchBox />
+      {/* 8. Wall mirror on the Entrance Wall between the door and the almirah (live reflection,
+          click → surprise webcam selfie) */}
+      <WallMirror />
     </group>
   )
 }

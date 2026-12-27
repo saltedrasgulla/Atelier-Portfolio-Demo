@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { DIARY_PAGES } from '../data/diaryPages'
 
-/* Open leather diary: 2-page spread with a page-turn, modelled on SecretBookModal.
+/* Open black hardcover notebook (matches the desk diary): 2-page spread with a page-turn, modelled on SecretBookModal.
    Pages come from src/data/diaryPages.js (transparent iPad PNGs over cream paper). */
 
 const FLIP_MS = 850
-const LEATHER = '#4a301d'
+const LEATHER = '#1d1d1f' // matte black (was brown #4a301d)
 const PAPER = '#f3e9d2'
 
 export default function DiaryModal() {
@@ -78,13 +78,13 @@ export default function DiaryModal() {
           ✕
         </button>
 
-        {/* Leather hardcover */}
+        {/* Black hardcover */}
         <div
           style={{
             width: 'min(72vw, 840px)',
             aspectRatio: '1.42 / 1',
             maxHeight: '78vh',
-            background: `radial-gradient(ellipse at 30% 25%, #5a3b24 0%, ${LEATHER} 45%, #2f1d10 100%)`,
+            background: `radial-gradient(ellipse at 30% 25%, #2a2a2d 0%, ${LEATHER} 45%, #0f0f11 100%)`,
             borderRadius: '6px',
             padding: '16px 18px',
             boxSizing: 'border-box',
@@ -93,18 +93,6 @@ export default function DiaryModal() {
             boxShadow: '0 30px 70px rgba(0, 0, 0, 0.75), inset 0 0 18px rgba(0,0,0,0.7)',
           }}
         >
-          {/* Stitched inner trim */}
-          <div
-            style={{
-              position: 'absolute',
-              inset: '6px',
-              border: '1.5px dashed rgba(196, 156, 110, 0.5)',
-              borderRadius: '4px',
-              boxShadow: '0 1px 0 rgba(140, 98, 62, 0.25)',
-              pointerEvents: 'none',
-            }}
-          />
-
           <PaperEdge side="left" />
 
           {/* Spread + 3D stage for the page turn */}
@@ -115,7 +103,7 @@ export default function DiaryModal() {
             <div
               style={{
                 width: '3px',
-                background: 'linear-gradient(to right, #b9a47e, #4d3a26, #b9a47e)',
+                background: 'linear-gradient(to right, #b9a47e, #2a2a2d, #b9a47e)',
                 boxShadow: '0 0 16px rgba(0, 0, 0, 0.45)',
                 zIndex: 5,
               }}
