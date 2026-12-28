@@ -30,6 +30,12 @@ import GardenWorld from './components/GardenWorld'
 import GolfCart from './components/GolfCart'
 import DriveHud from './components/DriveHud'
 import { useWorldStore } from './store/useWorldStore'
+import { useAchievementStore } from './store/useAchievementStore'
+import AchievementTracker from './components/AchievementTracker'
+import AchievementsModal from './components/AchievementsModal'
+import AchievementToast from './components/AchievementToast'
+import GateCodeModal from './components/GateCodeModal'
+import LockedGateBanner from './components/LockedGateBanner'
 
 // Dev-only campus-map capture tool (MapCapture.jsx) — never part of the production bundle
 const MapCapture = import.meta.env.DEV ? lazy(() => import('./components/MapCapture')) : null
@@ -48,6 +54,9 @@ const exitIfFocused = () => {
   else if (cameraMode === 'MIRROR_FOCUS') exitMirrorFocus()
 }
 
+// Achievements recorded by App's own buttons (the rest: AchievementTracker + the components)
+const record = (taskId, stepKey) => useAchievementStore.getState().recordProgress(taskId, stepKey)
+
 export default function App() {
   const [isInfoOpen, setIsInfoOpen] = useState(false)
   const [isDeskOpen, setIsDeskOpen] = useState(false)
@@ -65,11 +74,16 @@ export default function App() {
   // monitor or the wall mirror
   const roomCamFree = useElectricalStore((s) => s.cameraMode === 'ROOM' && !s.isTransitioningBack)
   const controlsEnabled = roomCamFree && !showWorld
-  const anyModalOpen = isInfoOpen || isDeskOpen || isContactOpen || isSpotifyOpen || isControlsOpen || isLoveOpen
+  const achievementsUiOpen = useAchievementStore((s) => s.isAchievementsOpen || s.isGateCodeModalOpen)
+  const anyModalOpen =
+    isInfoOpen || isDeskOpen || isContactOpen || isSpotifyOpen || isControlsOpen || isLoveOpen || achievementsUiOpen
 
   const openCampusZone = useCallback((zone) => {
     if (zone === 'CONTACT') setIsContactOpen(true)
-    else if (zone === 'SPOTIFY') setIsSpotifyOpen(true)
+    else if (zone === 'SPOTIFY') {
+      setIsSpotifyOpen(true)
+      record('music_vibe', 'spotify')
+    }
     else if (zone === 'DIARY') useElectricalStore.getState().openDiary()
     else if (zone === 'SHOW LOVE') setIsLoveOpen(true)
   }, [])
@@ -79,9 +93,15 @@ export default function App() {
       {/* Sidebar with modal triggers */}
       <Sidebar
         onOpenInfo={() => setIsInfoOpen(true)}
-        onOpenDesk={() => setIsDeskOpen(true)}
+        onOpenDesk={() => {
+          setIsDeskOpen(true)
+          record('about_info', 'desk')
+        }}
         onOpenContact={() => setIsContactOpen(true)}
-        onOpenSpotify={() => setIsSpotifyOpen(true)}
+        onOpenSpotify={() => {
+          setIsSpotifyOpen(true)
+          record('music_vibe', 'spotify')
+        }}
         onOpenControls={() => setIsControlsOpen(true)}
         onOpenLove={() => setIsLoveOpen(true)}
       />
@@ -99,6 +119,14 @@ export default function App() {
       <SpotifyModal isOpen={isSpotifyOpen} onClose={() => setIsSpotifyOpen(false)} />
       <SecretBookModal />
       <DiaryModal />
+
+      {/* Room achievements: panel, toasts, locked-door banner + gate code keypad (the doors to
+          campus stay locked until 7 of 10 tasks or the code) */}
+      <AchievementTracker />
+      <AchievementsModal />
+      <GateCodeModal />
+      <LockedGateBanner />
+      <AchievementToast />
 
       {/* "← Back to Room" while zoomed into the monitor */}
       <MonitorExitHud />

@@ -7,7 +7,7 @@ import { track } from '../utils/analytics'
    Screen 1 (bootStage LOADING) — terminal-style lines type out while the 3D scene loads behind
    it; thin progress bar (real loader progress blended with an eased creep, holds ≤ 97 % until
    the scene is truly ready). Min 2.2 s; once `isSceneReady` → "ALL SYSTEMS READY." → fade.
-   Screen 2 (READY) — eyebrow + START button (the 'saltedrasgulla' title was removed 2026-12-27) (click or Enter). START → bootStage STARTED, the
+   Screen 2 (READY) — START button + ABOUT link (the 'saltedrasgulla' title went 2026-12-27; the 'EE 305 · SALTED RASGULLA' eyebrow and 'PRESS ENTER' line 2026-12-28 — Enter still starts) (click or Enter). START → bootStage STARTED, the
    overlay fades out over 0.8 s and unmounts.
    Until STARTED every keyboard shortcut is swallowed here (capture phase on `document`; the
    app's shortcuts all listen on `window` in the bubble phase). RoomBGM's "first key / click
@@ -275,7 +275,6 @@ export default function BootOverlay() {
             animation: 'bootIn 0.5s ease both',
           }}
         >
-          <div style={{ fontSize: '11px', letterSpacing: '0.32em', color: 'rgba(255,255,255,0.42)' }}>EE 305 · SALTED RASGULLA</div>
           <button
             className="boot-start"
             onClick={start}
@@ -294,9 +293,8 @@ export default function BootOverlay() {
           >
             START
           </button>
-          <div style={{ fontSize: '10px', letterSpacing: '0.3em', color: 'rgba(255,255,255,0.3)' }}>PRESS ENTER</div>
           {/* Plain text page for search engines + anyone without 3D (seo/seoPages.js) */}
-          <a className="boot-about" href="/about/" style={{ fontSize: '10px', letterSpacing: '0.3em', marginTop: '-12px' }}>
+          <a className="boot-about" href="/about/" style={{ fontSize: '10px', letterSpacing: '0.3em' }}>
             ABOUT
           </a>
         </div>

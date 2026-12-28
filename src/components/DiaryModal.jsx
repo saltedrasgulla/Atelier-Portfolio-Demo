@@ -210,11 +210,25 @@ function Page({ index, side, style, nav, shade }) {
         }}
       />
 
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexDirection: isLeft ? 'row' : 'row-reverse' }}>
-        {entry && (
-          <span style={{ fontFamily: 'Georgia, serif', fontSize: '11px', color: '#8a7656', opacity: 0.8 }}>{entry.pageNumber}</span>
-        )}
+      {/* Prev / Next in the outer bottom corners, page number centred */}
+      <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-end', justifyContent: isLeft ? 'flex-start' : 'flex-end' }}>
         {nav}
+        {entry && (
+          <span
+            style={{
+              position: 'absolute',
+              left: '50%',
+              bottom: '6px',
+              transform: 'translateX(-50%)',
+              fontFamily: 'Georgia, serif',
+              fontSize: '11px',
+              color: '#8a7656',
+              opacity: 0.8,
+            }}
+          >
+            {entry.pageNumber}
+          </span>
+        )}
       </div>
 
       {shade && (

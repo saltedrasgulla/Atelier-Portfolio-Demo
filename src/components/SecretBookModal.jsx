@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { BOOKS } from '../data/books'
+import BookPageContent from './BookPageContent'
+import { useAchievementStore } from '../store/useAchievementStore'
 
 // Opens whichever shelf book was clicked (src/data/books.js). Books with a PIN
 // (Book 1) show the keypad first; the others open straight to their pages.
@@ -15,6 +17,11 @@ export default function SecretBookModal() {
   const [error, setError] = useState(false)
   const [page, setPage] = useState(0)
   const [flip, setFlip] = useState(null) // { dir: 'next' | 'prev', frontIndex, backIndex }
+
+  // Achievements: a book counts once its pages show (after the PIN for a locked book)
+  useEffect(() => {
+    if (isBookOpen && unlocked) useAchievementStore.getState().recordProgress('shelf_books', `book${book.id}`)
+  }, [isBookOpen, unlocked, book.id])
 
   // Physical keyboard → PIN keypad: digits (top row + numpad), Backspace, Enter
   useEffect(() => {
@@ -45,7 +52,7 @@ export default function SecretBookModal() {
     return () => window.removeEventListener('keydown', onKey)
   }, [isBookOpen, unlocked, pin, book.pin])
 
-  const totalSpreads = Math.ceil(Math.max(book.pageCount, book.photos.length) / 2)
+  const totalSpreads = Math.ceil(Math.max(book.pageCount, book.photos.length, book.pages?.length ?? 0) / 2)
 
   // Physical keyboard → page turns (every book, once its pages show): → Next, ← Prev.
   // Same flip as the buttons; ignored mid-flip and at the first / last spread.
@@ -240,7 +247,15 @@ export default function SecretBookModal() {
                 fontWeight: 700,
               }}
             >
-              {error ? 'WRONG PIN' : pin}
+              {error ? (
+                'WRONG PIN'
+              ) : pin || !book.pinHint ? (
+                pin
+              ) : (
+                <span style={{ fontSize: '18px', letterSpacing: '0.5px', color: 'rgba(245, 245, 245, 0.45)' }}>
+                  {book.pinHint}
+                </span>
+              )}
             </div>
           </div>
         ) : (
@@ -282,7 +297,7 @@ export default function SecretBookModal() {
             >
               {/* Left Cream Page (static) */}
               <Page
-                photos={book.photos}
+                book={book}
                 side="left"
                 index={leftIndex}
                 style={{ flex: 1 }}
@@ -308,7 +323,7 @@ export default function SecretBookModal() {
 
               {/* Right Cream Page (static) */}
               <Page
-                photos={book.photos}
+                book={book}
                 side="right"
                 index={rightIndex}
                 style={{ flex: 1 }}
@@ -362,7 +377,7 @@ export default function SecretBookModal() {
                   >
                     {/* Front face: the page currently being lifted */}
                     <Page
-                      photos={book.photos}
+                      book={book}
                       side={isNext ? 'right' : 'left'}
                       index={flip.frontIndex}
                       style={faceStyle}
@@ -371,7 +386,7 @@ export default function SecretBookModal() {
                     />
                     {/* Back face: the page that lands on the other side */}
                     <Page
-                      photos={book.photos}
+                      book={book}
                       side={isNext ? 'left' : 'right'}
                       index={flip.backIndex}
                       style={{ ...faceStyle, transform: 'rotateY(180deg)' }}
@@ -430,13 +445,19 @@ const faceStyle = {
   WebkitBackfaceVisibility: 'hidden',
 }
 
-function Page({ photos, side, index, style, nav, shade }) {
+// Page paper: [outer edge, near edge, middle, gutter]. Cream by default; books can set `paper`.
+const CREAM_PAPER = ['#e8d8b9', '#f5ebd4', '#f7eed9', '#cbb896']
+
+function Page({ book, side, index, style, nav, shade }) {
   const isLeft = side === 'left'
-  const photo = photos[index] // undefined → blank page
+  const content = book.pages?.[index] // text books (ARTS): headings + copy + photos
+  const photo = book.photos[index] // photo books: undefined → blank page
+  const [edge, near, mid, gutter] = book.paper ?? CREAM_PAPER
   return (
     <div
       style={{
-        background: `linear-gradient(${isLeft ? 'to right' : 'to left'}, #e8d8b9 0%, #f5ebd4 12%, #f7eed9 82%, #cbb896 100%)`,
+        background: `linear-gradient(${isLeft ? 'to right' : 'to left'}, ${edge} 0%, ${near} 12%, ${mid} 82%, ${gutter} 100%)`,
+        containerType: 'inline-size', // BookPageContent sizes its text in cqw
         padding: '24px 26px',
         display: 'flex',
         flexDirection: 'column',
@@ -450,13 +471,24 @@ function Page({ photos, side, index, style, nav, shade }) {
         ...style,
       }}
     >
-      <div style={{ fontSize: '13px', opacity: 0.6, textAlign: isLeft ? 'left' : 'right' }}>
+      <div
+        style={{
+          fontSize: '13px',
+          opacity: 0.6,
+          textAlign: isLeft ? 'left' : 'right',
+          ...(book.pages ? { fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '11px' } : {}),
+        }}
+      >
         Page {index + 1}
       </div>
 
-      <div style={photoFrameStyle}>
-        {photo && <img src={photo} alt={`Memory ${index + 1}`} style={photoImgStyle} />}
-      </div>
+      {book.pages ? (
+        content ? <BookPageContent page={content} /> : <div style={{ flex: 1 }} />
+      ) : (
+        <div style={photoFrameStyle}>
+          {photo && <img src={photo} alt={`Memory ${index + 1}`} style={photoImgStyle} />}
+        </div>
+      )}
 
       {nav}
 

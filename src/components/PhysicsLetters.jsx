@@ -23,6 +23,7 @@ import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { ALMIRAH, BED } from './furnitureConfig'
 import { useWorldStore } from '../store/useWorldStore'
+import { useAchievementStore } from '../store/useAchievementStore'
 
 const WORD = 'SALTEDRASGULLA'
 
@@ -228,6 +229,7 @@ export default function PhysicsLetters() {
           e.stopPropagation()
           document.body.style.cursor = 'pointer'
           if (!reset.current) hit(bodies.current[i], l.height, NUDGE, 0, true)
+          useAchievementStore.getState().recordProgress('shelf_letters')
         }}
         onPointerOut={() => {
           document.body.style.cursor = 'auto'
@@ -236,6 +238,7 @@ export default function PhysicsLetters() {
           if (!interactive()) return
           e.stopPropagation()
           if (!reset.current) hit(bodies.current[i], l.height, PUSH, LIFT, false)
+          useAchievementStore.getState().recordProgress('shelf_letters')
         }}
       >
         <meshStandardMaterial attach="material-0" color={FACE_COLOR} roughness={0.7} transparent opacity={OPACITY} />

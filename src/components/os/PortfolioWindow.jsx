@@ -3,6 +3,7 @@ import RetroWindow from './RetroWindow'
 import { useScrollAssist } from './useScrollAssist'
 import { PORTFOLIO as P } from '../../data/portfolio'
 import { track } from '../../utils/analytics'
+import { useAchievementStore } from '../../store/useAchievementStore'
 
 /*
   "My Portfolio" — a retro personal-site layout inside a RetroWindow:
@@ -570,6 +571,11 @@ function PortfolioSite({ notify, initialPage = 'home', active = true }) {
   const [page, setPage] = useState(initialPage)
   const scrollRef = useRef(null)
   const rootRef = useRef(null)
+
+  // Achievements: "Who lives here?" (also the Developer's Desk button, App.jsx)
+  useEffect(() => {
+    if (page === 'about') useAchievementStore.getState().recordProgress('about_info')
+  }, [page])
 
   // Touchpad/wheel + arrow-key scrolling (native scrolling doesn't work inside the 3D monitor)
   useScrollAssist({ enabled: active, rootRef, mainRef: scrollRef })

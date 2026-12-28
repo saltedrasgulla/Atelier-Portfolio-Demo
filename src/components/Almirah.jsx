@@ -11,6 +11,7 @@ import { useElectricalStore } from '../store/useElectricalStore'
 import { HOVER_HINTS } from '../data/dialogues'
 import { ALMIRAH, BED } from './furnitureConfig'
 import { makeWoodTexture } from './woodTexture'
+import { useAchievementStore } from '../store/useAchievementStore'
 
 const { w, d, h, doorT, plinthH } = ALMIRAH
 // Built in a local frame — back board at x = 0, door fronts at x = -d (doors face local -X),
@@ -80,6 +81,7 @@ function AlmirahDoor({ side, woodMat, grooveMat, metalMat, darkMat }) {
       position={[x0, DOOR_Y0, side < 0 ? z0 + EDGE_GAP : z1 - EDGE_GAP]}
       onClick={(e) => {
         e.stopPropagation()
+        if (!open) useAchievementStore.getState().recordProgress('almirah')
         setOpen((o) => !o)
       }}
       onPointerOver={(e) => {

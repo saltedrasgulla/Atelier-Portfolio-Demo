@@ -9,8 +9,9 @@ import { useWorldStore } from '../store/useWorldStore'
    - One InstancedMesh (1800 grass tufts = 1 draw call) scattered only on the green LAWNS,
      excluding roads, COS plaza, Skywalk, and the hostel pad; GPU vertex wind sway pauses
      while IN_ROOM.
-   - 15 stylized low-poly campus canopy & palm trees (outer lawn edges, behind COS Market,
-     and lining the Red Road corridor), each with a thin fixed Rapier trunk collider.
+   - 10 stylized low-poly campus canopy & palm trees (outer lawn edges, behind COS Market),
+     each with a thin fixed Rapier trunk collider. (The 5 palms lining the Red Road were removed
+     2026-12-28.)
    - 5 minimal streetlamps along the main crossroads & COS plaza edge (warm emissive bulbs). */
 
 const GRASS_COUNT = 1800
@@ -37,9 +38,9 @@ function isExcluded(x, z) {
     return true
   }
   if (Math.hypot(x - COS.centre.x, z - COS.centre.z) <= COS.plazaR + 1.0) return true
-  const skyX0 = SKYWALK.x0 - 0.5
-  const skyX1 = SKYWALK.x0 + SKYWALK.rampL * 2 + SKYWALK.deckL + 0.5
-  if (x >= skyX0 && x <= skyX1 && Math.abs(z - SKYWALK.zc) <= SKYWALK.topW / 2 + 0.5) return true
+  const skyX0 = SKYWALK.x0 - SKYWALK.landingL - 0.5
+  const skyX1 = SKYWALK.x0 + SKYWALK.rampL + SKYWALK.topL + 0.5
+  if (x >= skyX0 && x <= skyX1 && Math.abs(z - SKYWALK.zc) <= SKYWALK.w / 2 + 0.5) return true
   if (Math.abs(x - PARKING_PAD_POS.x) <= PARKING_PAD_POS.size && Math.abs(z - PARKING_PAD_POS.z) <= PARKING_PAD_POS.size) {
     return true
   }
@@ -71,14 +72,8 @@ function makeGrassTuftGeo() {
   return geo
 }
 
-// 15 trees: [x, z, type ('campus' | 'palm'), scale, yaw]
+// 10 trees: [x, z, type ('campus' | 'palm'), scale, yaw]
 const TREES = [
-  // Lining the Red Road corridor (north edge of walkway + south lawn edge)
-  [20, -16.1, 'palm', 1.05, 0.3],
-  [28, -16.1, 'palm', 0.95, 1.8],
-  [36, -16.1, 'palm', 1.1, 3.1],
-  [22, -5.8, 'palm', 1.0, 2.2],
-  [34, -5.8, 'palm', 1.08, 0.9],
   // Behind & flanking COS Market
   [-24, -37.0, 'campus', 1.05, 0.4],
   [-16, -36.5, 'campus', 1.15, 2.1],

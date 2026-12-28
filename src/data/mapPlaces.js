@@ -55,8 +55,8 @@ const RAW = [
   {
     id: 'skywalk',
     name: 'Thapar Skywalk',
-    position: { x: SKYWALK.x0 + SKYWALK.rampL + SKYWALK.deckL / 2, z: SKYWALK.zc },
-    // main N–S road on the Skywalk's line, facing the west ramp
+    position: { x: SKYWALK.x0 + SKYWALK.rampL + SKYWALK.topL / 2, z: SKYWALK.zc }, // middle of the plateau
+    // main N–S road on the Skywalk's line, facing the ramp foot
     spawn: { x: midX(ROADS.mainNS), z: SKYWALK.zc },
     face: { x: SKYWALK.x0, z: SKYWALK.zc },
   },

@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useWorldStore } from '../store/useWorldStore'
 import DoorPortal from './DoorPortal'
+import { useDoorRattle, rattleOffset, blockIfLocked } from './useDoorRattle'
 import * as THREE from 'three'
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
 import { useElectricalStore } from '../store/useElectricalStore'
@@ -132,9 +133,12 @@ export default function WindowPanel() {
   const doorOpen = useWorldStore((s) => s.openDoors.balcony)
   const setDoorOpen = useWorldStore((s) => s.setDoorOpen)
   const hingeRef = useRef()
+  const swing = useRef(0) // damped swing angle; the locked-door rattle is added on top
+  const rattleAt = useDoorRattle('balcony')
 
   const toggleDoor = () => {
     if (!doorOpen) {
+      if (blockIfLocked('balcony')) return // campus gate locked: rattle + banner
       triggerDialogue('balcony')
     }
     setDoorOpen('balcony', !doorOpen)
@@ -145,7 +149,8 @@ export default function WindowPanel() {
     const hinge = hingeRef.current
     if (!hinge) return
     const target = doorOpen ? -DOOR_OPEN_ANGLE : 0
-    hinge.rotation.y = THREE.MathUtils.damp(hinge.rotation.y, target, DOOR_SPEED, delta)
+    swing.current = THREE.MathUtils.damp(swing.current, target, DOOR_SPEED, delta)
+    hinge.rotation.y = swing.current + rattleOffset(rattleAt.current)
   })
 
   const glassMat = useMemo(

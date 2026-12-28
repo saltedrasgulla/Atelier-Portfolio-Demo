@@ -1,0 +1,65 @@
+/* Tiny synthesized UI sounds (Web Audio, no audio files). They respect the room's mute toggle
+   (useElectricalStore.musicMuted — the speaker keycap / M key) and only ever play right after a
+   click or key press, so the browser lets the AudioContext start. */
+
+import { useElectricalStore } from '../store/useElectricalStore'
+
+let ctx = null
+function audio() {
+  if (useElectricalStore.getState().musicMuted) return null
+  const AC = typeof window !== 'undefined' ? window.AudioContext || window.webkitAudioContext : null
+  if (!AC) return null
+  if (!ctx) ctx = new AC()
+  if (ctx.state === 'suspended') ctx.resume()
+  return ctx
+}
+
+function tone(c, { freq, start, dur, gain = 0.12, type = 'sine', glideTo }) {
+  const o = c.createOscillator()
+  const g = c.createGain()
+  o.type = type
+  o.frequency.setValueAtTime(freq, start)
+  if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, start + dur)
+  g.gain.setValueAtTime(0.0001, start)
+  g.gain.exponentialRampToValueAtTime(gain, start + 0.012)
+  g.gain.exponentialRampToValueAtTime(0.0001, start + dur)
+  o.connect(g).connect(c.destination)
+  o.start(start)
+  o.stop(start + dur + 0.02)
+}
+
+// Locked door: two dry latch clicks + a low wooden thunk
+export function playLockedRattle() {
+  const c = audio()
+  if (!c) return
+  const t = c.currentTime
+  for (const [dt, f] of [[0, 1900], [0.09, 1500], [0.2, 1700]]) {
+    const len = Math.floor(c.sampleRate * 0.025)
+    const buf = c.createBuffer(1, len, c.sampleRate)
+    const d = buf.getChannelData(0)
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3
+    const src = c.createBufferSource()
+    src.buffer = buf
+    const bp = c.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.value = f
+    bp.Q.value = 4
+    const g = c.createGain()
+    g.gain.value = 0.5
+    src.connect(bp).connect(g).connect(c.destination)
+    src.start(t + dt)
+  }
+  tone(c, { freq: 140, glideTo: 90, start: t, dur: 0.16, gain: 0.18, type: 'triangle' })
+}
+
+// Achievement chime: 'task' = two bright notes, 'gate' / 'perfect' = a rising arpeggio
+export function playChime(variant = 'task') {
+  const c = audio()
+  if (!c) return
+  const t = c.currentTime + 0.01
+  const notes = variant === 'task' ? [880, 1318.5] : [659.3, 880, 1108.7, 1318.5]
+  notes.forEach((freq, i) => {
+    tone(c, { freq, start: t + i * 0.09, dur: 0.5, gain: 0.07 })
+    tone(c, { freq: freq * 2, start: t + i * 0.09, dur: 0.25, gain: 0.02 })
+  })
+}

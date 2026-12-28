@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import * as THREE from 'three'
 import { PARKING_PAD_POS } from '../data/campusLayout'
 import { track } from '../utils/analytics'
+import { useAchievementStore } from './useAchievementStore'
 
 /* World-level state (see MULTIVERSE_PLAN.md): which side of the walls the visitor is on,
    the two doors, the golf cart's parking state, and what the outside camera looks at.
@@ -75,11 +76,18 @@ export const useWorldStore = create((set, get) => ({
   toggleDoor: (doorName) => set((s) => ({ openDoors: { ...s.openDoors, [doorName]: !s.openDoors[doorName] } })),
   closeAllDoors: () => set({ openDoors: { entrance: false, balcony: false } }),
 
-  // Step out through an open door (defaults to whichever one is open)
+  // Step out through an open door (defaults to whichever one is open). Hard guard: the campus
+  // stays locked until the room achievements (or the gate code) unlock it — the doors don't open
+  // while locked, and this catches every other path (portal click, Enter).
   leaveRoom: (doorName) => {
     const s = get()
     if (s.worldMode !== 'IN_ROOM') return
     const door = doorName ?? (s.openDoors.entrance ? 'entrance' : s.openDoors.balcony ? 'balcony' : null)
+    const gate = useAchievementStore.getState()
+    if (!gate.isGateUnlocked) {
+      gate.reportLockedDoor(door ?? 'entrance')
+      return
+    }
     track('leave_room', { door: door ?? 'unknown' })
     set({ worldMode: 'TRANSITIONING', transitionTo: 'OUTSIDE_ROOM', activeExitDoor: door, hasDriven: false })
   },

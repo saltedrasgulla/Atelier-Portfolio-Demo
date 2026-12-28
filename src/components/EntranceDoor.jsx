@@ -22,6 +22,7 @@ import { useElectricalStore } from '../store/useElectricalStore'
 import { HOVER_HINTS } from '../data/dialogues'
 import { useWorldStore } from '../store/useWorldStore'
 import DoorPortal from './DoorPortal'
+import { useDoorRattle, rattleOffset, blockIfLocked } from './useDoorRattle'
 
 // Opening (same x as the balcony door)
 const OPEN_X0 = 0.137
@@ -220,6 +221,8 @@ export default function EntranceDoor({
   const open = useWorldStore((s) => s.openDoors.entrance)
   const setDoorOpen = useWorldStore((s) => s.setDoorOpen)
   const hingeRef = useRef()
+  const swing = useRef(0) // damped swing angle; the locked-door rattle is added on top
+  const rattleAt = useDoorRattle('entrance')
 
   const plateTex = useMemo(() => makeNumberPlateTexture('EE 305'), [])
   const signTex = useMemo(() => makeSignTexture(), [])
@@ -231,7 +234,8 @@ export default function EntranceDoor({
   useFrame((_, delta) => {
     const hinge = hingeRef.current
     if (!hinge) return
-    hinge.rotation.y = THREE.MathUtils.damp(hinge.rotation.y, open ? -DOOR_OPEN_ANGLE : 0, DOOR_SPEED, delta)
+    swing.current = THREE.MathUtils.damp(swing.current, open ? -DOOR_OPEN_ANGLE : 0, DOOR_SPEED, delta)
+    hinge.rotation.y = swing.current + rattleOffset(rattleAt.current)
   })
 
   const T = thickness
@@ -293,6 +297,7 @@ export default function EntranceDoor({
         position={[DOOR_X0, 0, leafFront]}
         onClick={(e) => {
           e.stopPropagation()
+          if (!open && blockIfLocked('entrance')) return // campus gate locked: rattle + banner
           setDoorOpen('entrance', !open)
         }}
         onPointerOver={(e) => {

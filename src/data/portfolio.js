@@ -65,8 +65,10 @@ export const PORTFOLIO = {
       },
       {
         heading: 'My Hobbies',
-        paragraphs: ['[The things I love doing outside of work and study.]'],
-        figure: { image: '', caption: '[Add a photo]' },
+        paragraphs: [
+          "Outside of code and study, I'm usually either on a court or building something from scratch (and sleeping ofc). I love playing badminton and shooting hoops to stay active, and off the court I unwind by sculpting relief pieces and tinkering with emerging tech, 3D tools, and whatever new idea pulls me down a rabbit hole next.",
+        ],
+        figure: { image: '/Arts/receiving award.jpeg', caption: '1st prize for relief sculpture, Kala Sangam, Apeejay' },
       },
     ],
     outro: "Thanks for reading about me! I hope you enjoy exploring the rest of the room — and stepping outside, too. Not everything in here is just for show.",

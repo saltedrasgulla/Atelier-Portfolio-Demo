@@ -10,7 +10,7 @@ export const Y = {
   ground: -0.02,
   lawn: -0.014,
   paving: -0.008, // plaza tiles, hostel paths
-  curb: -0.002, // grey strip under every road, 0.25 m wider each side
+  curb: -0.002, // (unused since 2026-12-28: curbs are 3D now, see CampusRoad.jsx)
   road: 0.004, // asphalt, Red Road strip, parking pad
   line: 0.01, // painted lines
 }
@@ -59,8 +59,12 @@ export const COS = {
   plazaR: 38.5, // tiled plaza reaches this radius
 }
 
-// Thapar Skywalk (landmarks/Skywalk.jsx): west ramp → raised span → east ramp, along X
-export const SKYWALK = { x0: 16, rampL: 9.5, deckL: 9, zc: -24, topW: 7, footW: 4.6, h: 2.8 }
+// Thapar Skywalk (landmarks/Skywalk.jsx, 2026-12-28 from Vibhu's photo + map box): one wide red
+// sandstone ramp rising east from x0 to a flat plateau, parapet walls all round (open only at the
+// ramp foot). Fills the box Vibhu drew between the Red Road walkway and the Upper East Road.
+//   x0 = ramp foot · rampL / topL = ramp / plateau length along X · w = outer width (walls incl.)
+//   zc = centre line · h = plateau height · landingL = pale stone landing west of the foot
+export const SKYWALK = { x0: 22, rampL: 14, topL: 24, zc: -25.2, w: 12.5, h: 3, landingL: 2.5 }
 
 // COS Market shop bays + the four drive-up kiosk pads in front of them (COSMarket.jsx draws the
 // pads + their sensors; the campus map marks them). Bay i's centre angle: cosBayAngle(i).

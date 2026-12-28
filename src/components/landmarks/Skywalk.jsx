@@ -1,173 +1,415 @@
-/* Thapar "Skywalk" (campus map, North-East quadrant between the cream walkway and the Upper
-   East Road): a coral-red segmented bridge — tapered west wing (ramp up) → raised central span
-   → tapered east wing (ramp down), running along X. Still drivable like the 2026-12-11 version
-   Vibhu asked for ("a starting and closing ramp the car can climb"): ramps ~16°, rails on
-   every edge. The central span is open underneath on four piers (2.2 m+ clearance — the cart
-   drives under it too), with a gently arched underside. Dark trim lines at the segment joints.
-   Fixed colliders: ramps + rails (convex hulls), deck slab, deck rails, piers.
+/* Thapar "Skywalk" (campus map, North-East, in the box Vibhu drew between the Red Road walkway and
+   the Upper East Road) — rebuilt 2026-12-28 from his photo, replacing the coral cartoon bridge:
+   one wide red-sandstone ramp rising east to a flat plateau, all solid (no piers).
+   - Paving: long sandstone planks laid across the ramp (running bond, colour varies per plank).
+   - Solid side walls clad in sandstone panels that rise 1 m above the paving as parapets, with a
+     flat stone coping on top; the south parapet dips once at the top of the ramp (like the photo).
+   - Pale marbled stone landing at the foot; on the plateau a railed stair opening, a sandstone
+     bench and three planters.
+   Textures are drawn on canvases (seeded, so the same every visit) and mapped in world metres.
+   Drivable: ramp ~12°, walls everywhere except the ramp foot. Fixed colliders: ramp (convex
+   hull), plateau slab, walls, railing, bench, planters.
    Layout: src/data/campusLayout.js (SKYWALK). */
 
-import { Suspense, useEffect, useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js'
-import { Text } from '@react-three/drei'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RigidBody, CuboidCollider, ConvexHullCollider } from '@react-three/rapier'
 import { SKYWALK, Y } from '../../data/campusLayout'
 
-const FONT = '/fonts/YanoneKaffeesatz-Bold.ttf'
-const { x0: XW, rampL, deckL, zc: ZC, topW, footW, h: H } = SKYWALK
-const XA = XW + rampL // west ramp top / deck start
-const XB = XA + deckL // deck end / east ramp top
-const XE = XB + rampL // east ramp foot
-const BASE = Y.ground
-const DECK_T = 0.3 // driving slab
-const BEAM = { end: 0.6, mid: 0.35 } // arched side beam depth at the piers / mid-span
-const RAIL = { h: 0.9, t: 0.25 }
-const PIER = 0.6
-const TRIM = 0.14
+const { x0: XF, rampL, topL, zc: ZC, w: W, h: H, landingL } = SKYWALK
+const XT = XF + rampL // ramp top / plateau start
+const XE = XT + topL // outer face of the east wall
+const G = Y.ground
+const WALL_T = 0.32
+const PARAPET = 1.0 // parapet height above the paving
+const COPE = { t: 0.07, w: 0.44 } // coping slab thickness / width (overhangs the wall)
+const ZN = ZC - W / 2 // north outer face
+const ZS = ZC + W / 2 // south outer face
+const ZNI = ZN + WALL_T
+const ZSI = ZS - WALL_T
+const XEI = XE - WALL_T
+const NOTCH = { x0: XT + 0.6, x1: XT + 3.8, drop: 0.45, slope: 0.45 } // south parapet dip
+const TILE = 8 // metres covered by one texture
+const STAIR = { x0: XT + 3, x1: XT + 7.5, z0: ZC - 3.6, z1: ZC - 1.8, h: 0.95 } // railed opening
+const BENCH = { x0: XT + 8.2, x1: XT + 10.4, z: ZC - 2.7, d: 0.5, h: 0.45 }
+const PLANTER = { s: 1.1, h: 0.55 }
+const PLANTERS = [
+  { x: XEI - 1.5, z: ZNI + 1.5 },
+  { x: XEI - 1.5, z: ZC },
+  { x: XEI - 1.5, z: ZSI - 1.5 },
+]
 
-const CORAL = '#e0535e'
-const CORAL_DARK = '#c13f4b'
-const TRIM_COLOR = '#3a2a2e'
+// ---------------------------------------------------------------------------
+// Textures (canvas, seeded)
+// ---------------------------------------------------------------------------
 
-const v = (x, y, z) => new THREE.Vector3(x, y, z)
-
-// Tapered ramp wedge: full width at the deck edge (height H), narrower foot on the ground
-function rampPoints(xTop, xFoot) {
-  const t = topW / 2
-  const f = footW / 2
-  return [
-    v(xTop, BASE, ZC - t), v(xTop, BASE, ZC + t), v(xTop, H, ZC - t), v(xTop, H, ZC + t),
-    v(xFoot, BASE, ZC - f), v(xFoot, BASE, ZC + f),
-  ]
+function seeded(seed) {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = Math.imul(a ^ (a >>> 15), 1 | a)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
 }
-// Rail following a tapered ramp edge (side = -1 north, +1 south)
-function rampRailPoints(xTop, xFoot, side) {
-  const zt = ZC + side * (topW / 2)
-  const zf = ZC + side * (footW / 2)
-  const i = -side * RAIL.t // inward
-  return [
-    v(xTop, H, zt), v(xTop, H, zt + i), v(xTop, H + RAIL.h, zt), v(xTop, H + RAIL.h, zt + i),
-    v(xFoot, BASE, zf), v(xFoot, BASE, zf + i), v(xFoot, BASE + RAIL.h, zf), v(xFoot, BASE + RAIL.h, zf + i),
-  ]
+
+const S = 1024 // canvas px
+const PX = S / TILE // px per metre
+
+function canvas2d() {
+  const c = document.createElement('canvas')
+  c.width = S
+  c.height = S
+  return [c, c.getContext('2d')]
 }
 
-// Side beam under the span: flat top at H, gently arched underside, extruded across the width
-function beamGeometry() {
+function toTexture(c) {
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.wrapS = THREE.RepeatWrapping
+  t.wrapT = THREE.RepeatWrapping
+  t.anisotropy = 8
+  return t
+}
+
+// One stone slab: base colour, soft light falloff along its length, a few faint streaks
+function slab(g, rand, x, y, w, h, hue, sat, light) {
+  g.fillStyle = `hsl(${hue}, ${sat}%, ${light}%)`
+  g.fillRect(x, y, w, h)
+  const grad = w > h ? g.createLinearGradient(x, y, x + w, y) : g.createLinearGradient(x, y, x, y + h)
+  grad.addColorStop(0, `hsla(${hue}, ${sat}%, ${light + 4}%, 0.35)`)
+  grad.addColorStop(1, `hsla(${hue}, ${sat}%, ${light - 4}%, 0.35)`)
+  g.fillStyle = grad
+  g.fillRect(x, y, w, h)
+  const streaks = Math.floor(rand() * 3)
+  for (let i = 0; i < streaks; i++) {
+    g.strokeStyle = `hsla(${hue + 4}, ${sat + 4}%, ${light + (rand() < 0.5 ? -7 : 7)}%, 0.12)`
+    g.lineWidth = 1 + rand() * 3
+    g.beginPath()
+    if (h > w) {
+      const sx = x + rand() * w
+      g.moveTo(sx, y)
+      g.bezierCurveTo(sx + (rand() - 0.5) * w, y + h * 0.3, sx + (rand() - 0.5) * w, y + h * 0.7, sx, y + h)
+    } else {
+      const sy = y + rand() * h
+      g.moveTo(x, sy)
+      g.bezierCurveTo(x + w * 0.3, sy + (rand() - 0.5) * h, x + w * 0.7, sy + (rand() - 0.5) * h, x + w, sy)
+    }
+    g.stroke()
+  }
+}
+
+// Fine grain over the whole sheet
+function grain(g, rand, n, alpha) {
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = rand() < 0.5 ? `rgba(60, 25, 20, ${alpha})` : `rgba(255, 225, 210, ${alpha})`
+    g.fillRect(rand() * S, rand() * S, 1 + rand() * 2, 1 + rand() * 2)
+  }
+}
+
+// Paving: planks ~0.42 m wide × 1.0–2.1 m long, long side across the ramp (world Z = canvas
+// vertical), each column of planks shifted (running bond). Wraps seamlessly.
+function makePaving() {
+  const rand = seeded(305)
+  const [c, g] = canvas2d()
+  g.fillStyle = 'hsl(11, 24%, 46%)' // joints
+  g.fillRect(0, 0, S, S)
+  const cols = 19
+  const cw = S / cols
+  for (let i = 0; i < cols; i++) {
+    const y0 = rand() * S
+    let y = y0
+    while (y < y0 + S - 1) {
+      const len = Math.min(y0 + S - y, (1.0 + rand() * 1.1) * PX)
+      const hue = 10 + rand() * 5
+      const sat = 24 + rand() * 8
+      const light = 57 + rand() * 8
+      for (const off of [0, -S]) slab(g, seeded(Math.floor(y * 7 + i * 131)), i * cw + 1, y + off + 1, cw - 1.5, len - 1.5, hue, sat, light)
+      y += len
+    }
+  }
+  grain(g, rand, 9000, 0.08)
+  return toTexture(c)
+}
+
+// Wall cladding: panels 0.62 m tall × 0.9–1.5 m wide in running courses (world X/Z = canvas
+// horizontal, Y = vertical)
+function makeCladding() {
+  const rand = seeded(2026)
+  const [c, g] = canvas2d()
+  g.fillStyle = 'hsl(11, 22%, 45%)'
+  g.fillRect(0, 0, S, S)
+  const rows = 13
+  const rh = S / rows
+  for (let r = 0; r < rows; r++) {
+    const x0 = rand() * S
+    let x = x0
+    while (x < x0 + S - 1) {
+      const len = Math.min(x0 + S - x, (0.9 + rand() * 0.6) * PX)
+      const hue = 10 + rand() * 4
+      const sat = 24 + rand() * 5
+      const light = 55 + rand() * 5
+      for (const off of [0, -S]) slab(g, seeded(Math.floor(x * 3 + r * 977)), x + off + 1, r * rh + 1, len - 1.5, rh - 1.5, hue, sat, light)
+      x += len
+    }
+  }
+  grain(g, rand, 7000, 0.07)
+  return toTexture(c)
+}
+
+// Landing: pale pink marbled squares (~0.9 m) with soft veins
+function makeLanding() {
+  const rand = seeded(1)
+  const [c, g] = canvas2d()
+  g.fillStyle = '#b89a92'
+  g.fillRect(0, 0, S, S)
+  const n = 9
+  const q = S / n
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      g.fillStyle = `hsl(${8 + rand() * 6}, ${26 + rand() * 10}%, ${72 + rand() * 7}%)`
+      g.fillRect(i * q + 1, j * q + 1, q - 2, q - 2)
+    }
+  }
+  g.save()
+  g.beginPath()
+  g.rect(0, 0, S, S)
+  g.clip()
+  for (let k = 0; k < 70; k++) {
+    g.strokeStyle = rand() < 0.6 ? `rgba(150, 80, 70, ${0.12 + rand() * 0.18})` : `rgba(255, 245, 240, ${0.25 + rand() * 0.3})`
+    g.lineWidth = 1 + rand() * 4
+    const x = rand() * S
+    const y = rand() * S
+    g.beginPath()
+    g.moveTo(x, y)
+    g.bezierCurveTo(x + (rand() - 0.5) * 300, y + (rand() - 0.5) * 300, x + (rand() - 0.5) * 300, y + (rand() - 0.5) * 300, x + (rand() - 0.5) * 400, y + (rand() - 0.5) * 400)
+    g.stroke()
+  }
+  g.restore()
+  grain(g, rand, 4000, 0.08)
+  return toTexture(c)
+}
+
+// ---------------------------------------------------------------------------
+// Geometry helpers (all in world coordinates)
+// ---------------------------------------------------------------------------
+
+// Box-projected UVs in metres / TILE: tops use (x, z), X-facing sides (z, y), Z-facing sides (x, y)
+function worldUV(geo) {
+  const p = geo.attributes.position
+  const n = geo.attributes.normal
+  const uv = new Float32Array(p.count * 2)
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i))
+    const ay = Math.abs(n.getY(i))
+    const az = Math.abs(n.getZ(i))
+    let u
+    let v
+    if (ay >= ax && ay >= az) [u, v] = [p.getX(i), p.getZ(i)]
+    else if (ax >= az) [u, v] = [p.getZ(i), p.getY(i)]
+    else [u, v] = [p.getX(i), p.getY(i)]
+    uv[i * 2] = u / TILE
+    uv[i * 2 + 1] = v / TILE
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  return geo
+}
+
+// Upward-facing quad from 4 corners (any winding)
+function surface(corners) {
+  let [a, b, c, d] = corners.map((p) => new THREE.Vector3(...p))
+  const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a))
+  if (n.y < 0) [b, d] = [d, b]
+  const geo = new THREE.BufferGeometry().setFromPoints([a, b, c, a, c, d])
+  geo.computeVertexNormals()
+  return worldUV(geo)
+}
+
+function box(x0, x1, y0, y1, z0, z1) {
+  const geo = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0)
+  geo.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+  return worldUV(geo)
+}
+
+// Parapet top line along a side wall, foot → east end; the south one dips once
+function topProfile(south) {
+  const top = H + PARAPET
+  const pts = [[XF, G + PARAPET], [XT, top]]
+  if (south) {
+    pts.push([NOTCH.x0, top], [NOTCH.x0 + NOTCH.slope, top - NOTCH.drop], [NOTCH.x1 - NOTCH.slope, top - NOTCH.drop], [NOTCH.x1, top])
+  }
+  pts.push([XE, top])
+  return pts
+}
+
+// Side wall: ground up to the parapet line, WALL_T thick, from z0
+function sideWall(south, z0) {
   const s = new THREE.Shape()
-  s.moveTo(XA, H)
-  s.lineTo(XB, H)
-  s.lineTo(XB, H - BEAM.end)
-  // quadratic apex = ¼·end + ½·ctrl + ¼·end → ctrl depth for a BEAM.mid apex
-  s.quadraticCurveTo((XA + XB) / 2, H - (2 * BEAM.mid - BEAM.end), XA, H - BEAM.end)
-  s.lineTo(XA, H)
-  const g = new THREE.ExtrudeGeometry(s, { depth: topW, bevelEnabled: false, curveSegments: 16 })
-  g.translate(0, 0, ZC - topW / 2)
-  return g
+  s.moveTo(XF, G)
+  s.lineTo(XE, G)
+  for (const [x, y] of [...topProfile(south)].reverse()) s.lineTo(x, y)
+  s.closePath()
+  const geo = new THREE.ExtrudeGeometry(s, { depth: WALL_T, bevelEnabled: false })
+  geo.translate(0, 0, z0)
+  return worldUV(geo)
 }
+
+// Coping strip riding the parapet line, COPE.w wide, centred on the wall
+function coping(south, zMid) {
+  const line = topProfile(south)
+  const s = new THREE.Shape()
+  s.moveTo(line[0][0], line[0][1] + COPE.t / 2)
+  for (const [x, y] of line.slice(1)) s.lineTo(x, y + COPE.t / 2)
+  for (const [x, y] of [...line].reverse()) s.lineTo(x, y - COPE.t / 2)
+  s.closePath()
+  const geo = new THREE.ExtrudeGeometry(s, { depth: COPE.w, bevelEnabled: false })
+  geo.translate(0, 0, zMid - COPE.w / 2)
+  return worldUV(geo)
+}
+
+// Dark metal railing round the stair opening: corner posts, top + bottom rails, close balusters
+function railingGeometry() {
+  const { x0, x1, z0, z1, h } = STAIR
+  const parts = []
+  const add = (sx, sy, sz, x, y, z) => parts.push(new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z))
+  const sides = [
+    [x0, z0, x1, z0],
+    [x1, z0, x1, z1],
+    [x1, z1, x0, z1],
+    [x0, z1, x0, z0],
+  ]
+  for (const [ax, az, bx, bz] of sides) {
+    const len = Math.hypot(bx - ax, bz - az)
+    const count = Math.round(len / 0.13)
+    for (let i = 1; i < count; i++) {
+      const t = i / count
+      add(0.022, h, 0.022, ax + (bx - ax) * t, H + h / 2, az + (bz - az) * t)
+    }
+    const alongX = Math.abs(bx - ax) > Math.abs(bz - az)
+    for (const y of [H + h, H + 0.12]) {
+      add(alongX ? len : 0.05, 0.05, alongX ? 0.05 : len, (ax + bx) / 2, y, (az + bz) / 2)
+    }
+  }
+  for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) add(0.07, h + 0.04, 0.07, x, H + (h + 0.04) / 2, z)
+  const geo = mergeGeometries(parts)
+  parts.forEach((p) => p.dispose())
+  return geo
+}
+
+// ---------------------------------------------------------------------------
+
+const hull = (pts) => new Float32Array(pts.flat())
+// Convex-hull collider points (made once: a new array each render would rebuild the collider)
+const RAMP_HULL = hull([[XF, G, ZNI], [XF, G, ZSI], [XT, H, ZNI], [XT, H, ZSI], [XT, G, ZNI], [XT, G, ZSI]])
+const WALL_SIDES = [
+  [ZN, ZNI],
+  [ZSI, ZS],
+].map(([z0, z1]) => ({
+  z0,
+  z1,
+  rampHull: hull([
+    [XF, G, z0], [XF, G, z1], [XF, G + PARAPET, z0], [XF, G + PARAPET, z1],
+    [XT, H + PARAPET, z0], [XT, H + PARAPET, z1], [XT, G, z0], [XT, G, z1],
+  ]),
+}))
 
 export default function Skywalk() {
-  const parts = useMemo(() => {
-    const ramps = [rampPoints(XA, XW), rampPoints(XB, XE)]
-    const rails = [
-      rampRailPoints(XA, XW, -1), rampRailPoints(XA, XW, 1),
-      rampRailPoints(XB, XE, -1), rampRailPoints(XB, XE, 1),
-    ]
-    const hull = (pts) => ({
-      geometry: new ConvexGeometry(pts),
-      vertices: new Float32Array(pts.flatMap((p) => [p.x, p.y, p.z])),
-    })
-    return { ramps: ramps.map(hull), rails: rails.map(hull), beam: beamGeometry() }
-  }, [])
+  const tex = useMemo(() => ({ paving: makePaving(), cladding: makeCladding(), landing: makeLanding() }), [])
   const mats = useMemo(
     () => ({
-      body: new THREE.MeshStandardMaterial({ color: CORAL, roughness: 0.8, flatShading: true }),
-      rail: new THREE.MeshStandardMaterial({ color: CORAL_DARK, roughness: 0.8, flatShading: true }),
-      trim: new THREE.MeshStandardMaterial({ color: TRIM_COLOR, roughness: 0.7 }),
+      paving: new THREE.MeshStandardMaterial({ map: tex.paving, roughness: 0.9 }),
+      cladding: new THREE.MeshStandardMaterial({ map: tex.cladding, roughness: 0.92 }),
+      coping: new THREE.MeshStandardMaterial({ map: tex.cladding, color: '#f6e4df', roughness: 0.85 }),
+      landing: new THREE.MeshStandardMaterial({ map: tex.landing, roughness: 0.55 }),
+      metal: new THREE.MeshStandardMaterial({ color: '#3d2b27', roughness: 0.55, metalness: 0.5 }),
+      opening: new THREE.MeshStandardMaterial({ color: '#1d1517', roughness: 1 }),
+      shrub: new THREE.MeshStandardMaterial({ color: '#3f6a34', roughness: 0.95, flatShading: true }),
+    }),
+    [tex]
+  )
+  const geo = useMemo(
+    () => ({
+      // Paving (the ramp starts at the paving layer so it never fights the ground)
+      ramp: surface([[XF, Y.paving, ZNI], [XT, H, ZNI], [XT, H, ZSI], [XF, Y.paving, ZSI]]),
+      plateau: surface([[XT, H, ZNI], [XEI, H, ZNI], [XEI, H, ZSI], [XT, H, ZSI]]),
+      landing: surface([[XF - landingL, Y.paving, ZN], [XF, Y.paving, ZN], [XF, Y.paving, ZS], [XF - landingL, Y.paving, ZS]]),
+      // Walls + coping
+      walls: [sideWall(false, ZN), sideWall(true, ZSI), box(XEI, XE, G, H + PARAPET, ZN, ZS)],
+      copings: [
+        coping(false, ZN + WALL_T / 2),
+        coping(true, ZS - WALL_T / 2),
+        box(XE - WALL_T / 2 - COPE.w / 2, XE - WALL_T / 2 + COPE.w / 2, H + PARAPET - COPE.t / 2, H + PARAPET + COPE.t / 2, ZN - 0.06, ZS + 0.06),
+      ],
+      // Plateau furniture
+      opening: surface([[STAIR.x0, H + 0.004, STAIR.z0], [STAIR.x1, H + 0.004, STAIR.z0], [STAIR.x1, H + 0.004, STAIR.z1], [STAIR.x0, H + 0.004, STAIR.z1]]),
+      railing: railingGeometry(),
+      bench: box(BENCH.x0, BENCH.x1, H, H + BENCH.h, BENCH.z - BENCH.d / 2, BENCH.z + BENCH.d / 2),
+      planters: PLANTERS.map(({ x, z }) => box(x - PLANTER.s / 2, x + PLANTER.s / 2, H, H + PLANTER.h, z - PLANTER.s / 2, z + PLANTER.s / 2)),
+      shrub: new THREE.IcosahedronGeometry(0.5, 1),
     }),
     []
   )
   useEffect(
     () => () => {
-      ;[...parts.ramps, ...parts.rails].forEach((p) => p.geometry.dispose())
-      parts.beam.dispose()
+      const { walls, copings, planters, ...rest } = geo
+      ;[...walls, ...copings, ...planters, ...Object.values(rest)].forEach((g) => g.dispose())
       Object.values(mats).forEach((m) => m.dispose())
+      Object.values(tex).forEach((t) => t.dispose())
     },
-    [parts, mats]
+    [geo, mats, tex]
   )
-
-  const deckX = (XA + XB) / 2
-  const railZ = [ZC - topW / 2 + RAIL.t / 2, ZC + topW / 2 - RAIL.t / 2]
-  const pierX = [XA + 0.6, XB - 0.6]
-  const pierZ = [ZC - topW / 2 + 0.6, ZC + topW / 2 - 0.6]
-  const pierH = H - BEAM.end + 0.05
 
   return (
     <group>
       {/* ---- Visuals ---- */}
-      <mesh geometry={parts.beam} material={mats.body} />
-      {parts.ramps.map((r, i) => (
-        <mesh key={i} geometry={r.geometry} material={mats.body} />
+      <mesh geometry={geo.landing} material={mats.landing} />
+      <mesh geometry={geo.ramp} material={mats.paving} />
+      <mesh geometry={geo.plateau} material={mats.paving} />
+      {geo.walls.map((g, i) => (
+        <mesh key={i} geometry={g} material={mats.cladding} />
       ))}
-      {railZ.map((z) => (
-        <mesh key={z} position={[deckX, H + RAIL.h / 2, z]} material={mats.rail}>
-          <boxGeometry args={[deckL, RAIL.h, RAIL.t]} />
-        </mesh>
+      {geo.copings.map((g, i) => (
+        <mesh key={i} geometry={g} material={mats.coping} />
       ))}
-      {parts.rails.map((r, i) => (
-        <mesh key={i} geometry={r.geometry} material={mats.rail} />
+      <mesh geometry={geo.opening} material={mats.opening} />
+      <mesh geometry={geo.railing} material={mats.metal} />
+      <mesh geometry={geo.bench} material={mats.cladding} />
+      {geo.planters.map((g, i) => (
+        <mesh key={i} geometry={g} material={mats.cladding} />
       ))}
-      {pierX.flatMap((x) =>
-        pierZ.map((z) => (
-          <mesh key={`${x}${z}`} position={[x, pierH / 2 + BASE, z]} material={mats.rail}>
-            <boxGeometry args={[PIER, pierH, PIER]} />
-          </mesh>
-        ))
-      )}
-      {/* Dark trim: segment joints across the deck, caps along the deck rails */}
-      {[XA, XB].map((x) => (
-        <mesh key={x} position={[x, H + 0.006, ZC]} rotation={[-Math.PI / 2, 0, 0]} material={mats.trim}>
-          <planeGeometry args={[TRIM, topW]} />
-        </mesh>
+      {PLANTERS.map(({ x, z }, i) => (
+        <mesh
+          key={i}
+          geometry={geo.shrub}
+          material={mats.shrub}
+          position={[x, H + PLANTER.h + 0.32, z]}
+          scale={[1, 0.8 + (i % 2) * 0.2, 1]}
+          rotation={[0, i * 1.3, 0]}
+        />
       ))}
-      {railZ.map((z) => (
-        <mesh key={z} position={[deckX, H + RAIL.h + 0.01, z]} material={mats.trim}>
-          <boxGeometry args={[deckL, 0.02, RAIL.t + 0.02]} />
-        </mesh>
-      ))}
-      {[XA, XB].flatMap((x) =>
-        [-1, 1].map((s) => (
-          <mesh key={`${x}${s}`} position={[x, H - BEAM.end / 2, ZC + s * (topW / 2 + 0.006)]} material={mats.trim}>
-            <boxGeometry args={[TRIM, BEAM.end, 0.01]} />
-          </mesh>
-        ))
-      )}
-      {/* SKYWALK on the south rail's outer face */}
-      <Suspense fallback={null}>
-        <Text
-          font={FONT}
-          fontSize={0.62}
-          letterSpacing={0.25}
-          color="#ffffff"
-          anchorX="center"
-          anchorY="middle"
-          position={[deckX, H + RAIL.h / 2, ZC + topW / 2 + 0.01]}
-        >
-          SKYWALK
-        </Text>
-      </Suspense>
 
       {/* ---- Fixed colliders ---- */}
       <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider args={[deckL / 2, DECK_T / 2, topW / 2]} position={[deckX, H - DECK_T / 2, ZC]} />
-        {railZ.map((z) => (
-          <CuboidCollider key={z} args={[deckL / 2, RAIL.h / 2, RAIL.t / 2]} position={[deckX, H + RAIL.h / 2, z]} />
+        {/* Ramp body + plateau slab */}
+        <ConvexHullCollider args={[RAMP_HULL]} />
+        <CuboidCollider args={[(XEI - XT) / 2, (H - G) / 2, (ZSI - ZNI) / 2]} position={[(XT + XEI) / 2, (H + G) / 2, ZC]} />
+        {/* Side walls: sloped part along the ramp + straight part along the plateau; east wall */}
+        {WALL_SIDES.map(({ z0, z1, rampHull }) => (
+          <group key={z0}>
+            <ConvexHullCollider args={[rampHull]} />
+            <CuboidCollider args={[(XE - XT) / 2, (H + PARAPET - G) / 2, (z1 - z0) / 2]} position={[(XT + XE) / 2, (H + PARAPET + G) / 2, (z0 + z1) / 2]} />
+          </group>
         ))}
-        {pierX.flatMap((x) =>
-          pierZ.map((z) => <CuboidCollider key={`${x}${z}`} args={[PIER / 2, pierH / 2, PIER / 2]} position={[x, pierH / 2 + BASE, z]} />)
-        )}
-        {[...parts.ramps, ...parts.rails].map((p, i) => (
-          <ConvexHullCollider key={i} args={[p.vertices]} />
+        <CuboidCollider args={[WALL_T / 2, (H + PARAPET - G) / 2, W / 2]} position={[XE - WALL_T / 2, (H + PARAPET + G) / 2, ZC]} />
+        {/* Railed opening, bench, planters */}
+        <CuboidCollider
+          args={[(STAIR.x1 - STAIR.x0) / 2 + 0.05, STAIR.h / 2, (STAIR.z1 - STAIR.z0) / 2 + 0.05]}
+          position={[(STAIR.x0 + STAIR.x1) / 2, H + STAIR.h / 2, (STAIR.z0 + STAIR.z1) / 2]}
+        />
+        <CuboidCollider args={[(BENCH.x1 - BENCH.x0) / 2, BENCH.h / 2, BENCH.d / 2]} position={[(BENCH.x0 + BENCH.x1) / 2, H + BENCH.h / 2, BENCH.z]} />
+        {PLANTERS.map(({ x, z }, i) => (
+          <CuboidCollider key={i} args={[PLANTER.s / 2, PLANTER.h / 2, PLANTER.s / 2]} position={[x, H + PLANTER.h / 2, z]} />
         ))}
       </RigidBody>
     </group>
