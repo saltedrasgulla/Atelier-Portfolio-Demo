@@ -1,5 +1,5 @@
-/* Campus road kit for CampusRoad.jsx (2026-12-28 brief, from Vibhu's night photo of a campus
-   road): procedural canvas textures (seeded, so the same every visit) and merged geometry
+/* Campus road kit for CampusRoad.jsx and RedRoadStrip.jsx (2026-12-28 briefs, from Vibhu's night
+   photos of campus roads and the Red Road): procedural canvas textures (seeded, so the same every visit) and merged geometry
    builders for the tarmac, the concrete curbs and the painted markings. Matte "architectural
    maquette" look, like the Skywalk's sandstone: soft painterly tones, no TV-static noise.
    Everything is built once; no per-frame work. Callers dispose what they create. */
@@ -265,6 +265,221 @@ export function makeGutterTexture() {
   const t = toTexture(c, false)
   t.wrapT = THREE.ClampToEdgeWrapping
   return t
+}
+
+// Smooth 2D value noise (seeded lattice, smoothstep-blended), summed over a few octaves → [-1, 1].
+// Organic, non-repeating height variation (no sin × cos grids).
+export function valueNoise2D(seed) {
+  const hash = (ix, iz) => {
+    let h = (Math.imul(ix, 374761393) + Math.imul(iz, 668265263) + Math.imul(seed, 1442695041)) | 0
+    h = Math.imul(h ^ (h >>> 13), 1274126177)
+    h ^= h >>> 16
+    return ((h >>> 0) / 4294967295) * 2 - 1
+  }
+  const smooth = (t) => t * t * (3 - 2 * t)
+  const noise = (x, z) => {
+    const ix = Math.floor(x)
+    const iz = Math.floor(z)
+    const fx = smooth(x - ix)
+    const fz = smooth(z - iz)
+    const a = hash(ix, iz)
+    const b = hash(ix + 1, iz)
+    const c = hash(ix, iz + 1)
+    const d = hash(ix + 1, iz + 1)
+    return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz
+  }
+  return (x, z, octaves = 3) => {
+    let sum = 0
+    let amp = 1
+    let norm = 0
+    let f = 1
+    for (let o = 0; o < octaves; o++) {
+      sum += amp * noise(x * f + o * 17.3, z * f - o * 9.1)
+      norm += amp
+      amp *= 0.5
+      f *= 2.03
+    }
+    return sum / norm
+  }
+}
+
+// Red Road (cycle track), 512² seamless = 3.75 m of track: earthy terracotta with powdery
+// mottling, and a faint transverse expansion joint on the wrap seam (one every repeat). Canvas
+// x = across the track, y = along it. Returns albedo + a grey roughness / bump map (the joint
+// reads as a shallow groove).
+// Palette: the brief's colours (base #a8514c, mottling #9a4844 → #b55d57, joint, speckle) lifted
+// so they land on screen at those values. Like the tarmac, ACES + the outdoor lights darken
+// mid-dark albedos a lot: #a8514c came out as a dark maroon (RGB ≈ 112, 39, 38). Each lifted
+// value was solved against three's ACES curve fitted to the rendered walkway and grass.
+export function makeRedRoadTextures() {
+  const S = 512
+  const rand = seeded(1802)
+  const [ac, a] = canvas2d(S)
+  const [rc, r] = canvas2d(S)
+  a.fillStyle = '#df7b75' // brief #a8514c
+  a.fillRect(0, 0, S, S)
+  r.fillStyle = 'rgb(232, 232, 232)'
+  r.fillRect(0, 0, S, S)
+
+  // Soft tonal mottling (brief #9a4844, #a04b46, #ae5752, #b55d57)
+  const tones = ['#ce736e', '#d5766f', '#e6807b', '#f0867f']
+  for (let i = 0; i < 30; i++) {
+    const x = rand() * S
+    const y = rand() * S
+    const rad = 30 + rand() * 110
+    const k = Math.floor(rand() * tones.length)
+    const al = 0.25 + rand() * 0.25
+    wrapped(S, S, (ox, oy) => {
+      for (const [g, col, alpha] of [
+        [a, tones[k], al],
+        [r, k >= 2 ? '#ffffff' : '#000000', al * 0.14],
+      ]) {
+        const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rad)
+        gr.addColorStop(0, rgba(col, alpha))
+        gr.addColorStop(1, rgba(col, 0))
+        g.fillStyle = gr
+        g.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2)
+      }
+    })
+  }
+  // Powdery mineral speckle, low contrast
+  for (let i = 0; i < 8000; i++) {
+    const x = Math.floor(rand() * S)
+    const y = Math.floor(rand() * S)
+    const sz = rand() < 0.85 ? 1 : 2
+    const light = rand() < 0.55
+    const al = rand()
+    a.fillStyle = light ? `rgba(255, 208, 192, ${0.14 + al * 0.16})` : `rgba(155, 86, 80, ${0.16 + al * 0.14})`
+    r.fillStyle = light ? 'rgba(255, 255, 255, 0.6)' : 'rgba(160, 160, 160, 0.5)'
+    a.fillRect(x, y, sz, sz)
+    r.fillRect(x, y, sz, sz)
+  }
+  // Transverse expansion joint on the seam: a thin dark line in short, slightly uneven pieces,
+  // with a faint lighter lip beside it
+  for (let x = 0; x < S; x += 8) {
+    const al = 0.38 + rand() * 0.2
+    const w = 1.2 + rand() * 0.8
+    a.fillStyle = `rgba(135, 79, 75, ${al})`
+    a.fillRect(x, 0, 8, w / 2)
+    a.fillRect(x, S - w / 2, 8, w / 2)
+    r.fillStyle = 'rgb(110, 110, 110)'
+    r.fillRect(x, 0, 8, w / 2)
+    r.fillRect(x, S - w / 2, 8, w / 2)
+  }
+  a.fillStyle = 'rgba(255, 183, 171, 0.2)'
+  a.fillRect(0, 2, S, 1)
+  return { map: toTexture(ac, true), roughness: toTexture(rc, false) }
+}
+
+// Planter soil, 512² seamless = 1.2 m: loamy earth with damp / dry patches, fine grain, crumbs,
+// small pebbles and a few dry-leaf / twig flecks. Returns albedo + a grey bump (height) map.
+// Palette: the brief's (base #57402e, patches #3f2e20 → #705640, pebbles #7c766c, leaf / twig
+// flecks #7a5b3a / #55593c) lifted the same way as the Red Road's: unlifted, #57402e rendered
+// almost black (≈ 40, 24, 12).
+export function makeSoilTextures() {
+  const S = 512
+  const rand = seeded(4141)
+  const [ac, a] = canvas2d(S)
+  const [bc, b] = canvas2d(S)
+  a.fillStyle = '#876d58' // brief #57402e
+  a.fillRect(0, 0, S, S)
+  b.fillStyle = 'rgb(128, 128, 128)'
+  b.fillRect(0, 0, S, S)
+
+  // Damp (dark, a touch lower) and dry (dusty, a touch higher) patches
+  const tones = ['#6f5a48', '#7a634f', '#937961', '#9f826a'] // brief #3f2e20, #4a3626, #644c37, #705640
+  for (let i = 0; i < 26; i++) {
+    const x = rand() * S
+    const y = rand() * S
+    const rad = 30 + rand() * 90
+    const k = Math.floor(rand() * tones.length)
+    const al = 0.3 + rand() * 0.25
+    wrapped(S, S, (ox, oy) => {
+      for (const [g, col, alpha] of [
+        [a, tones[k], al],
+        [b, k >= 2 ? '#ffffff' : '#000000', al * 0.12],
+      ]) {
+        const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rad)
+        gr.addColorStop(0, rgba(col, alpha))
+        gr.addColorStop(1, rgba(col, 0))
+        g.fillStyle = gr
+        g.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2)
+      }
+    })
+  }
+  // Fine soil grain
+  for (let i = 0; i < 18000; i++) {
+    const x = Math.floor(rand() * S)
+    const y = Math.floor(rand() * S)
+    const sz = rand() < 0.8 ? 1 : 2
+    const light = rand() < 0.45
+    const al = rand()
+    a.fillStyle = light ? `rgba(199, 161, 130, ${0.15 + al * 0.2})` : `rgba(71, 59, 50, ${0.2 + al * 0.2})`
+    b.fillStyle = light ? 'rgba(255, 255, 255, 0.45)' : 'rgba(0, 0, 0, 0.45)'
+    a.fillRect(x, y, sz, sz)
+    b.fillRect(x, y, sz, sz)
+  }
+  // Small blobs (crumbs, pebbles, leaves): drawn at the wrapped offsets so they stay seamless
+  const blob = (x, y, rx, ry, rot, fill, height, highlight) =>
+    wrapped(S, S, (ox, oy) => {
+      a.save()
+      a.translate(x + ox, y + oy)
+      a.rotate(rot)
+      a.fillStyle = fill
+      a.beginPath()
+      a.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2)
+      a.fill()
+      if (highlight) {
+        a.fillStyle = highlight
+        a.beginPath()
+        a.ellipse(-rx * 0.3, -ry * 0.3, rx * 0.45, ry * 0.4, 0, 0, Math.PI * 2)
+        a.fill()
+      }
+      a.restore()
+      b.save()
+      b.translate(x + ox, y + oy)
+      b.rotate(rot)
+      b.fillStyle = height
+      b.beginPath()
+      b.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2)
+      b.fill()
+      b.restore()
+    })
+  for (let i = 0; i < 240; i++) {
+    const rad = 1.5 + rand() * 2.5
+    blob(rand() * S, rand() * S, rad, rad * (0.7 + rand() * 0.3), rand() * Math.PI, 'rgba(95, 77, 61, 0.55)', 'rgba(255, 255, 255, 0.4)', 'rgba(167, 136, 110, 0.35)')
+  }
+  const pebbles = ['#a9a297', '#b2ab9f', '#9c968c', '#beb6a8'] // brief #7c766c and near tones
+  for (let i = 0; i < 120; i++) {
+    const rad = 1.5 + rand() * 2
+    blob(rand() * S, rand() * S, rad, rad * (0.65 + rand() * 0.3), rand() * Math.PI, pebbles[Math.floor(rand() * pebbles.length)], 'rgba(255, 255, 255, 0.85)', 'rgba(255, 255, 255, 0.45)')
+  }
+  const leaves = ['#a98762', '#828666', '#ba966b'] // brief #7a5b3a, #55593c, + a dry tan
+  for (let i = 0; i < 55; i++) {
+    const len = 2 + rand() * 2.2
+    blob(rand() * S, rand() * S, len * (1.6 + rand() * 0.8), len * 0.6, rand() * Math.PI, leaves[Math.floor(rand() * leaves.length)], 'rgba(255, 255, 255, 0.3)', null)
+  }
+  // Twigs
+  for (let i = 0; i < 22; i++) {
+    const x = rand() * S
+    const y = rand() * S
+    const ang = rand() * Math.PI
+    const len = 8 + rand() * 10
+    wrapped(S, S, (ox, oy) => {
+      for (const [g, col] of [
+        [a, 'rgba(153, 123, 92, 0.8)'],
+        [b, 'rgba(255, 255, 255, 0.35)'],
+      ]) {
+        g.strokeStyle = col
+        g.lineWidth = 1
+        g.beginPath()
+        g.moveTo(x + ox, y + oy)
+        g.lineTo(x + ox + Math.cos(ang) * len, y + oy + Math.sin(ang) * len)
+        g.stroke()
+      }
+    })
+  }
+  return { map: toTexture(ac, true), bump: toTexture(bc, false) }
 }
 
 // ---------------------------------------------------------------------------

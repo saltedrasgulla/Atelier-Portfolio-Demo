@@ -25,7 +25,7 @@ From Vibhu's top-down map *multiverse (tiet)* (2026-12-14): **-Z = North** (top 
 | Curbs | 3D concrete curbs 20 cm wide × 8 cm high along every major road edge, block joint every 1.2 m, faint gutter shadow beside them; visual only (no colliders). Open at junction mouths (square corners), the pad driveway, the COS plaza end and the bollard / Red Road end (2026-12-28) |
 | Markings | off-white shoulder lines 0.28 m in from each curb (0.11 m); dashed centre lines (2.2 m dash / 2.6 m gap, stop 1 m before junctions); no stop lines (removed 2026-12-28) |
 | Bollards (5, knockable) | x 17.6, z -15.25 → -8.75, r 0.13, h 0.85 (`Bollards.jsx`) — stand back up on every cart reset |
-| East arm strip (from x 18.2) | Red Road `#d65a62` z -12.2 → -8.75 to the east edge (dashed centre); brown verge z -12.8 → -12.2 and cream walkway `#efe0b0` z -15.25 → -12.8, both to x 41 |
+| East arm strip (from x 18.2) | Red Road z -11.1 → -7.65 to the east edge (moved 1.1 m south 2026-12-28 to widen the bed): terracotta (on screen ≈ `#a8514c`), expansion joints every 3.75 m, 14 cm off-white border strips, dashed centre; soil planter bed z -12.8 → -11.1, 1.7 m (concrete edging, crowned earth, clods; no plants yet, 2026-12-28) and cream walkway `#efe0b0` z -15.25 → -12.8, all three to the east edge (bed + walkway were x 41 until 2026-12-28) |
 | Deep-green lawns `#1ca84d` | bottom-left x -55 → -14.5, z -6.75 → 45; bottom-right x 15.5 → 65, z -6.75 → 45; top-right x 15.5 → 65, z -75 → -41 |
 | **COS Market** (NW) | ring centre (-16, -58), shop fronts at r 32, angles 58° (east end ≈ (1, -31)) → 125° (west end ≈ (-34, -32)); 8 bays; building r 26 → 32, canopy to r 35.5 (4.25 m up); tiled plaza r 28.8 → 38.5 (`landmarks/COSMarket.jsx`) |
 | **Thapar Skywalk** (NE) | rebuilt 2026-12-28 to the box Vibhu drew on the map + his photo: centre line z -25.2, 12.5 m wide (walls incl.), pale stone landing x 19.5 → 22, ramp foot x 22 → top x 36 (3 m, ~12°), flat plateau x 36 → 60, walls all round except the ramp foot (`landmarks/Skywalk.jsx`). Was: coral bridge x 16 → 44 at z -24 with a span you could drive under |
@@ -62,7 +62,7 @@ From Vibhu's top-down map *multiverse (tiet)* (2026-12-14): **-Z = North** (top 
 
 ### Phase 2.5 — Campus re-layout from Vibhu's map ✅ (built 2026-12-14)
 - Whole exterior redrawn from the top-down map *multiverse (tiet)* + COS Market photos, around the fixed room; all coordinates in `src/data/campusLayout.js` (table above).
-- `CampusRoad.jsx` = tarmac road grid (procedural textures + merged geometry from `campusRoadKit.js`) + 3D curbs + markings + the pad's driveway apron, and the East-arm Red Road / verge / walkway; `Bollards.jsx` = 5 dynamic knockable bollards; `GardenWorld.jsx` = 120 m ground, lawns, hostel paths, pad + apron + sensor (only the cart counts), colliders.
+- `CampusRoad.jsx` = tarmac road grid (procedural textures + merged geometry from `campusRoadKit.js`) + 3D curbs + markings + the pad's driveway apron; `RedRoadStrip.jsx` = the East-arm Red Road / soil planter bed / walkway; `Bollards.jsx` = 5 dynamic knockable bollards; `GardenWorld.jsx` = 120 m ground, lawns, hostel paths, pad + apron + sensor (only the cart counts), colliders.
 - `landmarks/COSMarket.jsx`: curved red-brick arcade (8 recessed glowing shop bays, brick piers, benches, 3 round signboards), extruded curved concrete ribs holding the canopy, terracotta roof deck + grey canopy with skylight holes, tiled plaza; fixed colliders on shop fronts / piers / benches. (Framed green COS MARKET lawn removed 2026-12-15.)
 - `landmarks/Skywalk.jsx` moved NE and restyled coral red: tapered ramp wings, raised span on 4 piers with an arched side beam (drive over **or under** it), dark joint trim, SKYWALK on the south rail. Kept drivable (Vibhu's 2026-12-11 ramp ask) rather than a non-drivable pavilion.
 - Verified headless: pad → road, through the bollards (knocked), up / across / down the Skywalk (y 2.84 at 7.6 m/s), under the span, up the spur into the COS plaza (stops at the shop fronts), R back to the pad; the room view unchanged.
@@ -73,7 +73,7 @@ From Vibhu's top-down map *multiverse (tiet)* (2026-12-14): **-Z = North** (top 
 
 ### Phase 3 — Thapar campus landmarks & garden (next)
 - Refine the Skywalk to the real campus details; add real campus buildings (red-brick blocks from the reference photos).
-- Red Road dressing: trees along the track (instanced), paved footpath + brick wall, street lamps, the planter kerb.
+- Red Road dressing: trees along the track (instanced), paved footpath + brick wall, street lamps, plants in the soil planter bed (bed + kerb done 2026-12-28).
 - More iconic campus landmarks, each a portfolio section (projects, music, art…) with its own sensor / prompt.
 - Single-draw-call `InstancedMesh` grass with a wind vertex shader; physics props (cones, blocks, ramps).
 
@@ -92,7 +92,8 @@ From Vibhu's top-down map *multiverse (tiet)* (2026-12-14): **-Z = North** (top 
 | `src/components/RoomExteriorShell.jsx` | outside walls + parapet roof around the room footprint |
 | `src/data/campusLayout.js` | every exterior coordinate (roads, lawns, pad, bollards, COS, Skywalk, height layers) |
 | `src/components/GardenWorld.jsx` | ground, lawns, paths, parking pad + apron + sensor, exterior colliders; mounts the rest |
-| `src/components/CampusRoad.jsx` + `campusRoadKit.js` | tarmac road grid, 3D curbs, markings, driveway apron; Red Road / verge / walkway strip |
+| `src/components/CampusRoad.jsx` + `campusRoadKit.js` | tarmac road grid, 3D curbs, markings, driveway apron |
+| `src/components/RedRoadStrip.jsx` | East arm: Red Road, soil planter bed, walkway |
 | `src/components/Bollards.jsx` | 5 knockable dynamic bollards (reset with the cart) |
 | `src/components/landmarks/COSMarket.jsx` | COS Market arcade and plaza |
 | `src/components/landmarks/Skywalk.jsx` | Thapar Skywalk: coral-red ramp / raised span / ramp, open underneath |

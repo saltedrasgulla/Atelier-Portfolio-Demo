@@ -28,12 +28,15 @@ export const ROADS = {
 }
 export const CURB_W = 0.25
 
-// East arm past the bollards: Red Road (south) · brown verge · cream walkway (north)
+// East arm past the bollards: Red Road (south) · soil planter bed (the "verge") · cream walkway
+// (north), all three to the east edge (bed + walkway extended from x 41, Vibhu 2026-12-28).
+// The bed is 1.7 m, about half the Red Road's 3.45 m (was 0.6 m): the Red Road moved 1.1 m south
+// to make room, the walkway stayed put (Vibhu 2026-12-28)
 export const RED_STRIP = {
   x0: 18.2,
-  redRoad: { x1: GROUND.x1, z0: -12.2, z1: -8.75 },
-  verge: { x1: 41, z0: -12.8, z1: -12.2 },
-  walkway: { x1: 41, z0: -15.25, z1: -12.8 },
+  redRoad: { x1: GROUND.x1, z0: -11.1, z1: -7.65 },
+  verge: { x1: GROUND.x1, z0: -12.8, z1: -11.1 },
+  walkway: { x1: GROUND.x1, z0: -15.25, z1: -12.8 },
 }
 // 5 knockable bollards between the asphalt and the Red Road
 export const BOLLARDS = { x: 17.6, z0: -15.25, z1: -8.75, count: 5, r: 0.13, h: 0.85 }
