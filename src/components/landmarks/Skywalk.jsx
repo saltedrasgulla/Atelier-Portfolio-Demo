@@ -1,14 +1,16 @@
 /* Thapar "Skywalk" (campus map, North-East, in the box Vibhu drew between the Red Road walkway and
    the Upper East Road) — rebuilt 2026-12-28 from his photo, replacing the coral cartoon bridge:
-   one wide red-sandstone ramp rising east to a flat plateau, all solid (no piers).
+   one wide red-sandstone ramp rising east to a flat plateau and the same ramp back down at the east
+   end (added the same day, with the extra land east), all solid (no piers).
    - Paving: long sandstone planks laid across the ramp (running bond, colour varies per plank).
    - Solid side walls clad in sandstone panels that rise 1 m above the paving as parapets, with a
-     flat stone coping on top; the south parapet dips once at the top of the ramp (like the photo).
-   - Pale marbled stone landing at the foot; on the plateau a railed stair opening, a sandstone
-     bench and three planters.
+     flat stone coping on top; the south parapet dips once at the top of each ramp (like the photo).
+   - Pale marbled stone landing at each foot; on the plateau a railed stair opening, a sandstone
+     bench and three planters (two flank the east ramp top, one by the bench: the drive straight
+     across stays clear).
    Textures are drawn on canvases (seeded, so the same every visit) and mapped in world metres.
-   Drivable: ramp ~12°, walls everywhere except the ramp foot. Fixed colliders: ramp (convex
-   hull), plateau slab, walls, railing, bench, planters.
+   Drivable end to end: ramps ~12°, walls along both sides, open at both feet. Fixed colliders:
+   ramps (convex hulls), plateau slab, walls, railing, bench, planters.
    Layout: src/data/campusLayout.js (SKYWALK). */
 
 import { useEffect, useMemo } from 'react'
@@ -18,8 +20,9 @@ import { RigidBody, CuboidCollider, ConvexHullCollider } from '@react-three/rapi
 import { SKYWALK, Y } from '../../data/campusLayout'
 
 const { x0: XF, rampL, topL, zc: ZC, w: W, h: H, landingL } = SKYWALK
-const XT = XF + rampL // ramp top / plateau start
-const XE = XT + topL // outer face of the east wall
+const XT = XF + rampL // west ramp top / plateau start
+const XP = XT + topL // plateau end / east ramp top
+const XG = XP + rampL // east ramp foot
 const G = Y.ground
 const WALL_T = 0.32
 const PARAPET = 1.0 // parapet height above the paving
@@ -28,16 +31,19 @@ const ZN = ZC - W / 2 // north outer face
 const ZS = ZC + W / 2 // south outer face
 const ZNI = ZN + WALL_T
 const ZSI = ZS - WALL_T
-const XEI = XE - WALL_T
-const NOTCH = { x0: XT + 0.6, x1: XT + 3.8, drop: 0.45, slope: 0.45 } // south parapet dip
+// South parapet dips, one at the top of each ramp (mirrored)
+const NOTCHES = [
+  { x0: XT + 0.6, x1: XT + 3.8, drop: 0.45, slope: 0.45 },
+  { x0: XP - 3.8, x1: XP - 0.6, drop: 0.45, slope: 0.45 },
+]
 const TILE = 8 // metres covered by one texture
 const STAIR = { x0: XT + 3, x1: XT + 7.5, z0: ZC - 3.6, z1: ZC - 1.8, h: 0.95 } // railed opening
 const BENCH = { x0: XT + 8.2, x1: XT + 10.4, z: ZC - 2.7, d: 0.5, h: 0.45 }
 const PLANTER = { s: 1.1, h: 0.55 }
 const PLANTERS = [
-  { x: XEI - 1.5, z: ZNI + 1.5 },
-  { x: XEI - 1.5, z: ZC },
-  { x: XEI - 1.5, z: ZSI - 1.5 },
+  { x: XP - 1.5, z: ZNI + 1.1 },
+  { x: XP - 1.5, z: ZSI - 1.1 },
+  { x: BENCH.x1 + 1.6, z: ZNI + 1.1 },
 ]
 
 // ---------------------------------------------------------------------------
@@ -232,14 +238,15 @@ function box(x0, x1, y0, y1, z0, z1) {
   return worldUV(geo)
 }
 
-// Parapet top line along a side wall, foot → east end; the south one dips once
+// Parapet top line along a side wall, west foot → up → plateau → down → east foot; the south one
+// dips at the top of each ramp
 function topProfile(south) {
   const top = H + PARAPET
   const pts = [[XF, G + PARAPET], [XT, top]]
   if (south) {
-    pts.push([NOTCH.x0, top], [NOTCH.x0 + NOTCH.slope, top - NOTCH.drop], [NOTCH.x1 - NOTCH.slope, top - NOTCH.drop], [NOTCH.x1, top])
+    for (const n of NOTCHES) pts.push([n.x0, top], [n.x0 + n.slope, top - n.drop], [n.x1 - n.slope, top - n.drop], [n.x1, top])
   }
-  pts.push([XE, top])
+  pts.push([XP, top], [XG, G + PARAPET])
   return pts
 }
 
@@ -247,7 +254,7 @@ function topProfile(south) {
 function sideWall(south, z0) {
   const s = new THREE.Shape()
   s.moveTo(XF, G)
-  s.lineTo(XE, G)
+  s.lineTo(XG, G)
   for (const [x, y] of [...topProfile(south)].reverse()) s.lineTo(x, y)
   s.closePath()
   const geo = new THREE.ExtrudeGeometry(s, { depth: WALL_T, bevelEnabled: false })
@@ -300,18 +307,25 @@ function railingGeometry() {
 // ---------------------------------------------------------------------------
 
 const hull = (pts) => new Float32Array(pts.flat())
-// Convex-hull collider points (made once: a new array each render would rebuild the collider)
-const RAMP_HULL = hull([[XF, G, ZNI], [XF, G, ZSI], [XT, H, ZNI], [XT, H, ZSI], [XT, G, ZNI], [XT, G, ZSI]])
+// Convex-hull collider points (made once: a new array each render would rebuild the collider).
+// Each ramp: [foot x, top x]
+const RAMPS = [
+  [XF, XT],
+  [XG, XP],
+]
+const RAMP_HULLS = RAMPS.map(([xf, xt]) => hull([[xf, G, ZNI], [xf, G, ZSI], [xt, H, ZNI], [xt, H, ZSI], [xt, G, ZNI], [xt, G, ZSI]]))
 const WALL_SIDES = [
   [ZN, ZNI],
   [ZSI, ZS],
 ].map(([z0, z1]) => ({
   z0,
   z1,
-  rampHull: hull([
-    [XF, G, z0], [XF, G, z1], [XF, G + PARAPET, z0], [XF, G + PARAPET, z1],
-    [XT, H + PARAPET, z0], [XT, H + PARAPET, z1], [XT, G, z0], [XT, G, z1],
-  ]),
+  rampHulls: RAMPS.map(([xf, xt]) =>
+    hull([
+      [xf, G, z0], [xf, G, z1], [xf, G + PARAPET, z0], [xf, G + PARAPET, z1],
+      [xt, H + PARAPET, z0], [xt, H + PARAPET, z1], [xt, G, z0], [xt, G, z1],
+    ])
+  ),
 }))
 
 export default function Skywalk() {
@@ -330,17 +344,15 @@ export default function Skywalk() {
   )
   const geo = useMemo(
     () => ({
-      // Paving (the ramp starts at the paving layer so it never fights the ground)
+      // Paving (the ramps start at the paving layer so they never fight the ground)
       ramp: surface([[XF, Y.paving, ZNI], [XT, H, ZNI], [XT, H, ZSI], [XF, Y.paving, ZSI]]),
-      plateau: surface([[XT, H, ZNI], [XEI, H, ZNI], [XEI, H, ZSI], [XT, H, ZSI]]),
+      rampEast: surface([[XP, H, ZNI], [XG, Y.paving, ZNI], [XG, Y.paving, ZSI], [XP, H, ZSI]]),
+      plateau: surface([[XT, H, ZNI], [XP, H, ZNI], [XP, H, ZSI], [XT, H, ZSI]]),
       landing: surface([[XF - landingL, Y.paving, ZN], [XF, Y.paving, ZN], [XF, Y.paving, ZS], [XF - landingL, Y.paving, ZS]]),
-      // Walls + coping
-      walls: [sideWall(false, ZN), sideWall(true, ZSI), box(XEI, XE, G, H + PARAPET, ZN, ZS)],
-      copings: [
-        coping(false, ZN + WALL_T / 2),
-        coping(true, ZS - WALL_T / 2),
-        box(XE - WALL_T / 2 - COPE.w / 2, XE - WALL_T / 2 + COPE.w / 2, H + PARAPET - COPE.t / 2, H + PARAPET + COPE.t / 2, ZN - 0.06, ZS + 0.06),
-      ],
+      landingEast: surface([[XG, Y.paving, ZN], [XG + landingL, Y.paving, ZN], [XG + landingL, Y.paving, ZS], [XG, Y.paving, ZS]]),
+      // Side walls + coping (no end walls: open at both feet)
+      walls: [sideWall(false, ZN), sideWall(true, ZSI)],
+      copings: [coping(false, ZN + WALL_T / 2), coping(true, ZS - WALL_T / 2)],
       // Plateau furniture
       opening: surface([[STAIR.x0, H + 0.004, STAIR.z0], [STAIR.x1, H + 0.004, STAIR.z0], [STAIR.x1, H + 0.004, STAIR.z1], [STAIR.x0, H + 0.004, STAIR.z1]]),
       railing: railingGeometry(),
@@ -364,7 +376,9 @@ export default function Skywalk() {
     <group>
       {/* ---- Visuals ---- */}
       <mesh geometry={geo.landing} material={mats.landing} />
+      <mesh geometry={geo.landingEast} material={mats.landing} />
       <mesh geometry={geo.ramp} material={mats.paving} />
+      <mesh geometry={geo.rampEast} material={mats.paving} />
       <mesh geometry={geo.plateau} material={mats.paving} />
       {geo.walls.map((g, i) => (
         <mesh key={i} geometry={g} material={mats.cladding} />
@@ -391,17 +405,20 @@ export default function Skywalk() {
 
       {/* ---- Fixed colliders ---- */}
       <RigidBody type="fixed" colliders={false}>
-        {/* Ramp body + plateau slab */}
-        <ConvexHullCollider args={[RAMP_HULL]} />
-        <CuboidCollider args={[(XEI - XT) / 2, (H - G) / 2, (ZSI - ZNI) / 2]} position={[(XT + XEI) / 2, (H + G) / 2, ZC]} />
-        {/* Side walls: sloped part along the ramp + straight part along the plateau; east wall */}
-        {WALL_SIDES.map(({ z0, z1, rampHull }) => (
+        {/* Ramp bodies + plateau slab */}
+        {RAMP_HULLS.map((pts, i) => (
+          <ConvexHullCollider key={i} args={[pts]} />
+        ))}
+        <CuboidCollider args={[(XP - XT) / 2, (H - G) / 2, (ZSI - ZNI) / 2]} position={[(XT + XP) / 2, (H + G) / 2, ZC]} />
+        {/* Side walls: sloped parts along both ramps + straight part along the plateau */}
+        {WALL_SIDES.map(({ z0, z1, rampHulls }) => (
           <group key={z0}>
-            <ConvexHullCollider args={[rampHull]} />
-            <CuboidCollider args={[(XE - XT) / 2, (H + PARAPET - G) / 2, (z1 - z0) / 2]} position={[(XT + XE) / 2, (H + PARAPET + G) / 2, (z0 + z1) / 2]} />
+            {rampHulls.map((pts, i) => (
+              <ConvexHullCollider key={i} args={[pts]} />
+            ))}
+            <CuboidCollider args={[(XP - XT) / 2, (H + PARAPET - G) / 2, (z1 - z0) / 2]} position={[(XT + XP) / 2, (H + PARAPET + G) / 2, (z0 + z1) / 2]} />
           </group>
         ))}
-        <CuboidCollider args={[WALL_T / 2, (H + PARAPET - G) / 2, W / 2]} position={[XE - WALL_T / 2, (H + PARAPET + G) / 2, ZC]} />
         {/* Railed opening, bench, planters */}
         <CuboidCollider
           args={[(STAIR.x1 - STAIR.x0) / 2 + 0.05, STAIR.h / 2, (STAIR.z1 - STAIR.z0) / 2 + 0.05]}

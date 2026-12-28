@@ -39,7 +39,7 @@ function isExcluded(x, z) {
   }
   if (Math.hypot(x - COS.centre.x, z - COS.centre.z) <= COS.plazaR + 1.0) return true
   const skyX0 = SKYWALK.x0 - SKYWALK.landingL - 0.5
-  const skyX1 = SKYWALK.x0 + SKYWALK.rampL + SKYWALK.topL + 0.5
+  const skyX1 = SKYWALK.x0 + 2 * SKYWALK.rampL + SKYWALK.topL + SKYWALK.landingL + 0.5 // both ramps + landings
   if (x >= skyX0 && x <= skyX1 && Math.abs(z - SKYWALK.zc) <= SKYWALK.w / 2 + 0.5) return true
   if (Math.abs(x - PARKING_PAD_POS.x) <= PARKING_PAD_POS.size && Math.abs(z - PARKING_PAD_POS.z) <= PARKING_PAD_POS.size) {
     return true

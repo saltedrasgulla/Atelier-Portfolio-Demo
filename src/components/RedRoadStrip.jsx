@@ -6,14 +6,26 @@
    - Soil planter bed on the strip between the Red Road and the walkway: low concrete edging
      (visual only, no colliders) framing a gently crowned, noise-sculpted earth surface with
      scattered clods and pebbles. Soil only for now: no plants yet.
-   - Cream walkway with grey edging (unchanged).
+   - Walkway: square stone pavers (~0.38 m) framed by a grey brick soldier course along both long
+     edges, from Vibhu's campus walkway photo (bricks terracotta at first, grey on his ask).
    Everything is built once and disposed on unmount; no per-frame work. Layout in
    src/data/campusLayout.js (RED_STRIP). */
 
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { Y, RED_STRIP } from '../data/campusLayout'
-import { seeded, valueNoise2D, makeRedRoadTextures, makeSoilTextures, makeCurbTexture, makePaintTexture, flatQuads, curbGeometry } from './campusRoadKit'
+import {
+  seeded,
+  valueNoise2D,
+  makeRedRoadTextures,
+  makeSoilTextures,
+  makePaverTextures,
+  makeBrickBandTextures,
+  makeCurbTexture,
+  makePaintTexture,
+  flatQuads,
+  curbGeometry,
+} from './campusRoadKit'
 
 const X0 = RED_STRIP.x0
 const RED = RED_STRIP.redRoad
@@ -242,20 +254,105 @@ function SoilPlanterBed() {
 }
 
 // ---------------------------------------------------------------------------
-// Cream walkway (unchanged)
+// Stone-paver walkway (2026-12-28 brief, from Vibhu's campus walkway photo)
 // ---------------------------------------------------------------------------
 
-const WALKWAY = '#efe0b0'
-const WALK_EDGE = '#c4c2bc'
-const flat = [-Math.PI / 2, 0, 0]
+// Grey brick soldier course along both long edges (the photo has it on the road side; the
+// Skywalk side gets the same so the walkway is framed), flush with the pavers
+const BRICK_BAND = { w: 0.28, tile: 2.4, roughness: 0.9, bumpScale: 0.5 }
+// Square pavers ~0.38 m, sized so a whole number fits between the brick bands (cut ones only at
+// the east edge of the world); 4 × 4 per texture tile. bumpScale unitless in r185 (see RED_MAT):
+// 0.5 instead of the brief's 0.008
+const PAVER = { target: 0.38, perTile: 4, roughness: 0.92, bumpScale: 0.5 }
+const PAVE = { x0: X0, x1: WALK.x1, z0: WALK.z0 + BRICK_BAND.w, z1: WALK.z1 - BRICK_BAND.w }
+const PAVE_ROWS = Math.round((PAVE.z1 - PAVE.z0) / PAVER.target)
+const PAVER_SIZE = (PAVE.z1 - PAVE.z0) / PAVE_ROWS
 
-// Flat rectangle on layer y
-function Rect({ x0, x1, z0, z1, y, color }) {
+const bandUv = (c0) => (t, c) => [(t - X0) / BRICK_BAND.tile, Math.abs(c - c0) / BRICK_BAND.w]
+const BAND_QUADS = [
+  { axis: 'x', a: X0, b: WALK.x1, c0: WALK.z1 - BRICK_BAND.w, c1: WALK.z1, uv: bandUv(WALK.z1) }, // soil-bed side
+  { axis: 'x', a: X0, b: WALK.x1, c0: WALK.z0, c1: WALK.z0 + BRICK_BAND.w, uv: bandUv(WALK.z0) }, // Skywalk side
+]
+
+// One quad per paver (world-planar UVs, so the texture's grout lands on the quad edges) with a
+// per-paver vertex tint + a slow wash, so the 4 × 4 texture never reads as a repeating pattern
+function paverGeometry() {
+  const rand = seeded(2468)
+  const wash = valueNoise2D(77)
+  const P = PAVER_SIZE
+  const tile = P * PAVER.perTile
+  const cols = Math.ceil((PAVE.x1 - PAVE.x0) / P - 1e-6)
+  const pos = []
+  const nor = []
+  const uv = []
+  const col = []
+  const idx = []
+  for (let i = 0; i < cols; i++) {
+    const xa = PAVE.x0 + i * P
+    const xb = Math.min(PAVE.x1, xa + P)
+    for (let j = 0; j < PAVE_ROWS; j++) {
+      const za = PAVE.z0 + j * P
+      const zb = za + P
+      const t = (0.96 + 0.04 * rand()) * (0.97 + 0.03 * wash((xa + xb) * 0.06, (za + zb) * 0.06, 2))
+      const base = pos.length / 3
+      for (const [x, z] of [
+        [xa, za],
+        [xb, za],
+        [xb, zb],
+        [xa, zb],
+      ]) {
+        pos.push(x, Y.road, z)
+        nor.push(0, 1, 0)
+        uv.push((x - PAVE.x0) / tile, (z - PAVE.z0) / tile)
+        col.push(t, t, t)
+      }
+      idx.push(base, base + 2, base + 1, base, base + 3, base + 2) // wound to face +Y
+    }
+  }
+  const g = new THREE.BufferGeometry()
+  g.setIndex(idx)
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+  g.computeBoundingSphere()
+  return g
+}
+
+function StoneWalkway() {
+  const p = useMemo(() => {
+    const paver = makePaverTextures()
+    const brick = makeBrickBandTextures()
+    return {
+      paverGeo: paverGeometry(),
+      paverMat: new THREE.MeshStandardMaterial({
+        map: paver.map,
+        bumpMap: paver.bump,
+        bumpScale: PAVER.bumpScale,
+        roughness: PAVER.roughness,
+        metalness: 0,
+        vertexColors: true,
+      }),
+      paverMap: paver.map,
+      paverBump: paver.bump,
+      bandGeo: flatQuads(BAND_QUADS, Y.road),
+      bandMat: new THREE.MeshStandardMaterial({
+        map: brick.map,
+        bumpMap: brick.bump,
+        bumpScale: BRICK_BAND.bumpScale,
+        roughness: BRICK_BAND.roughness,
+        metalness: 0,
+      }),
+      brickMap: brick.map,
+      brickBump: brick.bump,
+    }
+  }, [])
+  useDisposeAll(p)
   return (
-    <mesh rotation={flat} position={[(x0 + x1) / 2, y, (z0 + z1) / 2]}>
-      <planeGeometry args={[x1 - x0, z1 - z0]} />
-      <meshStandardMaterial color={color} roughness={0.95} />
-    </mesh>
+    <>
+      <mesh geometry={p.paverGeo} material={p.paverMat} receiveShadow />
+      <mesh geometry={p.bandGeo} material={p.bandMat} receiveShadow />
+    </>
   )
 }
 
@@ -264,10 +361,7 @@ export default function RedRoadStrip() {
     <group>
       <RedRoad />
       <SoilPlanterBed />
-      <Rect x0={X0} x1={WALK.x1} z0={WALK.z0} z1={WALK.z1} y={Y.road} color={WALKWAY} />
-      {[WALK.z0 + 0.08, WALK.z1 - 0.08].map((z) => (
-        <Rect key={z} x0={X0} x1={WALK.x1} z0={z - 0.08} z1={z + 0.08} y={Y.line} color={WALK_EDGE} />
-      ))}
+      <StoneWalkway />
     </group>
   )
 }

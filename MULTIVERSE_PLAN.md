@@ -12,7 +12,7 @@ From Vibhu's top-down map *multiverse (tiet)* (2026-12-14): **-Z = North** (top 
 
 | Thing | Where |
 |---|---|
-| Ground | 120 × 120 m light grass `#a8e06c`, x -55 → 65, z -75 → 45, top y = -0.02; invisible perimeter walls 1 m inside the edge. Ground **collider** top = road level (y 0.004) |
+| Ground | 145 × 120 m light grass `#a8e06c`, x -55 → 90 (east edge was 65 until 2026-12-28, moved for the Skywalk's east ramp), z -75 → 45, top y = -0.02; invisible perimeter walls 1 m inside the edge. Ground **collider** top = road level (y 0.004) |
 | Height layers (`Y`) | ground -0.02 · lawn -0.014 · paving -0.008 · curb -0.002 · road 0.004 · line 0.01 (6 mm apart → no z-fighting) |
 | Hostel pod (the room) | x 0 → 2.67, z 0 → 3.40 (outer shell x -0.075 → 2.825, z -0.1 → 3.63), in the plot south of the main E–W road, between the secondary and main N–S roads |
 | Paths | EE 305 entrance (+Z) south along x 0.497 to z 6.2, then east to the pad; balcony (-Z) north to z -6.1 |
@@ -25,10 +25,10 @@ From Vibhu's top-down map *multiverse (tiet)* (2026-12-14): **-Z = North** (top 
 | Curbs | 3D concrete curbs 20 cm wide × 8 cm high along every major road edge, block joint every 1.2 m, faint gutter shadow beside them; visual only (no colliders). Open at junction mouths (square corners), the pad driveway, the COS plaza end and the bollard / Red Road end (2026-12-28) |
 | Markings | off-white shoulder lines 0.28 m in from each curb (0.11 m); dashed centre lines (2.2 m dash / 2.6 m gap, stop 1 m before junctions); no stop lines (removed 2026-12-28) |
 | Bollards (5, knockable) | x 17.6, z -15.25 → -8.75, r 0.13, h 0.85 (`Bollards.jsx`) — stand back up on every cart reset |
-| East arm strip (from x 18.2) | Red Road z -11.1 → -7.65 to the east edge (moved 1.1 m south 2026-12-28 to widen the bed): terracotta (on screen ≈ `#a8514c`), expansion joints every 3.75 m, 14 cm off-white border strips, dashed centre; soil planter bed z -12.8 → -11.1, 1.7 m (concrete edging, crowned earth, clods; no plants yet, 2026-12-28) and cream walkway `#efe0b0` z -15.25 → -12.8, all three to the east edge (bed + walkway were x 41 until 2026-12-28) |
+| East arm strip (from x 18.2) | Red Road z -11.1 → -7.65 to the east edge (moved 1.1 m south 2026-12-28 to widen the bed): terracotta (on screen ≈ `#a8514c`), expansion joints every 3.75 m, 14 cm off-white border strips, dashed centre; soil planter bed z -12.8 → -11.1, 1.7 m (concrete edging, crowned earth, clods; no plants yet, 2026-12-28) and stone-paver walkway z -17.7 → -12.8 (4.9 m; doubled 2026-12-28 into the grass below the Skywalk; square pavers framed by grey brick soldier courses, was flat cream `#efe0b0`), all three to the east edge (bed + walkway were x 41 until 2026-12-28) |
 | Deep-green lawns `#1ca84d` | bottom-left x -55 → -14.5, z -6.75 → 45; bottom-right x 15.5 → 65, z -6.75 → 45; top-right x 15.5 → 65, z -75 → -41 |
 | **COS Market** (NW) | ring centre (-16, -58), shop fronts at r 32, angles 58° (east end ≈ (1, -31)) → 125° (west end ≈ (-34, -32)); 8 bays; building r 26 → 32, canopy to r 35.5 (4.25 m up); tiled plaza r 28.8 → 38.5 (`landmarks/COSMarket.jsx`) |
-| **Thapar Skywalk** (NE) | rebuilt 2026-12-28 to the box Vibhu drew on the map + his photo: centre line z -25.2, 12.5 m wide (walls incl.), pale stone landing x 19.5 → 22, ramp foot x 22 → top x 36 (3 m, ~12°), flat plateau x 36 → 60, walls all round except the ramp foot (`landmarks/Skywalk.jsx`). Was: coral bridge x 16 → 44 at z -24 with a span you could drive under |
+| **Thapar Skywalk** (NE) | rebuilt 2026-12-28 to the box Vibhu drew on the map + his photo: centre line z -25.2, 12.5 m wide (walls incl.), pale stone landing x 19.5 → 22, ramp foot x 22 → top x 36 (3 m, ~12°), flat plateau x 36 → 60, then the same ramp back down x 60 → 74 + landing to 76.5 (added 2026-12-28), walls along both sides, open at both feet (`landmarks/Skywalk.jsx`). Was: coral bridge x 16 → 44 at z -24 with a span you could drive under |
 
 ## State architecture
 `src/store/useWorldStore.js` (Zustand) owns everything world-level, separate from `useElectricalStore` (room props, monitor camera, modals):

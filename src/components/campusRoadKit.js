@@ -482,6 +482,152 @@ export function makeSoilTextures() {
   return { map: toTexture(ac, true), bump: toTexture(bc, false) }
 }
 
+// Stone pavers, 512² seamless: a 4 × 4 grid of square pavers (128 px each) with thin recessed
+// grout, soft bevels, per-paver tones, light mineral speckle and a broad weathering wash. Canvas
+// x = +X, canvas top = +Z (the light's side, so the bevel highlight is on the top / right edges).
+// Returns albedo + a grey bump (height) map.
+// Palette: the brief's (base #b3ada0, tiles #a39d90 → #c0bab0, grout #69645a) lifted so it lands
+// on screen at those values, like the Red Road (#c0bab0 is about the brightest the scene shows).
+export function makePaverTextures() {
+  const S = 512
+  const N = 4
+  const C = S / N
+  const rand = seeded(3838)
+  const [ac, a] = canvas2d(S)
+  const [bc, b] = canvas2d(S)
+  a.fillStyle = '#969085' // grout, brief #69645a
+  a.fillRect(0, 0, S, S)
+  b.fillStyle = 'rgb(40, 40, 40)'
+  b.fillRect(0, 0, S, S)
+  const tones = ['#d6cebc', '#e0d7c4', '#eee4cf', '#f8edd9', '#fff9e6'] // brief #a39d90 → #c0bab0
+  const BEV = 3
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      // 3 px joint: 2 px on the left / top of each paver, 1 px on the right / bottom
+      const x0 = i * C + 2
+      const y0 = j * C + 2
+      const w = C - 3
+      a.save()
+      a.beginPath()
+      a.rect(x0, y0, w, w)
+      a.clip()
+      a.fillStyle = tones[Math.floor(rand() * tones.length)]
+      a.fillRect(x0, y0, w, w)
+      // Soft mottling inside the paver
+      for (let k = 0; k < 3; k++) {
+        const cx = x0 + rand() * w
+        const cy = y0 + rand() * w
+        const rad = 25 + rand() * 50
+        const col = tones[Math.floor(rand() * tones.length)]
+        const gr = a.createRadialGradient(cx, cy, 0, cx, cy, rad)
+        gr.addColorStop(0, rgba(col, 0.28))
+        gr.addColorStop(1, rgba(col, 0))
+        a.fillStyle = gr
+        a.fillRect(x0, y0, w, w)
+      }
+      // Mineral speckle
+      for (let k = 0; k < 260; k++) {
+        const r = rand()
+        a.fillStyle = r < 0.45 ? `rgba(255, 255, 252, ${0.25 + rand() * 0.3})` : r < 0.85 ? `rgba(165, 158, 147, ${0.2 + rand() * 0.25})` : `rgba(198, 190, 176, ${0.4 + rand() * 0.3})`
+        a.fillRect(x0 + Math.floor(rand() * w), y0 + Math.floor(rand() * w), 1, 1)
+      }
+      // Bevel: lit top + right edges, shaded bottom + left
+      a.fillStyle = 'rgba(255, 255, 250, 0.35)'
+      a.fillRect(x0, y0, w, BEV)
+      a.fillRect(x0 + w - BEV, y0, BEV, w)
+      a.fillStyle = 'rgba(120, 114, 104, 0.3)'
+      a.fillRect(x0, y0 + w - BEV, w, BEV)
+      a.fillRect(x0, y0, BEV, w)
+      a.restore()
+      // Height: raised paver, eased bevel down to the grout
+      b.fillStyle = 'rgb(150, 150, 150)'
+      b.fillRect(x0, y0, w, w)
+      b.fillStyle = 'rgb(185, 185, 185)'
+      b.fillRect(x0 + 1, y0 + 1, w - 2, w - 2)
+      b.fillStyle = 'rgb(205, 205, 205)'
+      b.fillRect(x0 + BEV, y0 + BEV, w - 2 * BEV, w - 2 * BEV)
+      for (let k = 0; k < 120; k++) {
+        b.fillStyle = rand() < 0.5 ? 'rgba(255, 255, 255, 0.25)' : 'rgba(120, 120, 120, 0.25)'
+        b.fillRect(x0 + BEV + Math.floor(rand() * (w - 2 * BEV)), y0 + BEV + Math.floor(rand() * (w - 2 * BEV)), 1, 1)
+      }
+    }
+  }
+  // Broad weathering wash across the pavers (and over the grout, a little)
+  for (let k = 0; k < 10; k++) {
+    const x = rand() * S
+    const y = rand() * S
+    const rad = 90 + rand() * 160
+    const col = rand() < 0.6 ? '#a59e93' : '#ffffff'
+    const al = 0.06 + rand() * 0.08
+    wrapped(S, S, (ox, oy) => {
+      const gr = a.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rad)
+      gr.addColorStop(0, rgba(col, al))
+      gr.addColorStop(1, rgba(col, 0))
+      a.fillStyle = gr
+      a.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2)
+    })
+  }
+  return { map: toTexture(ac, true), bump: toTexture(bc, false) }
+}
+
+// Grey brick soldier course (was terracotta until Vibhu asked for grey shades, 2026-12-28), 1024 × 128 = 2.4 m along × the band's width across: 32 narrow
+// bricks (7.5 cm along the walkway) laid side by side across the band, thin mortar joints,
+// per-brick tones, soft edges, speckle and the odd chip. Seamless along x. Returns albedo + bump.
+// Palette lifted for ACES like the rest: on screen ≈ #8c8a85 base, #7d7b77 → #9b9994 bricks,
+// #605e5a mortar: a little darker and cooler than the pavers, so the band still frames them.
+export function makeBrickBandTextures() {
+  const W = 1024
+  const H = 128
+  const B = 32 // px per brick along the band
+  const rand = seeded(5150)
+  const [ac, a] = canvas2d(W, H)
+  const [bc, b] = canvas2d(W, H)
+  a.fillStyle = '#8d8b86' // mortar, on screen ≈ #605e5a
+  a.fillRect(0, 0, W, H)
+  b.fillStyle = 'rgb(50, 50, 50)'
+  b.fillRect(0, 0, W, H)
+  const tones = ['#aaa7a3', '#b2b0aa', '#bab7b1', '#c3c0ba', '#cbc9c2']
+  for (let i = 0; i < W / B; i++) {
+    const x0 = i * B + 1
+    const w = B - 2
+    const y0 = 4
+    const h = H - 8
+    a.save()
+    a.beginPath()
+    a.rect(x0, y0, w, h)
+    a.clip()
+    a.fillStyle = tones[Math.floor(rand() * tones.length)]
+    a.fillRect(x0, y0, w, h)
+    // A slow tone drift along the brick's length (firing variation)
+    const gr = a.createLinearGradient(0, y0, 0, y0 + h)
+    const shade = rand() < 0.5 ? 'rgba(145, 142, 138, ' : 'rgba(224, 220, 213, '
+    gr.addColorStop(0, shade + (0.1 + rand() * 0.15) + ')')
+    gr.addColorStop(1, shade + '0)')
+    a.fillStyle = gr
+    a.fillRect(x0, y0, w, h)
+    for (let k = 0; k < 90; k++) {
+      a.fillStyle = rand() < 0.5 ? `rgba(224, 220, 213, ${0.2 + rand() * 0.25})` : `rgba(145, 142, 138, ${0.25 + rand() * 0.25})`
+      a.fillRect(x0 + Math.floor(rand() * w), y0 + Math.floor(rand() * h), 1, 1)
+    }
+    // Soft darker arrises along the long sides
+    a.fillStyle = 'rgba(145, 142, 138, 0.35)'
+    a.fillRect(x0, y0, 2, h)
+    a.fillRect(x0 + w - 2, y0, 2, h)
+    // The odd chipped corner
+    if (rand() < 0.25) {
+      a.fillStyle = 'rgba(141, 139, 134, 0.85)'
+      const cy = rand() < 0.5 ? y0 : y0 + h - 5
+      a.fillRect(rand() < 0.5 ? x0 : x0 + w - 5, cy, 5, 5)
+    }
+    a.restore()
+    b.fillStyle = 'rgb(170, 170, 170)'
+    b.fillRect(x0, y0, w, h)
+    b.fillStyle = 'rgb(200, 200, 200)'
+    b.fillRect(x0 + 2, y0 + 2, w - 4, h - 4)
+  }
+  return { map: toTexture(ac, true), bump: toTexture(bc, false) }
+}
+
 // ---------------------------------------------------------------------------
 // Geometry (merged, non-indexed, world coordinates)
 // ---------------------------------------------------------------------------

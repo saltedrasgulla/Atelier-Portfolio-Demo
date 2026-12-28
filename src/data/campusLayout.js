@@ -15,8 +15,10 @@ export const Y = {
   line: 0.01, // painted lines
 }
 
-// 120 × 120 m ground; invisible perimeter walls 1 m inside its edge
-export const GROUND = { x0: -55, x1: 65, z0: -75, z1: 45 }
+// 145 × 120 m ground; invisible perimeter walls 1 m inside its edge. East edge moved from x 65 to
+// 90 (2026-12-28) to fit the Skywalk's east ramp + room to turn; every road / lawn / strip that
+// ends at the edge follows GROUND.x1
+export const GROUND = { x0: -55, x1: 90, z0: -75, z1: 45 }
 
 // Dark asphalt roads (rectangles; intersections simply overlap)
 export const ROADS = {
@@ -31,12 +33,14 @@ export const CURB_W = 0.25
 // East arm past the bollards: Red Road (south) · soil planter bed (the "verge") · cream walkway
 // (north), all three to the east edge (bed + walkway extended from x 41, Vibhu 2026-12-28).
 // The bed is 1.7 m, about half the Red Road's 3.45 m (was 0.6 m): the Red Road moved 1.1 m south
-// to make room, the walkway stayed put (Vibhu 2026-12-28)
+// to make room, the walkway stayed put (Vibhu 2026-12-28). Then the walkway doubled to 4.9 m by
+// moving only its north edge into the grass below the Skywalk (z -15.25 → -17.7; ~1.2 m of grass
+// left before the Skywalk's south wall)
 export const RED_STRIP = {
   x0: 18.2,
   redRoad: { x1: GROUND.x1, z0: -11.1, z1: -7.65 },
   verge: { x1: GROUND.x1, z0: -12.8, z1: -11.1 },
-  walkway: { x1: GROUND.x1, z0: -15.25, z1: -12.8 },
+  walkway: { x1: GROUND.x1, z0: -17.7, z1: -12.8 },
 }
 // 5 knockable bollards between the asphalt and the Red Road
 export const BOLLARDS = { x: 17.6, z0: -15.25, z1: -8.75, count: 5, r: 0.13, h: 0.85 }
@@ -63,10 +67,12 @@ export const COS = {
 }
 
 // Thapar Skywalk (landmarks/Skywalk.jsx, 2026-12-28 from Vibhu's photo + map box): one wide red
-// sandstone ramp rising east from x0 to a flat plateau, parapet walls all round (open only at the
-// ramp foot). Fills the box Vibhu drew between the Red Road walkway and the Upper East Road.
-//   x0 = ramp foot · rampL / topL = ramp / plateau length along X · w = outer width (walls incl.)
-//   zc = centre line · h = plateau height · landingL = pale stone landing west of the foot
+// sandstone ramp rising east from x0 to a flat plateau, then the same ramp back down to the east
+// (added the same day), parapet walls along both sides, open at both ends. Between the Red Road
+// walkway and the Upper East Road.
+//   x0 = west ramp foot · rampL / topL = each ramp's / the plateau's length along X · w = outer
+//   width (walls incl.) · zc = centre line · h = plateau height · landingL = pale stone landing
+//   beyond each foot. East foot = x0 + 2·rampL + topL (74), east landing to 76.5
 export const SKYWALK = { x0: 22, rampL: 14, topL: 24, zc: -25.2, w: 12.5, h: 3, landingL: 2.5 }
 
 // COS Market shop bays + the four drive-up kiosk pads in front of them (COSMarket.jsx draws the
