@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { BOOK_SPINES, makeSpineTexture, spineFontsReady } from './bookSpines'
 
 /* ------------------------------------------------------------------
    Realistic upright hardcover, spine facing the room (+X).
@@ -204,6 +205,8 @@ export default function ShelfBook({ book, onOpen, onHoverChange, ...props }) {
   const customTitle = Boolean(book.titleColor)
   const titleColor = book.titleColor ?? DEFAULT_TITLE_COLOR
   const flat = Boolean(book.lieFlat)
+  // Printed full-height spine art (bookSpines.js) replaces the bands + cloth title when present
+  const spineArt = BOOK_SPINES[book.id] ?? null
   const slideRef = useRef()
   const hovered = useRef(false)
 
@@ -219,6 +222,7 @@ export default function ShelfBook({ book, onOpen, onHoverChange, ...props }) {
     const paperEdge = makePaperTexture(true)
 
     const title = makeTitleTexture(spineTitle, titleColor)
+    const print = spineArt ? makeSpineTexture(spineArt, TITLE_ARC / BOOK_H) : null
 
     const clothProps = (tex) => ({
       color: cloth,
@@ -259,6 +263,16 @@ export default function ShelfBook({ book, onOpen, onHoverChange, ...props }) {
         emissive: customTitle ? new THREE.Color(titleColor).multiplyScalar(0.5) : new THREE.Color('#3a3020'),
         emissiveMap: title.tex,
       }),
+      // Matte printed paperback spine; a slight self-lift so it doesn't sink in the dark cupboard
+      print: print
+        ? new THREE.MeshStandardMaterial({
+            map: print.tex,
+            roughness: 0.88,
+            metalness: 0,
+            emissive: new THREE.Color(0.09, 0.09, 0.09),
+            emissiveMap: print.tex,
+          })
+        : null,
     }
 
     const geometries = {
@@ -276,15 +290,40 @@ export default function ShelfBook({ book, onOpen, onHoverChange, ...props }) {
         Math.PI / 2 - SPINE_ANGLE,
         SPINE_ANGLE * 2
       ),
+      // Same arc as the title patch, full spine height
+      print: new THREE.CylinderGeometry(
+        TITLE_R,
+        TITLE_R,
+        BOOK_H,
+        24,
+        1,
+        true,
+        Math.PI / 2 - SPINE_ANGLE,
+        SPINE_ANGLE * 2
+      ),
     }
 
     const textures = [coverCloth, spineCloth, paperCap, paperEdge, title.tex]
-    return { materials, geometries, textures, redrawTitle: title.draw }
-  }, [cloth, clothDark, clothGlow, bandColor, spineTitle, titleColor, customTitle])
+    if (print) textures.push(print.tex)
+    return { materials, geometries, textures, redrawTitle: title.draw, drawPrint: print?.draw }
+  }, [cloth, clothDark, clothGlow, bandColor, spineTitle, titleColor, customTitle, spineArt])
+
+  // Letter the printed spine once its web fonts have loaded (background only until then)
+  useEffect(() => {
+    if (!assets.drawPrint) return
+    let cancelled = false
+    spineFontsReady().then(() => {
+      if (!cancelled) assets.drawPrint(true)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [assets])
 
   // Redraw the title once Amatic SC has actually loaded (avoids Arial fallback)
   useEffect(() => {
     let cancelled = false
+    if (spineArt) return
     if (typeof FontFace !== 'undefined' && document.fonts) {
       const face = new FontFace(TITLE_FONT_FAMILY, `url(${TITLE_FONT_URL})`, { weight: '700' })
       face
@@ -301,12 +340,12 @@ export default function ShelfBook({ book, onOpen, onHoverChange, ...props }) {
     return () => {
       cancelled = true
     }
-  }, [assets])
+  }, [assets, spineArt])
 
   // Dispose generated GPU resources on unmount
   useEffect(() => {
     return () => {
-      Object.values(assets.materials).forEach((m) => m.dispose())
+      Object.values(assets.materials).forEach((m) => m?.dispose())
       Object.values(assets.geometries).forEach((g) => g.dispose())
       assets.textures.forEach((t) => t.dispose())
       if (hovered.current) document.body.style.cursor = 'auto'
@@ -390,13 +429,17 @@ export default function ShelfBook({ book, onOpen, onHoverChange, ...props }) {
           {/* Spine board (very shallow arc) */}
           <mesh geometry={geo.spine} material={m.spine} castShadow receiveShadow />
 
-          {/* Raised spine bands */}
-          {RIB_YS.map((y) => (
-            <mesh key={`rib-${y}`} geometry={geo.rib} material={m.band} position={[0, y, 0]} castShadow />
-          ))}
+          {/* Printed paperback spine (bookSpines.js) */}
+          {m.print && <mesh geometry={geo.print} material={m.print} position={[SPINE_CX, BOOK_H / 2, 0]} />}
+
+          {/* Raised spine bands (cloth books without printed spine art only) */}
+          {!m.print &&
+            RIB_YS.map((y) => (
+              <mesh key={`rib-${y}`} geometry={geo.rib} material={m.band} position={[0, y, 0]} castShadow />
+            ))}
 
           {/* Spine title (e.g. "CHILDHOOD"); blank books have none */}
-          {spineTitle && (
+          {!m.print && spineTitle && (
             <mesh
               geometry={geo.title}
               material={m.title}
