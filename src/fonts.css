@@ -1,0 +1,80 @@
+/* Self-hosted web fonts (2026-12-29; they came from Google Fonts before): the Latin-only woff2
+   files Google serves, in public/fonts/. Only the weights the site uses. Nunito and JetBrains
+   Mono are variable files, declared over the same weight ranges Google served (so Nunito 800/900
+   still render as 700, as before).
+   - The version is in each file name: Vercel tells browsers to cache /fonts/* for a year
+     (vercel.json), so a changed file needs a new name.
+   - index.html preloads the boot loader's font (JetBrains Mono) and the START button's (Amatic SC 700).
+   - The boot loader waits for all of these, up to 8 s (src/utils/loadFonts.js).
+   - The 3D text (shelf-book spine, LEAVE ROOM, campus letters) uses the .ttf files instead. */
+
+@font-face {
+  font-family: 'Amatic SC';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/amatic-sc-400-latin-v28.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Amatic SC';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/amatic-sc-700-latin-v28.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Serif';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-serif-400-latin-v20.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Serif';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-serif-600-latin-v20.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Serif';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-serif-700-latin-v20.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+  src: url('/fonts/jetbrains-mono-var-latin-v24.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Khand';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/khand-400-latin-v22.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Khand';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/khand-700-latin-v22.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Mountains of Christmas';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/mountains-of-christmas-700-latin-v24.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Nunito';
+  font-style: normal;
+  font-weight: 600 700;
+  font-display: swap;
+  src: url('/fonts/nunito-var-latin-v32.woff2') format('woff2');
+}

@@ -6,7 +6,9 @@ import { useWorldStore } from '../store/useWorldStore'
    z = 3.60) are already solid with real doors, so the shell adds what's missing: an outer skin
    behind the thin Desk Wall, the 4th side's outer skin (the room's own 4th wall plane is at
    x = 2.67, the shell starts 2 mm outside it), and a parapet roof (lifted 1 cm off the ceiling).
-   Boxes = outward-facing FrontSide faces. Clicking the building while outside goes back in. */
+   Boxes = outward-facing FrontSide faces. Clicking the building while outside goes back in.
+   Every box casts a shadow from the campus sun (CampusShadows): the building's own shadow, which
+   also hides the shadows the room's furniture would otherwise throw through the walls. */
 
 const FACADE = '#ece6da'
 const PLINTH = '#b9b1a3'
@@ -31,7 +33,7 @@ const PLINTH_OUT = 0.03
 
 function Box({ x0, x1, y0, y1, z0, z1, color, ...rest }) {
   return (
-    <mesh position={[(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]} {...rest}>
+    <mesh position={[(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]} castShadow {...rest}>
       <boxGeometry args={[x1 - x0, y1 - y0, z1 - z0]} />
       <meshStandardMaterial color={color} roughness={0.85} flatShading />
     </mesh>

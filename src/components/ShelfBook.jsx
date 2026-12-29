@@ -40,8 +40,17 @@ const TITLE_H = 0.105
 
 const HOVER_PULL = 0.045 // hover slides the book this far out toward the room (was 0.015, too subtle)
 
+// `lieFlat` books (books.js) lie on the back cover instead of standing: spine still to the room,
+// top to the viewer's left, so the spine title reads left → right. The origin stays the centre of
+// the footprint at shelf level (lifted half a book + a hair so the foil frame clears the shelf).
+const FLAT_ROTATION = [Math.PI / 2, 0, 0]
+const FLAT_OFFSET = [0, HALF_T + 0.0005, -BOOK_H / 2]
+const UPRIGHT_ROTATION = [0, 0, 0]
+const UPRIGHT_OFFSET = [0, 0, 0]
+
 const GOLD = '#d8be85'
 const DEFAULT_TITLE_COLOR = '#e8d8b0'
+const DEFAULT_BAND_COLOR = '#9c7650' // raised spine bands, when books.js gives no bandColor
 const TITLE_EM = 0.026 // font size on the spine, in meters
 // Self-hosted Amatic SC Bold, registered under its own name so the canvas
 // never silently falls back to Arial
@@ -191,8 +200,10 @@ function makeTitleTexture(text, color) {
 // `book` comes from src/data/books.js (cloth colours + spine title)
 export default function ShelfBook({ book, onOpen, onHoverChange, ...props }) {
   const { cloth, clothDark, clothGlow, spineTitle } = book
+  const bandColor = book.bandColor ?? DEFAULT_BAND_COLOR
   const customTitle = Boolean(book.titleColor)
   const titleColor = book.titleColor ?? DEFAULT_TITLE_COLOR
+  const flat = Boolean(book.lieFlat)
   const slideRef = useRef()
   const hovered = useRef(false)
 
@@ -223,6 +234,12 @@ export default function ShelfBook({ book, onOpen, onHoverChange, ...props }) {
     const materials = {
       cover: new THREE.MeshStandardMaterial(clothProps(coverCloth)),
       spine: new THREE.MeshStandardMaterial(clothProps(spineCloth)),
+      // Raised spine bands in their own colour (not the cloth's) so they read from across the room
+      band: new THREE.MeshStandardMaterial({
+        ...clothProps(spineCloth),
+        color: bandColor,
+        emissive: new THREE.Color(bandColor).multiplyScalar(0.06),
+      }),
       groove: new THREE.MeshStandardMaterial({ color: clothDark, roughness: 0.85 }),
       gold: new THREE.MeshStandardMaterial({
         color: GOLD,
@@ -238,7 +255,7 @@ export default function ShelfBook({ book, onOpen, onHoverChange, ...props }) {
         depthWrite: false,
         roughness: 0.4,
         metalness: 0.25,
-        // Cream title keeps its warm lift; custom colours (white) glow toward their own colour
+        // Cream title keeps its warm lift; custom colours glow toward their own colour (black = none)
         emissive: customTitle ? new THREE.Color(titleColor).multiplyScalar(0.5) : new THREE.Color('#3a3020'),
         emissiveMap: title.tex,
       }),
@@ -263,7 +280,7 @@ export default function ShelfBook({ book, onOpen, onHoverChange, ...props }) {
 
     const textures = [coverCloth, spineCloth, paperCap, paperEdge, title.tex]
     return { materials, geometries, textures, redrawTitle: title.draw }
-  }, [cloth, clothDark, clothGlow, spineTitle, titleColor, customTitle])
+  }, [cloth, clothDark, clothGlow, bandColor, spineTitle, titleColor, customTitle])
 
   // Redraw the title once Amatic SC has actually loaded (avoids Arial fallback)
   useEffect(() => {
@@ -323,76 +340,78 @@ export default function ShelfBook({ book, onOpen, onHoverChange, ...props }) {
 
   return (
     <group {...props}>
-      <group
-        ref={slideRef}
-        onClick={(e) => {
-          e.stopPropagation()
-          onOpen?.()
-        }}
-        onPointerOver={(e) => {
-          e.stopPropagation()
-          hovered.current = true
-          document.body.style.cursor = 'pointer'
-          onHoverChange?.(true)
-        }}
-        onPointerOut={() => {
-          hovered.current = false
-          document.body.style.cursor = 'auto'
-          onHoverChange?.(false)
-        }}
-      >
-        {/* Front & back cover boards */}
-        {[1, -1].map((side) => (
-          <group key={side}>
-            <mesh
-              position={[FORE_X + COVER_LEN / 2, BOOK_H / 2, side * (HALF_T - BOARD_T / 2)]}
-              material={m.cover}
-              castShadow
-              receiveShadow
-            >
-              <boxGeometry args={[COVER_LEN, BOOK_H, BOARD_T]} />
-            </mesh>
+      <group rotation={flat ? FLAT_ROTATION : UPRIGHT_ROTATION} position={flat ? FLAT_OFFSET : UPRIGHT_OFFSET}>
+        <group
+          ref={slideRef}
+          onClick={(e) => {
+            e.stopPropagation()
+            onOpen?.()
+          }}
+          onPointerOver={(e) => {
+            e.stopPropagation()
+            hovered.current = true
+            document.body.style.cursor = 'pointer'
+            onHoverChange?.(true)
+          }}
+          onPointerOut={() => {
+            hovered.current = false
+            document.body.style.cursor = 'auto'
+            onHoverChange?.(false)
+          }}
+        >
+          {/* Front & back cover boards */}
+          {[1, -1].map((side) => (
+            <group key={side}>
+              <mesh
+                position={[FORE_X + COVER_LEN / 2, BOOK_H / 2, side * (HALF_T - BOARD_T / 2)]}
+                material={m.cover}
+                castShadow
+                receiveShadow
+              >
+                <boxGeometry args={[COVER_LEN, BOOK_H, BOARD_T]} />
+              </mesh>
 
-            {/* Hinge groove where the board bends into the spine */}
-            <mesh position={[SPINE_X - 0.006, BOOK_H / 2, side * HALF_T]} material={m.groove}>
-              <cylinderGeometry args={[0.0009, 0.0009, BOOK_H - 0.001, 8]} />
-            </mesh>
+              {/* Hinge groove where the board bends into the spine */}
+              <mesh position={[SPINE_X - 0.006, BOOK_H / 2, side * HALF_T]} material={m.groove}>
+                <cylinderGeometry args={[0.0009, 0.0009, BOOK_H - 0.001, 8]} />
+              </mesh>
 
-            {/* Gold foil frame */}
-            <group position={[0, 0, side * (HALF_T + foilT / 2)]}>
-              {frameLines.map((l, i) => (
-                <mesh key={i} position={l.pos} material={m.gold}>
-                  <boxGeometry args={l.size} />
-                </mesh>
-              ))}
+              {/* Gold foil frame */}
+              <group position={[0, 0, side * (HALF_T + foilT / 2)]}>
+                {frameLines.map((l, i) => (
+                  <mesh key={i} position={l.pos} material={m.gold}>
+                    <boxGeometry args={l.size} />
+                  </mesh>
+                ))}
+              </group>
             </group>
-          </group>
-        ))}
+          ))}
 
-        {/* Spine board (very shallow arc) */}
-        <mesh geometry={geo.spine} material={m.spine} castShadow receiveShadow />
+          {/* Spine board (very shallow arc) */}
+          <mesh geometry={geo.spine} material={m.spine} castShadow receiveShadow />
 
-        {/* Raised spine bands */}
-        {RIB_YS.map((y) => (
-          <mesh key={`rib-${y}`} geometry={geo.rib} material={m.spine} position={[0, y, 0]} castShadow />
-        ))}
+          {/* Raised spine bands */}
+          {RIB_YS.map((y) => (
+            <mesh key={`rib-${y}`} geometry={geo.rib} material={m.band} position={[0, y, 0]} castShadow />
+          ))}
 
-        {/* Spine title (e.g. "CHILDHOOD"); blank books have none */}
-        {spineTitle && (
+          {/* Spine title (e.g. "CHILDHOOD"); blank books have none */}
+          {spineTitle && (
+            <mesh
+              geometry={geo.title}
+              material={m.title}
+              position={[SPINE_CX, TITLE_Y0 + TITLE_H / 2, 0]}
+            />
+          )}
+
+          {/* Recessed page block â€” box faces: +x, -x (fore-edge), +y, -y, +z, -z */}
           <mesh
-            geometry={geo.title}
-            material={m.title}
-            position={[SPINE_CX, TITLE_Y0 + TITLE_H / 2, 0]}
+            geometry={geo.pages}
+            position={[PAGE_FORE_X + PAGE_LEN / 2, OVERHANG + PAGE_H / 2, 0]}
+            material={[m.pageEdge, m.pageEdge, m.pageCap, m.pageCap, m.pageCap, m.pageCap]}
+            receiveShadow
           />
-        )}
-
-        {/* Recessed page block â€” box faces: +x, -x (fore-edge), +y, -y, +z, -z */}
-        <mesh
-          geometry={geo.pages}
-          position={[PAGE_FORE_X + PAGE_LEN / 2, OVERHANG + PAGE_H / 2, 0]}
-          material={[m.pageEdge, m.pageEdge, m.pageCap, m.pageCap, m.pageCap, m.pageCap]}
-          receiveShadow
-        />
+        </group>
       </group>
     </group>
   )

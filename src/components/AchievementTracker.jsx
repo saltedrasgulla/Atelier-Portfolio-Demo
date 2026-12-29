@@ -5,8 +5,8 @@ import { DESKTOP_FOLDERS } from '../data/achievements'
 
 /* Records room achievements from existing store changes (renders nothing; mounted in App).
    Other triggers live where the event happens: SecretBookModal (a book's pages show — after the
-   PIN for CHILDHOOD), PhysicsLetters (wobble / knock), Almirah (a door opens), PortfolioWindow
-   (About page), App (Spotify / Developer's Desk buttons). */
+   PIN for CHILDHOOD), CampusTitleLetters (the cart hits a letter outside), Almirah (a door
+   opens), PortfolioWindow (About page), App (Spotify / Developer's Desk buttons). */
 export default function AchievementTracker() {
   useEffect(
     () =>

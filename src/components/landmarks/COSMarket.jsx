@@ -1,11 +1,12 @@
 /* Thapar COS Market (campus map + Vibhu's reference photos): a single-storey red-brick shop
    arcade on a sweeping curve, its face looking South / South-East over a tiled plaza.
    - Brick piers between recessed shop bays (warm interior glow), a brick band over each
-     opening, low concrete benches, round glowing signboards sticking out from three piers.
+     opening, round glowing signboards sticking out from three piers. (The 4 low concrete
+     benches in front of the shops were removed 2026-12-29, Vibhu.)
    - The signature pale-concrete ribs: one per pier, rising up its face and sweeping forward
      to hold the overhanging canopy (ExtrudeGeometry of a curved 2D shape).
    - Roof: pink-terracotta deck over the shops, grey concrete canopy rim with skylight cutouts.
-   Fixed colliders on the shop fronts / piers / benches; the plaza is drivable
+   Fixed colliders on the shop fronts / piers; the plaza is drivable
    (reached by the asphalt spur off the main E–W road). Layout: src/data/campusLayout.js. */
 
 import { Suspense, useEffect, useMemo } from 'react'
@@ -28,7 +29,6 @@ const PIER = { w: 1.1, out: 0.6 } // tangential width, projection in front of th
 const CANOPY = { r1: R + 3.5, y0: 4.25, t: 0.32 }
 const DECK = { y0: 4.2, t: 0.3 }
 const SIGN_PIERS = [2, 4, 6]
-const BENCH_BAYS = [1, 3, 5, 7]
 // Drive-up kiosk pads (shared with the campus map via campusLayout.js)
 const KIOSK_R = COS_KIOSKS.r
 const KIOSK_PAD = COS_KIOSKS.pad
@@ -148,7 +148,6 @@ export default function COSMarket() {
       signRim: new THREE.MeshStandardMaterial({ color: '#7d1f1a', roughness: 0.6 }),
       signFace: new THREE.MeshStandardMaterial({ color: '#fff4d8', emissive: '#ffe3a8', emissiveIntensity: 0.9, roughness: 0.4 }),
       plaza: new THREE.MeshStandardMaterial({ map: tileTexture(), roughness: 0.95 }),
-      wall: new THREE.MeshStandardMaterial({ color: '#d3d3cd', roughness: 0.9, flatShading: true }),
       kioskPad: new THREE.MeshStandardMaterial({ color: '#2b2f36', roughness: 0.92 }),
       kioskBorderIdle: new THREE.MeshStandardMaterial({
         color: '#f4efe4',
@@ -195,13 +194,6 @@ export default function COSMarket() {
           <RBox r0={R - 0.45} r1={R} a={a} w={chord(R, half)} y0={OPEN_H} y1={H} material={mats.brickDark} />
           {/* pale lintel edge */}
           <RBox r0={R - 0.02} r1={R + 0.06} a={a} w={chord(R, half) - PIER.w} y0={OPEN_H - 0.02} y1={OPEN_H + 0.12} material={mats.concrete} />
-          {/* low concrete bench in front of every other bay */}
-          {BENCH_BAYS.includes(i) && (
-            <>
-              <RBox r0={R + 0.55} r1={R + 1.1} a={a} w={2.0} y0={0.36} y1={0.46} material={mats.concrete} />
-              <RBox r0={R + 0.65} r1={R + 1.0} a={a} w={1.4} y0={0} y1={0.36} material={mats.wall} />
-            </>
-          )}
         </group>
       ))}
 
@@ -270,16 +262,13 @@ export default function COSMarket() {
         )
       })}
 
-      {/* ---- Fixed colliders: shop fronts, piers (+ rib feet), benches, kiosk sensors ---- */}
+      {/* ---- Fixed colliders: shop fronts, piers (+ rib feet), kiosk sensors ---- */}
       <RigidBody type="fixed" colliders={false}>
         {bays.map((a, i) => (
           <RCollider key={i} r0={R_IN} r1={R} a={a} w={chord(R, half)} y0={0} y1={H} />
         ))}
         {piers.map((a, i) => (
           <RCollider key={i} r0={R - SHOP_D} r1={R + PIER.out + 0.4} a={a} w={PIER.w} y0={0} y1={H} />
-        ))}
-        {BENCH_BAYS.map((i) => (
-          <RCollider key={i} r0={R + 0.55} r1={R + 1.1} a={bays[i]} w={2.0} y0={0} y1={0.46} />
         ))}
         {KIOSKS.map(({ bay, id }) => {
           const a = bays[bay]

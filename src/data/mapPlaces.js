@@ -8,9 +8,13 @@
      marker, which opens a list (CampusMap decides from the real on-screen spacing) */
 
 import {
+  BADMINTON,
+  BASKETBALL,
   COS,
   COS_KIOSKS,
   PARKING_PAD_POS,
+  LIBRARY,
+  OAT,
   RED_STRIP,
   ROADS,
   SKYWALK,
@@ -23,6 +27,11 @@ const POD_CENTRE = { x: (-0.075 + 2.825) / 2, z: (-0.1 + 3.63) / 2 }
 const midX = (r) => (r.x0 + r.x1) / 2
 const midZ = (r) => (r.z0 + r.z1) / 2
 const COS_MID = (COS.a0 + COS.a1) / 2
+// Library footprint centre (mean of its corners)
+const LIBRARY_CENTRE = {
+  x: LIBRARY.footprint.reduce((s, [x]) => s + x, 0) / LIBRARY.footprint.length,
+  z: LIBRARY.footprint.reduce((s, [, z]) => s + z, 0) / LIBRARY.footprint.length,
+}
 // Kiosk arrivals: on the plaza edge, clear of the pad sensor (half-depth) + the cart's half-length
 const KIOSK_SPAWN_R = COS_KIOSKS.r + COS_KIOSKS.pad.depth / 2 + 2.25
 
@@ -53,12 +62,47 @@ const RAW = [
     cluster: 'cos',
   })),
   {
+    id: 'oat',
+    name: 'Open Air Theatre',
+    position: COS.centre, // middle of the orchestra floor
+    // in the orchestra between the seats and the stage, facing the stage
+    spawn: { x: COS.centre.x, z: COS.centre.z + OAT.rIn / 2 },
+    face: { x: COS.centre.x, z: COS.centre.z - OAT.stage.front },
+    // no cluster: ~29 m from the COS markers, ≥ 50 px apart even on a phone
+  },
+  {
     id: 'skywalk',
     name: 'Thapar Skywalk',
-    position: { x: SKYWALK.x0 + SKYWALK.rampL + SKYWALK.topL / 2, z: SKYWALK.zc }, // middle of the plateau
-    // main N–S road on the Skywalk's line, facing the ramp foot
-    spawn: { x: midX(ROADS.mainNS), z: SKYWALK.zc },
-    face: { x: SKYWALK.x0, z: SKYWALK.zc },
+    position: { x: midX(SKYWALK.plaza), z: midZ(SKYWALK.plaza) }, // middle of the plaza (north of the library)
+    // main N–S road on the west ramp's line, facing the ramp foot
+    spawn: { x: midX(ROADS.mainNS), z: midZ(SKYWALK.westArm) },
+    face: { x: SKYWALK.westArm.x0, z: midZ(SKYWALK.westArm) },
+    cluster: 'skywalk',
+  },
+  {
+    id: 'library',
+    name: 'Nava Nalanda Library',
+    position: LIBRARY_CENTRE,
+    // on the walkway south of the library, facing it
+    spawn: { x: LIBRARY_CENTRE.x, z: midZ(RED_STRIP.walkway) },
+    face: LIBRARY_CENTRE,
+    cluster: 'skywalk',
+  },
+  {
+    id: 'basketball',
+    name: 'Basketball Court',
+    position: { x: midX(BASKETBALL), z: midZ(BASKETBALL) },
+    // main N–S road beside the court's gate, facing it
+    spawn: { x: midX(ROADS.mainNS), z: BASKETBALL.gateZ },
+    face: { x: BASKETBALL.x0, z: BASKETBALL.gateZ },
+  },
+  {
+    id: 'badminton',
+    name: 'Badminton Hall',
+    position: { x: midX(BADMINTON), z: midZ(BADMINTON) },
+    // on the path in front of the door, facing the hall
+    spawn: { x: BADMINTON.door.x, z: BADMINTON.z1 + 7 },
+    face: { x: BADMINTON.door.x, z: midZ(BADMINTON) },
   },
   {
     id: 'red-road',

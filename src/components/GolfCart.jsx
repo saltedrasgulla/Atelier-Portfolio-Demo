@@ -336,10 +336,13 @@ export default function GolfCart({ blocked }) {
     fwd.y = 0
     fwd.normalize()
 
-    // Ground probe (excludes the cart itself)
+    // Ground probe: fixed geometry only — not the cart, not sensor boxes (the parking / kiosk pad
+    // sensors are 1.2 m tall, so the probe used to start inside them and get a zero normal), not
+    // loose bollards
     if (!ray.current) ray.current = new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
     ray.current.origin = { x: p.x, y: p.y + RAY_UP, z: p.z }
-    const hit = w.castRayAndGetNormal(ray.current, RAY_LEN, true, undefined, undefined, undefined, rb)
+    const probeFlags = rapier.QueryFilterFlags.EXCLUDE_SENSORS | rapier.QueryFilterFlags.EXCLUDE_DYNAMIC
+    const hit = w.castRayAndGetNormal(ray.current, RAY_LEN, true, probeFlags, undefined, undefined, rb)
     const toi = hit ? (hit.timeOfImpact ?? hit.toi) : Infinity
     const grounded = toi < RAY_UP + GROUND_SNAP
     if (hit) s.normal.set(hit.normal.x, hit.normal.y, hit.normal.z)
@@ -359,18 +362,26 @@ export default function GolfCart({ blocked }) {
     let fs = vel.dot(dir) // forward speed (negative = reversing)
     lat.copy(vel).addScaledVector(dir, -fs) // sideways slide
 
-    // Longitudinal: throttle / brake / reverse / coast
+    // Longitudinal: throttle / brake / reverse / coast.
+    // Braking against the motion may cross zero within the step and start pulling the other way.
+    // (It used to clamp at exactly 0: whenever something pushed the cart back a little every
+    // step — gravity on an uphill ramp, or any slope / ramp edge / loose prop it rests against —
+    // the next step's speed came back slightly negative, so W braked to 0 forever and the cart
+    // never moved: "forward doesn't work, back up first". Same trap for S facing downhill.)
     let braking = false
     if (fwdKey && !backKey) {
       const max = boost ? T.boostMax : T.maxSpeed
+      const acc = boost ? T.boostAccel : T.accel
       if (fs < 0) {
-        fs = Math.min(0, fs + T.brake * dt)
-        braking = true
-      } else fs = fs < max ? Math.min(max, fs + (boost ? T.boostAccel : T.accel) * dt) : moveToward(fs, max, T.coast * dt)
+        fs += T.brake * dt
+        if (fs > 0) fs = Math.min(fs, acc * dt)
+        braking = fs < 0
+      } else fs = fs < max ? Math.min(max, fs + acc * dt) : moveToward(fs, max, T.coast * dt)
     } else if (backKey && !fwdKey) {
-      if (fs > 0.05) {
-        fs = Math.max(0, fs - T.brake * dt)
-        braking = true
+      if (fs > 0) {
+        fs -= T.brake * dt
+        if (fs < 0) fs = Math.max(fs, -T.reverseAccel * dt)
+        braking = fs > 0
       } else fs = Math.max(-T.reverseMax, fs - T.reverseAccel * dt)
     } else fs = moveToward(fs, 0, T.coast * dt)
     if (hb) {

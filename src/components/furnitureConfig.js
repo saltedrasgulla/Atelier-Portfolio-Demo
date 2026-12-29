@@ -3,7 +3,7 @@
    stands in the corner with the Entrance Wall (z = 3.40), its back against the Entrance Wall
    and its doors facing the window / bed foot (turned 2026-12-23; was back to the bed wall).
    All footprints are world coords (m); furniture sits 5 mm off the walls (no z-fighting).
-   Shared by Almirah.jsx, Bed.jsx, RoomLookControls (walk fence) and RoomColliders. */
+   Shared by Almirah.jsx, Bed.jsx and RoomLookControls (walk fence). */
 
 const WALL_X = 2.67 - 0.005 // wall opposite the desk
 const WALL_Z = 3.4 - 0.005 // Entrance Wall room face

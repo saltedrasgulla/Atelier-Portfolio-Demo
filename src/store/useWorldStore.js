@@ -29,8 +29,10 @@ export const cartTelemetry = {
   snapCamera: false, // set by a fast travel: CameraRig jumps straight behind the cart, then clears it
 }
 
-// Suspense trees that must have mounted before the scene counts as ready (see SceneReadyProbe)
-export const BOOT_PARTS = ['roomPhysics', 'exteriorPhysics']
+// Parts that must be done before the scene counts as ready (see SceneReadyProbe): Suspense trees
+// that have mounted, and 'fonts' = the web fonts loaded or 8 s gone (src/utils/loadFonts.js).
+// (The room's own Rapier world went with its letters, 2026-12-29.)
+export const BOOT_PARTS = ['exteriorPhysics', 'fonts']
 
 export const useWorldStore = create((set, get) => ({
   // Boot sequence (BootOverlay): typing loader → START screen → room. Every keyboard shortcut

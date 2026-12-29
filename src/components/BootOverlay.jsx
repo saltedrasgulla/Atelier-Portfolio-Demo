@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useProgress } from '@react-three/drei'
 import { useWorldStore } from '../store/useWorldStore'
 import { track } from '../utils/analytics'
+import { loadWebFonts } from '../utils/loadFonts'
 
 /* Full-screen black boot sequence (outside <Canvas>, above everything):
    Screen 1 (bootStage LOADING) — terminal-style lines type out while the 3D scene loads behind
@@ -80,7 +81,7 @@ export default function BootOverlay() {
   // Hand-off from the static #pre-boot screen in index.html
   useEffect(() => {
     document.getElementById('pre-boot')?.remove()
-    document.fonts?.load("700 40px 'Amatic SC'") // the START button font, fetched while the loader runs
+    loadWebFonts() // every web font, START button's included; the loader waits ≤ 8 s for them
     const t = setTimeout(() => setMinPassed(true), MIN_MS)
     const f = setTimeout(() => useWorldStore.getState().setSceneReady(), FORCE_READY_MS)
     return () => {

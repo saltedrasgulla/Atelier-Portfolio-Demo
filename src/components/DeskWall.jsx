@@ -219,7 +219,7 @@ export default function DeskWall() {
         />
 
         {/* --- SHELF BOOKS (Right Shelf Partition), numbered — see src/data/books.js ---
-            Left → right from the room: Book 1 "CHILDHOOD" (blue, PIN), Book 2 (orange), Book 3 (red) */}
+            Left → right from the room: Book 3 (coral, lying flat), then standing Book 1 "CHILDHOOD" (mint, PIN), Book 2 (mustard) */}
         {Object.values(BOOKS).map((book) => (
           <ShelfBook
             key={book.id}

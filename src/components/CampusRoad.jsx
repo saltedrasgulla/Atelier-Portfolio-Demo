@@ -83,9 +83,10 @@ const SIDES = [
   // COS spur: curbs end flush with the plaza paving (open into the plaza), lines 0.5 m short of it
   { axis: 'z', at: SPUR.x0, dir: 1, a: plazaZ(SPUR.x0 - CURB.w / 2), b: SPUR.z1, lineA: plazaZ(SPUR.x0) + 0.5 },
   { axis: 'z', at: SPUR.x1, dir: -1, a: plazaZ(SPUR.x1 + CURB.w / 2), b: SPUR.z1, lineA: plazaZ(SPUR.x1) + 0.5 },
-  // Upper East (from the main N–S road east to the world edge)
-  { axis: 'x', at: UE.z0, dir: 1, a: UE.x0, b: UE.x1 },
-  { axis: 'x', at: UE.z1, dir: -1, a: UE.x0, b: UE.x1 },
+  // Upper East (from the main N–S road east to a dead end against the Skywalk plaza's west face,
+  // 2026-12-29; lines stop 1 m short of the wall)
+  { axis: 'x', at: UE.z0, dir: 1, a: UE.x0, b: UE.x1, lineB: UE.x1 - 1 },
+  { axis: 'x', at: UE.z1, dir: -1, a: UE.x0, b: UE.x1, lineB: UE.x1 - 1 },
 ]
 
 const CURB_RUNS = SIDES.flatMap((s) => openStretches(s.a, s.b, s.curbBreaks ?? s.lineBreaks).map(([a, b]) => ({ ...s, a, b })))
@@ -126,7 +127,7 @@ const ARMS = [
   { axis: 'x', at: mid(span(EW, 'z')), a: EW.x0, b: EW.x1 - CLEAR, breaks: [grow(WEST_JUNCTIONS, CLEAR), grow(span(NS, 'x'), CLEAR)] },
   { axis: 'z', at: mid(span(WNS, 'x')), a: WNS.z0 + CLEAR, b: WNS.z1 },
   { axis: 'z', at: mid(span(SPUR, 'x')), a: plazaZ(mid(span(SPUR, 'x'))) + 0.5, b: SPUR.z1 - CLEAR },
-  { axis: 'x', at: mid(span(UE, 'z')), a: UE.x0 + CLEAR, b: UE.x1 },
+  { axis: 'x', at: mid(span(UE, 'z')), a: UE.x0 + CLEAR, b: UE.x1 - CLEAR },
 ]
 const period = CENTRE.dash + CENTRE.gap
 const DASH_STRIPS = ARMS.flatMap((arm) =>

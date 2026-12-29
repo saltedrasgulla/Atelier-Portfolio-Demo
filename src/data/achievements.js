@@ -1,8 +1,9 @@
-/* Room achievements (Bruno Simon–style, 2026-12-28 brief): 10 exploration tasks inside EE 305.
+/* Room achievements (Bruno Simon–style, 2026-12-28 brief): 10 exploration tasks, 9 inside EE 305
+   and 1 outside (Gravity check: the SALTED RASGULLA letters moved to the campus 2026-12-29).
    Any GATE_UNLOCK_THRESHOLD of them unlock both exit doors to the campus, or the gate code
    (earned at the threshold and shown in the Achievements modal for next time).
    Store: src/store/useAchievementStore.js · triggers: AchievementTracker.jsx + a few components
-   (books, letters, almirah, About page, Spotify / Developer's Desk buttons in App). */
+   (books, campus letters, almirah, About page, Spotify / Developer's Desk buttons in App). */
 
 export const GATE_UNLOCK_THRESHOLD = 7
 // Vibhu: "keep the gate password as ee305". Typed case-insensitively, spaces ignored ("ee 305" works).
@@ -21,7 +22,8 @@ export const TASKS = [
   { id: 'desk_diary', title: 'Dear diary...', description: 'Open the black diary on the desk.', target: 1 },
   { id: 'wall_mirror', title: 'Mirror, mirror', description: 'Take a closer look in the wall mirror.', target: 1 },
   { id: 'switches', title: 'Flip the switch', description: 'Flip every light switch in the room.', target: ROOM_SWITCHES.length },
-  { id: 'shelf_letters', title: 'Gravity check', description: 'Wobble or knock a letter on the cupboard.', target: 1 },
+  // id kept from the cupboard days so saved progress carries over; CampusTitleLetters records it
+  { id: 'shelf_letters', title: 'Gravity check', description: 'Plow through the giant SALTED RASGULLA letters outside with the golf cart.', target: 1 },
   // Replaces the brief's ghost cat (removed from the room on 2026-12-10)
   { id: 'almirah', title: 'Skeletons in the closet?', description: 'Open the almirah.', target: 1 },
   { id: 'music_vibe', title: 'Vibe check', description: 'Open the music player or toggle the room music.', target: 1 },

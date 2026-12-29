@@ -116,7 +116,7 @@ export const PORTFOLIO = {
             title: 'Room Twin',
             meta: 'React · Three.js · React Three Fiber · Rapier · AutoCAD',
             description:
-              "This website! A 1:1 digital twin of my hostel room, built from exact AutoCAD measurements. Flick the switches, knock the physics letters off the shelf, crack the PIN-locked book, use the very computer you're on right now — then step outside and drive a golf cart around campus.",
+              "This website! A 1:1 digital twin of my hostel room, built from exact AutoCAD measurements. Flick the switches, crack the PIN-locked book, use the very computer you're on right now — then step outside, drive a golf cart around campus and plow through the giant physics letters.",
             url: '',
           },
         ],

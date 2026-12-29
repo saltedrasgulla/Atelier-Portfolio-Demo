@@ -14,7 +14,6 @@ import MirrorHud from './components/MirrorHud'
 import DialogueBox from './components/DialogueBox'
 import RoomBGM from './components/RoomBGM'
 import MusicToggle from './components/MusicToggle'
-import PhysicsLetters, { RoomColliders } from './components/PhysicsLetters'
 import { useElectricalStore } from './store/useElectricalStore'
 import { ROOM_TWIN, DEVELOPERS_DESK, CONTACT, CONTROLS, SHOW_LOVE } from './data/infoBoxes'
 import ContactLinks from './components/ContactLinks'
@@ -159,6 +158,9 @@ export default function App() {
         //    only, so it's see-through from here.
         camera={{ position: [2.75, 1.68, 1.86], fov: 56 }}
         gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
+        // Shadow maps on, PCF (three r185 deprecates PCFSoft with a console warning). Only the
+        // campus sun casts (CampusShadows, outside only), so the room renders exactly as before.
+        shadows="percentage"
         // Pixel ratio: 100 % (capped at 1.5x); RenderQuality lowers it to 70 % while moving on slow PCs
         dpr={FULL_DPR}
         onPointerMissed={exitIfFocused}
@@ -182,7 +184,8 @@ export default function App() {
         <group name="exteriorWorld" visible={showWorld}>
           <RoomExteriorShell />
           {/* Exterior Rapier world (ground / pod / buildings / Skywalk colliders, pad sensor, golf
-              cart) — its own world, paused while you're inside the room */}
+              cart, bollards, SALTED RASGULLA letters) — the only Rapier world since the room's
+              letters moved outside (2026-12-29); paused while you're inside the room */}
           <Suspense fallback={null}>
             <Physics gravity={[0, -18, 0]} paused={worldMode === 'IN_ROOM'}>
               <GardenWorld />
@@ -191,15 +194,6 @@ export default function App() {
             </Physics>
           </Suspense>
         </group>
-
-        {/* Rapier world: "saltedrasgulla" letters on the cupboard + invisible room colliders */}
-        <Suspense fallback={null}>
-          <Physics gravity={[0, -9.81, 0]}>
-            <RoomColliders />
-            <PhysicsLetters />
-            <BootMark id="roomPhysics" />
-          </Physics>
-        </Suspense>
 
         {/* Boot screen waits on this: loaders done + physics mounted + 5 settled frames */}
         <SceneReadyProbe />

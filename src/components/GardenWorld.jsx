@@ -4,14 +4,22 @@ import { Y, GROUND, LAWNS, DOOR_X } from '../data/campusLayout'
 import CampusRoad from './CampusRoad'
 import CampusFoliage from './CampusFoliage'
 import Bollards from './Bollards'
+import CampusTitleLetters from './CampusTitleLetters'
+import CampusShadows from './CampusShadows'
 import COSMarket from './landmarks/COSMarket'
+import OpenAirTheatre from './landmarks/OpenAirTheatre'
 import Skywalk from './landmarks/Skywalk'
+import NavaNalandaLibrary from './landmarks/NavaNalandaLibrary'
+import BasketballCourt from './landmarks/BasketballCourt'
+import BadmintonHall from './landmarks/BadmintonHall'
 
 /* The Thapar campus around the room (MULTIVERSE_PLAN.md; coordinates in
-   src/data/campusLayout.js, from Vibhu's top-down map): a 120 × 120 m light-green ground,
+   src/data/campusLayout.js, from Vibhu's top-down map): a 200 × 120 m light-green ground,
    deep-green lawn blocks, the tarmac road grid with curbs + markings and the Red Road strip
    (CampusRoad, which also draws the pad's driveway apron), five
-   knockable bollards, COS Market (NW) and the Skywalk (NE). The hostel room sits in its plot
+   knockable bollards, the giant SALTED RASGULLA letters (CampusTitleLetters) with the campus
+   sun's shadows around them (CampusShadows), COS Market (NW) and the Skywalk plaza with the Nava
+   Nalanda library (NE). The hostel room sits in its plot
    south of the main E–W road; a path runs from the EE 305 entrance to the golf-cart parking
    pad beside the main N–S road. Always rendered; lives inside the exterior <Physics> (App.jsx),
    which is paused while you're in the room.
@@ -31,6 +39,8 @@ const GD = GROUND.z1 - GROUND.z0
 const GC = { x: (GROUND.x0 + GROUND.x1) / 2, z: (GROUND.z0 + GROUND.z1) / 2 }
 // Hostel pod outer footprint (RoomExteriorShell skins + plinths, Entrance-Wall architrave)
 const POD = { x0: -0.075, x1: 2.825, z0: -0.1, z1: 3.63, h: 3.3 }
+// The campus shadow catcher leaves the hostel's footprint (+2 cm) alone
+const SHADOW_HOLE = { x0: POD.x0 - 0.02, x1: POD.x1 + 0.02, z0: POD.z0 - 0.02, z1: POD.z1 + 0.02 }
 const WALL_INSET = 1 // perimeter walls this far inside the ground's edge
 const WALL_H = 3
 
@@ -98,12 +108,20 @@ export default function GardenWorld() {
       <Rect x0={DOOR_X - pathW / 2} x1={DOOR_X + pathW / 2} z0={-6.1} z1={-0.1} y={Y.paving} color={PATH} />
       {/* (the driveway apron pad → main N–S road is tarmac, drawn by CampusRoad since 2026-12-28) */}
 
-      {/* Roads + Red Road strip, foliage, bollards, landmarks (traffic cones removed 2026-12-28) */}
+      {/* Roads + Red Road strip, foliage, bollards, title letters, landmarks (traffic cones
+          removed 2026-12-28) */}
       <CampusRoad />
       <CampusFoliage />
       <Bollards />
+      <CampusTitleLetters />
+      {/* Shadow-only sun + shadow catcher around the hostel plot (hole over the hostel) */}
+      <CampusShadows hole={SHADOW_HOLE} />
       <COSMarket />
+      <OpenAirTheatre />
       <Skywalk />
+      <NavaNalandaLibrary />
+      <BasketballCourt />
+      <BadmintonHall />
 
       {/* Golf-cart parking pad */}
       <group

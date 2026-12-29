@@ -52,8 +52,6 @@ export const CONTROLS = {
         ['Click a book in the cupboard', 'Open it (CHILDHOOD needs a PIN) · ← → turn pages'],
         ['Click the diary on the desk', 'Read it (← → turn pages, Esc closes)'],
         ['Click the mirror', 'Take a look (surprise selfie) · Esc steps back'],
-        ['Hover / click the letters on the cupboard', 'Wobble them / knock them off'],
-        ['R (inside)', 'Put the letters back on the cupboard'],
       ],
     },
     {
@@ -63,6 +61,7 @@ export const CONTROLS = {
         ['Click the EE 305 door', 'Swing the entrance door open / shut'],
         ['Open a door → click the doorway (or Enter)', 'Step outside the room; Esc closes the doors'],
         ['Outside: W A S D / arrows', 'Drive the campus golf cart (Space drift · Shift boost · R back to the pad)'],
+        ['Outside: drive into (or click) the giant letters', 'Knock SALTED RASGULLA flying · R stands them back up'],
         ['Outside: scroll', 'Zoom the follow camera in / out'],
         ['Outside: park on the pad → ENTER ROOM (or Enter)', 'Glide back into the room (RETURN TO ROOM works from anywhere)'],
         ['M', 'In the room: music on / off · Outside: campus map'],

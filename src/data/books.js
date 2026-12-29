@@ -1,8 +1,9 @@
 // Shelf books in the right cupboard partition, referred to by number.
-// Seen from the room, left → right: Book 1 (blue) · Book 2 (orange) · Book 3 (red)
-//   Book 1 — "CHILDHOOD" (navy, PIN-locked, childhood photos) — left
-//   Book 2 — orange "BYSHAS", blank — middle
-//   Book 3 — red "ARTS", 10 pages of art story (src/data/artsPages.js) — right
+// Seen from the room, left → right: Book 3 (coral, lying flat) · Book 1 (mint) · Book 2 (mustard) — standing
+// Pastel cloth colours sampled from Vibhu's photo of pastel paperback spines, black titles (2026-12-29)
+//   Book 1 — mint "CHILDHOOD" (PIN-locked, childhood photos) — left
+//   Book 2 — mustard "BYSHAS", blank — middle
+//   Book 3 — coral "ARTS", 10 pages of art story (src/data/artsPages.js) — lying flat, left of Book 1
 // `titleColor` defaults to cream. `pin: null` opens straight to the pages. `photos` fill the pages in order;
 // pages beyond the photos are blank. `pageCount` = total pages (keep it even). `pages` = text pages
 // (headings + copy + photo frames, BookPageContent.jsx) instead of photos; `paper` = page colours.
@@ -12,10 +13,12 @@ export const BOOKS = {
   1: {
     id: 1,
     spineTitle: 'CHILDHOOD',
-    cloth: '#4D5E8A', // 3D cover cloth
-    clothDark: '#262f45', // hinge grooves
-    clothGlow: '#0e1220', // emissive lift
-    modalCover: 'linear-gradient(145deg, #4D5E8A 0%, #34405f 100%)',
+    titleColor: '#111111', // black on the pastels
+    cloth: '#B0D0C0', // 3D cover cloth — pastel mint (was navy #4D5E8A)
+    clothDark: '#5f7d70', // hinge grooves
+    clothGlow: '#141c18', // emissive lift
+    bandColor: '#9c7650', // raised spine bands — camel, so they stand out on the pastel (2026-12-29)
+    modalCover: 'linear-gradient(145deg, #B0D0C0 0%, #8fb3a2 100%)',
     pin: '2026', // the year on the desk diary's cover
     pinHint: 'look closely at the desk', // shown in the empty PIN box
     photos: [
@@ -34,11 +37,12 @@ export const BOOKS = {
   2: {
     id: 2,
     spineTitle: 'BYSHAS',
-    titleColor: '#ffffff',
-    cloth: '#D85B0A',
-    clothDark: '#6c2e05',
-    clothGlow: '#2a1004',
-    modalCover: 'linear-gradient(145deg, #D85B0A 0%, #9a4107 100%)',
+    titleColor: '#111111',
+    cloth: '#EACB6C', // pastel mustard (was orange #D85B0A)
+    clothDark: '#8a7226',
+    clothGlow: '#211a08',
+    bandColor: '#9c7650',
+    modalCover: 'linear-gradient(145deg, #EACB6C 0%, #d4b04c 100%)',
     pin: null,
     photos: [],
     pageCount: 8,
@@ -47,16 +51,18 @@ export const BOOKS = {
   3: {
     id: 3,
     spineTitle: 'ARTS',
-    titleColor: '#ffffff',
-    cloth: '#A11A23',
-    clothDark: '#500d11',
-    clothGlow: '#240406',
-    modalCover: 'linear-gradient(145deg, #A11A23 0%, #6e1218 100%)',
+    titleColor: '#111111',
+    cloth: '#EBA78E', // pastel coral (was red #A11A23)
+    clothDark: '#9a5a44',
+    clothGlow: '#22140f',
+    bandColor: '#9c7650',
+    modalCover: 'linear-gradient(145deg, #EBA78E 0%, #d88b70 100%)',
     pin: null,
     photos: [],
     pages: ARTS_PAGES,
     paper: ['#e4ded2', '#efebe2', '#f2eee6', '#d2cbbd'], // unlined warm off-white gallery paper
     pageCount: 10,
-    zOffset: -0.038, // viewer's right (-Z)
+    zOffset: 0.17, // lies flat in the gap between the divider and Book 1 (Vibhu, 2026-12-29; stood at -0.038, right of Book 2)
+    lieFlat: true, // on its back cover, spine to the room (ShelfBook)
   },
 }

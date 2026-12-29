@@ -1,50 +1,68 @@
-/* Thapar "Skywalk" (campus map, North-East, in the box Vibhu drew between the Red Road walkway and
-   the Upper East Road) — rebuilt 2026-12-28 from his photo, replacing the coral cartoon bridge:
-   one wide red-sandstone ramp rising east to a flat plateau and the same ramp back down at the east
-   end (added the same day, with the extra land east), all solid (no piers).
-   - Paving: long sandstone planks laid across the ramp (running bond, colour varies per plank).
-   - Solid side walls clad in sandstone panels that rise 1 m above the paving as parapets, with a
-     flat stone coping on top; the south parapet dips once at the top of each ramp (like the photo).
-   - Pale marbled stone landing at each foot; on the plateau a railed stair opening, a sandstone
-     bench and three planters (two flank the east ramp top, one by the bench: the drive straight
-     across stays clear).
+/* Thapar "Skywalk" + raised plaza (campus map, North-East). Rebuilt 2026-12-29 from Vibhu's
+   drawing on the map + photos of the CSED / Nava Nalanda plaza (was one straight ramp-plateau-ramp
+   from his photo, 2026-12-28):
+   - West ramp up from beside the main road, a flat arm east into the big plaza, a north-east arm
+     running east past the old world edge and the same ramp back down at its end. Both arms taper
+     on their north side like the real one (the west arm widens toward the plaza; the plaza's north
+     edge bends and narrows the north-east arm toward the east ramp), so walls are runs between
+     any two points, not just along X.
+   - Paving: long sandstone planks (running bond, colour varies per plank).
+   - Solid walls from the ground clad in sandstone panels, rising 1 m above the paving as parapets
+     with a flat stone coping; the south parapet dips once at the top of the west ramp.
+   - Two long triangular skylights cut into the paving (like the photos), with low clad rims.
+   - Pale marbled stone landing at each ramp foot.
+   - The Nava Nalanda library stands in the plaza's south-east corner (NavaNalandaLibrary.jsx); the
+     plaza walls stop where its walls take over.
    Textures are drawn on canvases (seeded, so the same every visit) and mapped in world metres.
-   Drivable end to end: ramps ~12°, walls along both sides, open at both feet. Fixed colliders:
-   ramps (convex hulls), plateau slab, walls, railing, bench, planters.
-   Layout: src/data/campusLayout.js (SKYWALK). */
+   Drivable end to end: ramps ~12°, open at both feet. Fixed colliders: ramps (convex hulls),
+   plaza slabs, walls, skylight rims. Layout: src/data/campusLayout.js (SKYWALK, LIBRARY). */
 
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { RigidBody, CuboidCollider, ConvexHullCollider } from '@react-three/rapier'
-import { SKYWALK, Y } from '../../data/campusLayout'
+import { RigidBody, ConvexHullCollider } from '@react-three/rapier'
+import { LIBRARY, SKYWALK, Y } from '../../data/campusLayout'
 
-const { x0: XF, rampL, topL, zc: ZC, w: W, h: H, landingL } = SKYWALK
-const XT = XF + rampL // west ramp top / plateau start
-const XP = XT + topL // plateau end / east ramp top
-const XG = XP + rampL // east ramp foot
+const { h: H, rampL, landingL, westArm: WA, plaza: PZ, eastArm: EA } = SKYWALK
 const G = Y.ground
 const WALL_T = 0.32
 const PARAPET = 1.0 // parapet height above the paving
+const TOP = H + PARAPET
 const COPE = { t: 0.07, w: 0.44 } // coping slab thickness / width (overhangs the wall)
-const ZN = ZC - W / 2 // north outer face
-const ZS = ZC + W / 2 // south outer face
-const ZNI = ZN + WALL_T
-const ZSI = ZS - WALL_T
-// South parapet dips, one at the top of each ramp (mirrored)
-const NOTCHES = [
-  { x0: XT + 0.6, x1: XT + 3.8, drop: 0.45, slope: 0.45 },
-  { x0: XP - 3.8, x1: XP - 0.6, drop: 0.45, slope: 0.45 },
-]
+const XWF = WA.x0 // west ramp foot
+const XWT = WA.x0 + rampL // west ramp top
+const XET = EA.x1 // east ramp top
+const XEF = EA.x1 + rampL // east ramp foot
+// Where the library takes over from the plaza walls: its corner on the south face / the east face
+const LIB_X0 = Math.min(...LIBRARY.footprint.filter(([, z]) => z === PZ.z1).map(([x]) => x))
+const LIB_Z0 = Math.min(...LIBRARY.footprint.filter(([x]) => x === PZ.x1).map(([, z]) => z))
+// Tapered north edges (outer face z at x) and the matching inner faces (WALL_T in, measured
+// square to the slanted wall)
+const WK = (WA.z0 - WA.northFootZ) / (WA.x1 - XWF) // west arm north edge slope dz/dx
+const EK = (EA.northFootZ - PZ.z0) / (XEF - EA.taperX) // plaza / north-east arm north edge slope
+const westNorth = (x) => WA.northFootZ + (x - XWF) * WK
+const eastNorth = (x) => (x <= EA.taperX ? PZ.z0 : PZ.z0 + (x - EA.taperX) * EK)
+const westNorthIn = (x) => westNorth(x) + WALL_T * Math.hypot(1, WK)
+const eastNorthIn = (x) => (x <= EA.taperX ? PZ.z0 + WALL_T : eastNorth(x) + WALL_T * Math.hypot(1, EK))
+const SOUTH_IN = WA.z1 - WALL_T // west arm + plaza south wall, inner face
+const EAST_SOUTH_IN = EA.z1 - WALL_T // north-east arm south wall, inner face
+// South parapet dip at the top of the west ramp (like the photo)
+const NOTCH = { x0: XWT + 0.6, x1: XWT + 3.8, drop: 0.45, slope: 0.45 }
 const TILE = 8 // metres covered by one texture
-const STAIR = { x0: XT + 3, x1: XT + 7.5, z0: ZC - 3.6, z1: ZC - 1.8, h: 0.95 } // railed opening
-const BENCH = { x0: XT + 8.2, x1: XT + 10.4, z: ZC - 2.7, d: 0.5, h: 0.45 }
-const PLANTER = { s: 1.1, h: 0.55 }
-const PLANTERS = [
-  { x: XP - 1.5, z: ZNI + 1.1 },
-  { x: XP - 1.5, z: ZSI - 1.1 },
-  { x: BENCH.x1 + 1.6, z: ZNI + 1.1 },
+// Triangular skylights [x, z] (long and thin, like the photos), each with a low clad rim: base
+// 0.6 m off a tapered north wall (follows its slant), apex `depth` m south of the base line
+const skylight = (x0, x1, northIn, apexX, depth) => [
+  [x0, northIn(x0) + 0.6],
+  [x1, northIn(x1) + 0.6],
+  [apexX, northIn(apexX) + 0.6 + depth],
 ]
+const SKYLIGHTS = [
+  skylight(34.5, 45, westNorthIn, 39.5, 2.8), // west arm
+  skylight(95, 107, eastNorthIn, 100, 2.4), // north-east arm (narrower: shallower)
+]
+const RIM = { h: 0.5, t: 0.22 }
+// Campus map only (MapCapture): the ramps' paving tinted a little warmer so they read apart from
+// the flat plaza (Vibhu, 2026-12-29)
+const RAMP_MAP = { mapTint: '#ffd8a6' }
 
 // ---------------------------------------------------------------------------
 // Textures (canvas, seeded)
@@ -238,95 +256,162 @@ function box(x0, x1, y0, y1, z0, z1) {
   return worldUV(geo)
 }
 
-// Parapet top line along a side wall, west foot → up → plateau → down → east foot; the south one
-// dips at the top of each ramp
-function topProfile(south) {
-  const top = H + PARAPET
-  const pts = [[XF, G + PARAPET], [XT, top]]
-  if (south) {
-    for (const n of NOTCHES) pts.push([n.x0, top], [n.x0 + n.slope, top - n.drop], [n.x1 - n.slope, top - n.drop], [n.x1, top])
-  }
-  pts.push([XP, top], [XG, G + PARAPET])
-  return pts
+// Wall run from a to b ([x, z] on its outer face, a west of b), WALL_T thick toward `inside`
+// (+1 = the +z side, -1 = the -z side), from the ground up to a top profile [[x, y], …] (x from
+// a to b): sloped over a ramp, flat over the plaza. Built along local X, then turned onto a → b.
+function runBasis({ a, b }) {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1])
+  const X = new THREE.Vector3((b[0] - a[0]) / len, 0, (b[1] - a[1]) / len)
+  const Yv = new THREE.Vector3(0, 1, 0)
+  const Z = new THREE.Vector3().crossVectors(X, Yv) // points to +z for a west → east run
+  return { len, X, Z, m: new THREE.Matrix4().makeBasis(X, Yv, Z).setPosition(a[0], 0, a[1]) }
 }
+const alongRun = (run, len) => (x) => ((x - run.a[0]) / (run.b[0] - run.a[0])) * len
 
-// Side wall: ground up to the parapet line, WALL_T thick, from z0
-function sideWall(south, z0) {
-  const s = new THREE.Shape()
-  s.moveTo(XF, G)
-  s.lineTo(XG, G)
-  for (const [x, y] of [...topProfile(south)].reverse()) s.lineTo(x, y)
-  s.closePath()
-  const geo = new THREE.ExtrudeGeometry(s, { depth: WALL_T, bevelEnabled: false })
-  geo.translate(0, 0, z0)
+function wallGeometry(run) {
+  const { len, m } = runBasis(run)
+  const s = alongRun(run, len)
+  const p = run.profile
+  const shape = new THREE.Shape()
+  shape.moveTo(s(p[0][0]), G)
+  shape.lineTo(s(p[p.length - 1][0]), G)
+  for (const [x, y] of [...p].reverse()) shape.lineTo(s(x), y)
+  shape.closePath()
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: WALL_T, bevelEnabled: false })
+  geo.translate(0, 0, run.inside > 0 ? 0 : -WALL_T)
+  geo.applyMatrix4(m)
   return worldUV(geo)
 }
 
-// Coping strip riding the parapet line, COPE.w wide, centred on the wall
-function coping(south, zMid) {
-  const line = topProfile(south)
-  const s = new THREE.Shape()
-  s.moveTo(line[0][0], line[0][1] + COPE.t / 2)
-  for (const [x, y] of line.slice(1)) s.lineTo(x, y + COPE.t / 2)
-  for (const [x, y] of [...line].reverse()) s.lineTo(x, y - COPE.t / 2)
-  s.closePath()
-  const geo = new THREE.ExtrudeGeometry(s, { depth: COPE.w, bevelEnabled: false })
-  geo.translate(0, 0, zMid - COPE.w / 2)
+// Coping strip riding the run's profile, COPE.w wide, centred on the wall (lift = tiny y offset
+// so copings that meet at a bend never z-fight)
+function copingGeometry(run, lift = 0) {
+  const { len, m } = runBasis(run)
+  const s = alongRun(run, len)
+  const p = run.profile
+  const shape = new THREE.Shape()
+  shape.moveTo(s(p[0][0]), p[0][1] + COPE.t / 2 + lift)
+  for (const [x, y] of p.slice(1)) shape.lineTo(s(x), y + COPE.t / 2 + lift)
+  for (const [x, y] of [...p].reverse()) shape.lineTo(s(x), y - COPE.t / 2 + lift)
+  shape.closePath()
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: COPE.w, bevelEnabled: false })
+  geo.translate(0, 0, (run.inside > 0 ? WALL_T / 2 : -WALL_T / 2) - COPE.w / 2)
+  geo.applyMatrix4(m)
   return worldUV(geo)
 }
 
-// Dark metal railing round the stair opening: corner posts, top + bottom rails, close balusters
-function railingGeometry() {
-  const { x0, x1, z0, z1, h } = STAIR
-  const parts = []
-  const add = (sx, sy, sz, x, y, z) => parts.push(new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z))
-  const sides = [
-    [x0, z0, x1, z0],
-    [x1, z0, x1, z1],
-    [x1, z1, x0, z1],
-    [x0, z1, x0, z0],
-  ]
-  for (const [ax, az, bx, bz] of sides) {
-    const len = Math.hypot(bx - ax, bz - az)
-    const count = Math.round(len / 0.13)
-    for (let i = 1; i < count; i++) {
-      const t = i / count
-      add(0.022, h, 0.022, ax + (bx - ax) * t, H + h / 2, az + (bz - az) * t)
-    }
-    const alongX = Math.abs(bx - ax) > Math.abs(bz - az)
-    for (const y of [H + h, H + 0.12]) {
-      add(alongX ? len : 0.05, 0.05, alongX ? 0.05 : len, (ax + bx) / 2, y, (az + bz) / 2)
-    }
+// Collider points for a run: its profile (no parapet dip) on both faces + the two bottom corners
+function wallHull(run) {
+  const { len, X, Z } = runBasis(run)
+  const s = alongRun(run, len)
+  const prof = run.colliderProfile ?? run.profile
+  const pts = []
+  const at = (x, y, inner) => {
+    const d = s(x)
+    const off = inner ? WALL_T * run.inside : 0
+    pts.push([run.a[0] + X.x * d + Z.x * off, y, run.a[1] + X.z * d + Z.z * off])
   }
-  for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) add(0.07, h + 0.04, 0.07, x, H + (h + 0.04) / 2, z)
-  const geo = mergeGeometries(parts)
-  parts.forEach((p) => p.dispose())
+  for (const inner of [false, true]) {
+    for (const [x, y] of prof) at(x, y, inner)
+    at(prof[0][0], G, inner)
+    at(prof[prof.length - 1][0], G, inner)
+  }
+  return hull(pts)
+}
+
+// Profiles: up the west ramp then flat · flat then down the east ramp
+const upWest = (x1, notch = false) => [
+  [XWF, G + PARAPET],
+  [XWT, TOP],
+  ...(notch ? [[NOTCH.x0, TOP], [NOTCH.x0 + NOTCH.slope, TOP - NOTCH.drop], [NOTCH.x1 - NOTCH.slope, TOP - NOTCH.drop], [NOTCH.x1, TOP]] : []),
+  [x1, TOP],
+]
+const downEast = (x0) => [
+  [x0, TOP],
+  [XET, TOP],
+  [XEF, G + PARAPET],
+]
+
+// Wall runs. Corners: the north wall owns the plaza's north-west corner; the arm walls run on
+// past the plaza faces into the inside corners so no gap opens there.
+const RUNS = [
+  // West arm, north side (tapered)
+  { a: [XWF, westNorth(XWF)], b: [PZ.x0 + WALL_T, westNorth(PZ.x0 + WALL_T)], inside: 1, profile: upWest(PZ.x0 + WALL_T) },
+  // West arm + plaza, south side, to the library
+  { a: [XWF, WA.z1], b: [LIB_X0, WA.z1], inside: -1, profile: upWest(LIB_X0, true), colliderProfile: upWest(LIB_X0) },
+  // Plaza north side: straight to the bend, then slanting down the north-east arm and the east ramp
+  { a: [PZ.x0, PZ.z0], b: [EA.taperX, PZ.z0], inside: 1, profile: [[PZ.x0, TOP], [EA.taperX, TOP]] },
+  { a: [EA.taperX, PZ.z0], b: [XEF, EA.northFootZ], inside: 1, profile: downEast(EA.taperX), lift: 0.0015 },
+  // North-east arm, south side
+  { a: [PZ.x1 - WALL_T, EA.z1], b: [XEF, EA.z1], inside: -1, profile: downEast(PZ.x1 - WALL_T) },
+]
+// Walls along Z (flat top): [x0, x1, z0, z1]
+const Z_WALLS = [
+  [PZ.x0, PZ.x0 + WALL_T, PZ.z0 + WALL_T, WA.z0], // plaza west face, north of the arm
+  [PZ.x1 - WALL_T, PZ.x1, EA.z1, LIB_Z0], // plaza east face, south of the arm (to the library)
+]
+
+// Paving inside the walls, flat pieces as [x, z] quads (never overlapping); ramps start at the
+// paving layer so they never fight the ground
+const X_PW = PZ.x0 + WALL_T // west arm → plaza seam
+const X_PE = PZ.x1 - WALL_T // plaza → north-east arm seam
+const FLATS = [
+  [[XWT, westNorthIn(XWT)], [X_PW, westNorthIn(X_PW)], [X_PW, SOUTH_IN], [XWT, SOUTH_IN]], // west arm
+  [[X_PW, PZ.z0 + WALL_T], [EA.taperX, PZ.z0 + WALL_T], [EA.taperX, SOUTH_IN], [X_PW, SOUTH_IN]], // plaza, west of the bend
+  [[EA.taperX, PZ.z0 + WALL_T], [X_PE, eastNorthIn(X_PE)], [X_PE, SOUTH_IN], [EA.taperX, SOUTH_IN]], // plaza, east of the bend
+  [[X_PE, eastNorthIn(X_PE)], [XET, eastNorthIn(XET)], [XET, EAST_SOUTH_IN], [X_PE, EAST_SOUTH_IN]], // north-east arm
+]
+// Ramps: [foot x, top x, north inner z at foot, at top, south inner z]
+const RAMPS = [
+  [XWF, XWT, westNorthIn(XWF), westNorthIn(XWT), SOUTH_IN],
+  [XEF, XET, eastNorthIn(XEF), eastNorthIn(XET), EAST_SOUTH_IN],
+]
+
+// Triangle helpers (skylights): incentre + inradius, inset copy
+function incircle(tri) {
+  const [a, b, c] = tri.map(([x, z]) => new THREE.Vector2(x, z))
+  const la = b.distanceTo(c)
+  const lb = c.distanceTo(a)
+  const lc = a.distanceTo(b)
+  const p = la + lb + lc
+  const centre = new THREE.Vector2((la * a.x + lb * b.x + lc * c.x) / p, (la * a.y + lb * b.y + lc * c.y) / p)
+  const s = p / 2
+  const r = Math.sqrt(((s - la) * (s - lb) * (s - lc)) / s)
+  return { centre, r }
+}
+function insetTri(tri, d) {
+  const { centre, r } = incircle(tri)
+  const k = 1 - d / r
+  return tri.map(([x, z]) => [centre.x + (x - centre.x) * k, centre.y + (z - centre.y) * k])
+}
+// Flat shape [x, z] → horizontal geometry: Shape space (x, -z), rotateX(-π/2) → world, extruded up
+function shapeXZ(outer, hole) {
+  const s = new THREE.Shape(outer.map(([x, z]) => new THREE.Vector2(x, -z)))
+  if (hole) s.holes.push(new THREE.Path(hole.map(([x, z]) => new THREE.Vector2(x, -z))))
+  return s
+}
+function rimGeometry(tri) {
+  const geo = new THREE.ExtrudeGeometry(shapeXZ(tri, insetTri(tri, RIM.t)), { depth: RIM.h, bevelEnabled: false })
+  geo.rotateX(-Math.PI / 2)
+  geo.translate(0, H, 0)
+  return worldUV(geo)
+}
+function openingGeometry(tri) {
+  const geo = new THREE.ShapeGeometry(shapeXZ(insetTri(tri, RIM.t)))
+  geo.rotateX(-Math.PI / 2)
+  geo.translate(0, H + 0.004, 0)
   return geo
 }
 
 // ---------------------------------------------------------------------------
 
 const hull = (pts) => new Float32Array(pts.flat())
-// Convex-hull collider points (made once: a new array each render would rebuild the collider).
-// Each ramp: [foot x, top x]
-const RAMPS = [
-  [XF, XT],
-  [XG, XP],
-]
-const RAMP_HULLS = RAMPS.map(([xf, xt]) => hull([[xf, G, ZNI], [xf, G, ZSI], [xt, H, ZNI], [xt, H, ZSI], [xt, G, ZNI], [xt, G, ZSI]]))
-const WALL_SIDES = [
-  [ZN, ZNI],
-  [ZSI, ZS],
-].map(([z0, z1]) => ({
-  z0,
-  z1,
-  rampHulls: RAMPS.map(([xf, xt]) =>
-    hull([
-      [xf, G, z0], [xf, G, z1], [xf, G + PARAPET, z0], [xf, G + PARAPET, z1],
-      [xt, H + PARAPET, z0], [xt, H + PARAPET, z1], [xt, G, z0], [xt, G, z1],
-    ])
-  ),
-}))
+// Collider shapes (made once: a new array each render would rebuild the collider)
+const RAMP_HULLS = RAMPS.map(([xf, xt, nf, nt, zs]) => hull([[xf, G, nf], [xf, G, zs], [xt, H, nt], [xt, H, zs], [xt, G, nt], [xt, G, zs]]))
+const FLAT_HULLS = FLATS.map((q) => hull(q.flatMap(([x, z]) => [[x, G, z], [x, H, z]])))
+const WALL_HULLS = RUNS.map(wallHull)
+const Z_WALL_HULLS = Z_WALLS.map(([x0, x1, z0, z1]) => hull([x0, x1].flatMap((x) => [z0, z1].flatMap((z) => [[x, G, z], [x, TOP, z]]))))
+const RIM_HULLS = SKYLIGHTS.map((tri) => hull(tri.flatMap(([x, z]) => [[x, H, z], [x, H + RIM.h, z]])))
 
 export default function Skywalk() {
   const tex = useMemo(() => ({ paving: makePaving(), cladding: makeCladding(), landing: makeLanding() }), [])
@@ -336,36 +421,32 @@ export default function Skywalk() {
       cladding: new THREE.MeshStandardMaterial({ map: tex.cladding, roughness: 0.92 }),
       coping: new THREE.MeshStandardMaterial({ map: tex.cladding, color: '#f6e4df', roughness: 0.85 }),
       landing: new THREE.MeshStandardMaterial({ map: tex.landing, roughness: 0.55 }),
-      metal: new THREE.MeshStandardMaterial({ color: '#3d2b27', roughness: 0.55, metalness: 0.5 }),
-      opening: new THREE.MeshStandardMaterial({ color: '#1d1517', roughness: 1 }),
-      shrub: new THREE.MeshStandardMaterial({ color: '#3f6a34', roughness: 0.95, flatShading: true }),
+      opening: new THREE.MeshStandardMaterial({ color: '#1d1517', roughness: 0.35, metalness: 0.2 }),
     }),
     [tex]
   )
-  const geo = useMemo(
-    () => ({
-      // Paving (the ramps start at the paving layer so they never fight the ground)
-      ramp: surface([[XF, Y.paving, ZNI], [XT, H, ZNI], [XT, H, ZSI], [XF, Y.paving, ZSI]]),
-      rampEast: surface([[XP, H, ZNI], [XG, Y.paving, ZNI], [XG, Y.paving, ZSI], [XP, H, ZSI]]),
-      plateau: surface([[XT, H, ZNI], [XP, H, ZNI], [XP, H, ZSI], [XT, H, ZSI]]),
-      landing: surface([[XF - landingL, Y.paving, ZN], [XF, Y.paving, ZN], [XF, Y.paving, ZS], [XF - landingL, Y.paving, ZS]]),
-      landingEast: surface([[XG, Y.paving, ZN], [XG + landingL, Y.paving, ZN], [XG + landingL, Y.paving, ZS], [XG, Y.paving, ZS]]),
-      // Side walls + coping (no end walls: open at both feet)
-      walls: [sideWall(false, ZN), sideWall(true, ZSI)],
-      copings: [coping(false, ZN + WALL_T / 2), coping(true, ZS - WALL_T / 2)],
-      // Plateau furniture
-      opening: surface([[STAIR.x0, H + 0.004, STAIR.z0], [STAIR.x1, H + 0.004, STAIR.z0], [STAIR.x1, H + 0.004, STAIR.z1], [STAIR.x0, H + 0.004, STAIR.z1]]),
-      railing: railingGeometry(),
-      bench: box(BENCH.x0, BENCH.x1, H, H + BENCH.h, BENCH.z - BENCH.d / 2, BENCH.z + BENCH.d / 2),
-      planters: PLANTERS.map(({ x, z }) => box(x - PLANTER.s / 2, x + PLANTER.s / 2, H, H + PLANTER.h, z - PLANTER.s / 2, z + PLANTER.s / 2)),
-      shrub: new THREE.IcosahedronGeometry(0.5, 1),
-    }),
-    []
-  )
+  const geo = useMemo(() => {
+    const over = (COPE.w - WALL_T) / 2
+    return {
+      ramps: RAMPS.map(([xf, xt, nf, nt, zs]) => surface([[xf, Y.paving, nf], [xt, H, nt], [xt, H, zs], [xf, Y.paving, zs]])),
+      flats: FLATS.map((q) => surface(q.map(([x, z]) => [x, H, z]))),
+      landings: [
+        surface([[XWF - landingL, Y.paving, westNorth(XWF)], [XWF, Y.paving, westNorth(XWF)], [XWF, Y.paving, WA.z1], [XWF - landingL, Y.paving, WA.z1]]),
+        surface([[XEF, Y.paving, EA.northFootZ], [XEF + landingL, Y.paving, EA.northFootZ], [XEF + landingL, Y.paving, EA.z1], [XEF, Y.paving, EA.z1]]),
+      ],
+      walls: [...RUNS.map(wallGeometry), ...Z_WALLS.map(([x0, x1, z0, z1]) => box(x0, x1, G, TOP, z0, z1))],
+      // Along-Z copings sit 3 mm higher so they never z-fight the runs' copings at the corners
+      copings: [
+        ...RUNS.map((r) => copingGeometry(r, r.lift ?? 0)),
+        ...Z_WALLS.map(([x0, x1, z0, z1]) => box(x0 - over, x1 + over, TOP - COPE.t / 2 + 0.003, TOP + COPE.t / 2 + 0.003, z0, z1)),
+      ],
+      rims: SKYLIGHTS.map(rimGeometry),
+      openings: SKYLIGHTS.map(openingGeometry),
+    }
+  }, [])
   useEffect(
     () => () => {
-      const { walls, copings, planters, ...rest } = geo
-      ;[...walls, ...copings, ...planters, ...Object.values(rest)].forEach((g) => g.dispose())
+      Object.values(geo).flat().forEach((g) => g.dispose())
       Object.values(mats).forEach((m) => m.dispose())
       Object.values(tex).forEach((t) => t.dispose())
     },
@@ -375,58 +456,44 @@ export default function Skywalk() {
   return (
     <group>
       {/* ---- Visuals ---- */}
-      <mesh geometry={geo.landing} material={mats.landing} />
-      <mesh geometry={geo.landingEast} material={mats.landing} />
-      <mesh geometry={geo.ramp} material={mats.paving} />
-      <mesh geometry={geo.rampEast} material={mats.paving} />
-      <mesh geometry={geo.plateau} material={mats.paving} />
+      {geo.landings.map((g, i) => (
+        <mesh key={`l${i}`} geometry={g} material={mats.landing} />
+      ))}
+      {geo.ramps.map((g, i) => (
+        <mesh key={`ra${i}`} geometry={g} material={mats.paving} userData={RAMP_MAP} />
+      ))}
+      {geo.flats.map((g, i) => (
+        <mesh key={`p${i}`} geometry={g} material={mats.paving} />
+      ))}
       {geo.walls.map((g, i) => (
-        <mesh key={i} geometry={g} material={mats.cladding} />
+        <mesh key={`w${i}`} geometry={g} material={mats.cladding} />
       ))}
       {geo.copings.map((g, i) => (
-        <mesh key={i} geometry={g} material={mats.coping} />
+        <mesh key={`c${i}`} geometry={g} material={mats.coping} />
       ))}
-      <mesh geometry={geo.opening} material={mats.opening} />
-      <mesh geometry={geo.railing} material={mats.metal} />
-      <mesh geometry={geo.bench} material={mats.cladding} />
-      {geo.planters.map((g, i) => (
-        <mesh key={i} geometry={g} material={mats.cladding} />
+      {geo.rims.map((g, i) => (
+        <mesh key={`r${i}`} geometry={g} material={mats.cladding} />
       ))}
-      {PLANTERS.map(({ x, z }, i) => (
-        <mesh
-          key={i}
-          geometry={geo.shrub}
-          material={mats.shrub}
-          position={[x, H + PLANTER.h + 0.32, z]}
-          scale={[1, 0.8 + (i % 2) * 0.2, 1]}
-          rotation={[0, i * 1.3, 0]}
-        />
+      {geo.openings.map((g, i) => (
+        <mesh key={`o${i}`} geometry={g} material={mats.opening} />
       ))}
 
       {/* ---- Fixed colliders ---- */}
       <RigidBody type="fixed" colliders={false}>
-        {/* Ramp bodies + plateau slab */}
-        {RAMP_HULLS.map((pts, i) => (
-          <ConvexHullCollider key={i} args={[pts]} />
+        {/* Ramp bodies + plaza slabs (convex hulls: the tapered pieces aren't boxes) */}
+        {[...RAMP_HULLS, ...FLAT_HULLS].map((pts, i) => (
+          <ConvexHullCollider key={`s${i}`} args={[pts]} />
         ))}
-        <CuboidCollider args={[(XP - XT) / 2, (H - G) / 2, (ZSI - ZNI) / 2]} position={[(XT + XP) / 2, (H + G) / 2, ZC]} />
-        {/* Side walls: sloped parts along both ramps + straight part along the plateau */}
-        {WALL_SIDES.map(({ z0, z1, rampHulls }) => (
-          <group key={z0}>
-            {rampHulls.map((pts, i) => (
-              <ConvexHullCollider key={i} args={[pts]} />
-            ))}
-            <CuboidCollider args={[(XP - XT) / 2, (H + PARAPET - G) / 2, (z1 - z0) / 2]} position={[(XT + XP) / 2, (H + PARAPET + G) / 2, (z0 + z1) / 2]} />
-          </group>
+        {/* Walls: one hull per run (its profile, without the parapet dip) + the flat Z walls */}
+        {WALL_HULLS.map((pts, i) => (
+          <ConvexHullCollider key={`w${i}`} args={[pts]} />
         ))}
-        {/* Railed opening, bench, planters */}
-        <CuboidCollider
-          args={[(STAIR.x1 - STAIR.x0) / 2 + 0.05, STAIR.h / 2, (STAIR.z1 - STAIR.z0) / 2 + 0.05]}
-          position={[(STAIR.x0 + STAIR.x1) / 2, H + STAIR.h / 2, (STAIR.z0 + STAIR.z1) / 2]}
-        />
-        <CuboidCollider args={[(BENCH.x1 - BENCH.x0) / 2, BENCH.h / 2, BENCH.d / 2]} position={[(BENCH.x0 + BENCH.x1) / 2, H + BENCH.h / 2, BENCH.z]} />
-        {PLANTERS.map(({ x, z }, i) => (
-          <CuboidCollider key={i} args={[PLANTER.s / 2, PLANTER.h / 2, PLANTER.s / 2]} position={[x, H + PLANTER.h / 2, z]} />
+        {Z_WALL_HULLS.map((pts, i) => (
+          <ConvexHullCollider key={`z${i}`} args={[pts]} />
+        ))}
+        {/* Skylight rims (solid: the cart can't drop into the opening) */}
+        {RIM_HULLS.map((pts, i) => (
+          <ConvexHullCollider key={`sk${i}`} args={[pts]} />
         ))}
       </RigidBody>
     </group>

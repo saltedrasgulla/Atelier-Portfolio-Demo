@@ -18,7 +18,10 @@ import { GROUND, RED_STRIP, ROADS } from '../data/campusLayout'
    userData.mapHide left out), pads them 5 %, and renders one orthographic frame looking
    straight down (camera.up = (0, 0, -1) → +X right, +Z down) at the same metres-per-pixel on
    both axes, in soft even light. Tree canopies (userData.mapCanopy) that cover a road or path
-   are hidden for the shot; the rest stay. Everything is put back afterwards. */
+   are hidden for the shot; the rest stay. Map-only looks: a mesh with userData.mapTint (a
+   colour, e.g. the Skywalk ramps) is drawn with that colour multiplied into a copy of its
+   material; everything under a userData.mapSolid group (the library, which fades see-through
+   while it hides the cart) is drawn fully opaque. Everything is put back afterwards. */
 
 const OUT_PX = 2048 // long side of the image
 const PAD = 0.05 // padding, fraction of the larger side, on every edge
@@ -92,6 +95,7 @@ export default function MapCapture() {
       const prevDpr = gl.getPixelRatio()
       const prevSize = gl.getSize(new THREE.Vector2())
       const lights = []
+      const undo = [] // map-only material changes, reverted in `finally`
       try {
         world.visible = true
         world.updateMatrixWorld(true)
@@ -106,6 +110,28 @@ export default function MapCapture() {
           if (o.userData.mapCanopy && o.visible && overlapsClearArea(new THREE.Box3().setFromObject(o))) {
             hide(o)
             hiddenCanopies.push(o.parent?.position.toArray().map((n) => +n.toFixed(1)))
+          }
+        })
+        // Map-only looks: tinted copies (mapTint), fade-able buildings fully opaque (mapSolid)
+        scene.traverse((o) => {
+          if (o.isMesh && o.userData.mapTint) {
+            const orig = o.material
+            const tinted = orig.clone()
+            tinted.color.multiply(new THREE.Color(o.userData.mapTint))
+            o.material = tinted
+            undo.push(() => {
+              o.material = orig
+              tinted.dispose()
+            })
+          }
+          if (o.userData.mapSolid) {
+            o.traverse((m) => {
+              if (!m.isMesh) return
+              const { opacity, depthWrite } = m.material
+              m.material.opacity = 1
+              m.material.depthWrite = true
+              undo.push(() => Object.assign(m.material, { opacity, depthWrite }))
+            })
           }
         })
         world.updateMatrixWorld(true)
@@ -190,6 +216,7 @@ export default function MapCapture() {
         return { bounds, hiddenCanopies, measured: { min: raw.min.toArray(), max: raw.max.toArray() } }
       } finally {
         lights.forEach((l) => scene.remove(l))
+        undo.forEach((fn) => fn())
         restore.forEach(([o, v]) => (o.visible = v))
         world.visible = prevWorldVis
         scene.background = prevBg
