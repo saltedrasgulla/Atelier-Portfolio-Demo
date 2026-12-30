@@ -19,10 +19,12 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RoundedBox } from '@react-three/drei'
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { HOVER_HINTS } from '../data/dialogues'
 import { useWorldStore } from '../store/useWorldStore'
 import DoorPortal from './DoorPortal'
+import DoorHandle from './DoorHandle'
 import { useDoorRattle, rattleOffset, blockIfLocked } from './useDoorRattle'
 
 // Opening (same x as the balcony door)
@@ -53,7 +55,7 @@ const HANDLE_X = 0.8 // handle side; hinges on the Desk-Wall side (same as the b
 // replaced 6 separate rounded architrave strips + 3 frame blocks that read as gapped rectangles):
 //   Tier 2 — inner step: 26 mm wide face round the opening, 14 mm proud of the corridor wall,
 //            continuing as the jamb lining through the wall to the room-side pocket.
-//   Tier 1 — outer casing: 65 mm wide, 28 mm proud, 3 mm chamfer, legs down to the floor.
+//   Tier 1 — outer casing: 65 mm wide, 28 mm proud, legs down to the floor. Both tiers: 5 mm rounded bevel.
 // Each is ONE inverted-U ExtrudeGeometry (no corner seams). The room side sits in its 60 mm pocket
 // (wall proud on the handle side + above), so it has no wall face for a casing: there the lining's
 // room face is the frame, as before.
@@ -61,7 +63,10 @@ const TIER2_W = 0.026
 const TIER2_D = 0.014
 const TIER1_W = 0.065 // 95 mm first, trimmed to Vibhu's marked outline (2026-12-30)
 const TIER1_D = 0.028
-const TIER1_BEVEL = 0.003
+const FRAME_BEVEL = 0.005 // rounded 5-segment bevel on both tiers (was a 3 mm chamfer on Tier 1 only)
+const FRAME_BEVEL_SEGMENTS = 5
+const CASING_FILLET = 0.004 // rounds Tier 1's two outer top corners in the outline
+const TIER2_TUCK = 0.01 // Tier 2 runs this far back into the jamb lining, so its back bevel hides there
 const SEAM_COLOR = '#1b1e14' // dark backing in the leaf's reveal gap
 
 const LEAF_RADIUS = 0.006 // softened ("bevelled") leaf edges
@@ -70,11 +75,11 @@ const DOOR_OPEN_ANGLE = THREE.MathUtils.degToRad(88)
 const DOOR_SPEED = 3.5
 
 const DOOR_GREEN = '#aebc60' // Vibhu's measured door colour
-const FRAME_GREEN = '#9ba755' // ~11 % deeper than the leaf so the border frames it (was the leaf colour)
-const METAL = '#b9bcc0' // low metalness: there is no env map, high metalness renders near-black
+const FRAME_GREEN = '#a6b45c' // ~4.5 % deeper than the leaf: same paint, subtle separation (#9ba755 at ~11 % was too far)
 
-// Inverted-U outline (shape space = local x, y): outer rect minus the opening, open at the floor
-function uShape(ox0, ox1, oTop, ix0, ix1, iTop, y0) {
+// Inverted-U outline (shape space = local x, y): outer rect minus the opening, open at the floor.
+// `fillet` rounds the two outer top corners.
+function uShape(ox0, ox1, oTop, ix0, ix1, iTop, y0, fillet = 0) {
   const sh = new THREE.Shape()
   sh.moveTo(ox0, y0)
   sh.lineTo(ix0, y0)
@@ -82,10 +87,32 @@ function uShape(ox0, ox1, oTop, ix0, ix1, iTop, y0) {
   sh.lineTo(ix1, iTop)
   sh.lineTo(ix1, y0)
   sh.lineTo(ox1, y0)
-  sh.lineTo(ox1, oTop)
-  sh.lineTo(ox0, oTop)
+  if (fillet > 0) {
+    sh.lineTo(ox1, oTop - fillet)
+    sh.quadraticCurveTo(ox1, oTop, ox1 - fillet, oTop)
+    sh.lineTo(ox0 + fillet, oTop)
+    sh.quadraticCurveTo(ox0, oTop, ox0, oTop - fillet)
+  } else {
+    sh.lineTo(ox1, oTop)
+    sh.lineTo(ox0, oTop)
+  }
   sh.closePath()
   return sh
+}
+
+// Rounded-bevel extrusion with smooth shading across the bevel steps (hard 90° edges stay crisp)
+function beveledExtrude(shape, depth) {
+  const raw = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: FRAME_BEVEL,
+    bevelSize: FRAME_BEVEL,
+    bevelSegments: FRAME_BEVEL_SEGMENTS,
+    curveSegments: 8,
+  })
+  const smooth = toCreasedNormals(raw, Math.PI / 4)
+  raw.dispose()
+  return smooth
 }
 
 // A box given by its min/max corners (local coords); `radius` rounds its edges
@@ -257,23 +284,24 @@ export default function EntranceDoor({
     const t2x0 = OPEN_X0 - TIER2_W
     const t2x1 = OPEN_X1 + TIER2_W
     const t2Top = OPEN_H + TIER2_W
-    const b = TIER1_BEVEL // the bevel grows the outline by b, so the shape is drawn b inside
+    const b = FRAME_BEVEL // the bevel grows the outline by b and the depth by b each end, so shapes are drawn b inside
     const geo = {
       // fills the wall cut-out (frame outer outline) round the opening, corridor face → pocket
       lining: new THREE.ExtrudeGeometry(uShape(FX0, FX1, FRAME_TOP, OPEN_X0, OPEN_X1, OPEN_H, 0), {
         depth: thickness - recess,
         bevelEnabled: false,
       }),
-      tier2: new THREE.ExtrudeGeometry(uShape(t2x0, t2x1, t2Top, OPEN_X0, OPEN_X1, OPEN_H, 0), {
-        depth: TIER2_D,
-        bevelEnabled: false,
-      }),
-      tier1: new THREE.ExtrudeGeometry(
-        uShape(t2x0 - TIER1_W + b, t2x1 + TIER1_W - b, t2Top + TIER1_W - b, t2x0 - b, t2x1 + b, t2Top + b, b),
-        { depth: TIER1_D - b * 2, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1 }
+      // front 14 mm proud as before; the back runs TIER2_TUCK into the lining so its rounded back edge is buried
+      tier2: beveledExtrude(
+        uShape(t2x0 + b, t2x1 - b, t2Top - b, OPEN_X0 - b, OPEN_X1 + b, OPEN_H + b, b),
+        TIER2_D + TIER2_TUCK - b * 2
+      ),
+      tier1: beveledExtrude(
+        uShape(t2x0 - TIER1_W + b, t2x1 + TIER1_W - b, t2Top + TIER1_W - b, t2x0 - b, t2x1 + b, t2Top + b, b, CASING_FILLET),
+        TIER1_D - b * 2
       ),
     }
-    const mat = new THREE.MeshStandardMaterial({ color: FRAME_GREEN, roughness: 0.62, metalness: 0.04 })
+    const mat = new THREE.MeshStandardMaterial({ color: FRAME_GREEN, roughness: 0.58, metalness: 0.04 })
     const seam = new THREE.MeshStandardMaterial({ color: SEAM_COLOR, roughness: 0.9 })
     return { geo, mat, seam }
   }, [thickness, recess])
@@ -334,11 +362,17 @@ export default function EntranceDoor({
       <mesh geometry={frame.geo.lining} material={frame.mat} position={[0, 0, outside]} castShadow receiveShadow />
 
       {/* ---------- Corridor side: Tier 2 inner step + Tier 1 outer casing ---------- */}
-      <mesh geometry={frame.geo.tier2} material={frame.mat} position={[0, 0, outside - TIER2_D]} castShadow receiveShadow />
+      <mesh
+        geometry={frame.geo.tier2}
+        material={frame.mat}
+        position={[0, 0, outside - TIER2_D + FRAME_BEVEL]}
+        castShadow
+        receiveShadow
+      />
       <mesh
         geometry={frame.geo.tier1}
         material={frame.mat}
-        position={[0, 0, outside - TIER1_D + TIER1_BEVEL]}
+        position={[0, 0, outside - TIER1_D + FRAME_BEVEL]}
         castShadow
         receiveShadow
       />
@@ -385,31 +419,9 @@ export default function EntranceDoor({
           <meshStandardMaterial color={DOOR_GREEN} roughness={0.55} />
         </RoundedBox>
 
-        {/* Lever handles + backplates on both faces, ~1 m up; levers point to the hinge side */}
-        {[1, -1].map((side) => {
-          const face = side === 1 ? 0 : -DOOR_T // room face / corridor face
-          return (
-            <group key={side}>
-              <mesh position={[hx(HANDLE_X), 0.98, face + side * 0.003]}>
-                <boxGeometry args={[0.035, 0.178, 0.006]} /> {/* 7 inch backplate */}
-                <meshStandardMaterial color={METAL} roughness={0.35} metalness={0.25} />
-              </mesh>
-              <mesh position={[hx(HANDLE_X) - 0.05, 1.04, face + side * 0.045]}>
-                <boxGeometry args={[0.12, 0.016, 0.016]} />
-                <meshStandardMaterial color={METAL} roughness={0.35} metalness={0.25} />
-              </mesh>
-              <mesh position={[hx(HANDLE_X), 1.04, face + side * 0.025]}>
-                <boxGeometry args={[0.016, 0.016, 0.04]} />
-                <meshStandardMaterial color={METAL} roughness={0.35} metalness={0.25} />
-              </mesh>
-              {/* key cylinder */}
-              <mesh position={[hx(HANDLE_X), 0.93, face + side * 0.008]} rotation={[Math.PI / 2, 0, 0]}>
-                <cylinderGeometry args={[0.009, 0.009, 0.006, 16]} />
-                <meshStandardMaterial color="#c9b98a" roughness={0.35} metalness={0.25} />
-              </mesh>
-            </group>
-          )
-        })}
+        {/* Handle sets on both faces (DoorHandle.jsx): compact plate, short lever towards the hinge, keyhole */}
+        <DoorHandle x={hx(HANDLE_X)} faceZ={0} side={1} />
+        <DoorHandle x={hx(HANDLE_X)} faceZ={-DOOR_T} side={-1} />
 
         {/* "EE 305" number plate (corridor side) */}
         <mesh position={[hx(OPEN_CX), 1.76, -DOOR_T - 0.002]}>
