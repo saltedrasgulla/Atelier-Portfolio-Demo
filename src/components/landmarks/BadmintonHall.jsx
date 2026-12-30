@@ -1,20 +1,20 @@
 /* Badminton hall (2026-12-29, Vibhu plays; from a 3D model screenshot of the shed + a photo of the
    real court inside), north end of the campus where he drew it on the map.
    - Shed: white walls with a row of framed windows, light grey gable roof with a blue ridge cap,
-     blue entrance canopy on two posts, blue BADMINTON HALL board, shrubs along the front, a lamp
-     post by the concrete path that runs south to the Upper East Road.
+     blue entrance canopy on two posts, blue BADMINTON HALL board. (The shrubs along the front, the
+     lamp post and the concrete path south to the Upper East Road were removed 2026-12-31, Vibhu.)
    - Inside: blue floor, green court mat with a real-size court (13.4 × 6.1 m) in white lines, net
      on two posts; teal back wall with photo boards and a trophy shelf (like the photo).
    - The cart drives in through the door. Whenever the shed hides the cart from the follow camera
      (or the cart is inside), the walls, roof and canopy fade see-through (as the library does;
      shell materials are always `transparent` so fading never swaps shader programs).
-   Fixed colliders on the walls, canopy posts, lamp and net. Layout: BADMINTON in campusLayout.js. */
+   Fixed colliders on the walls, canopy posts and net. Layout: BADMINTON in campusLayout.js. */
 
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { Text } from '@react-three/drei'
-import { RigidBody, CuboidCollider, CylinderCollider } from '@react-three/rapier'
+import { RigidBody, CuboidCollider } from '@react-three/rapier'
 import { BADMINTON as H, Y } from '../../data/campusLayout'
 import { useWorldStore, cartTelemetry } from '../../store/useWorldStore'
 
@@ -30,8 +30,6 @@ const COURT = { l: 13.4, w: 6.1 } // along x, along z
 const MAT = { l: 15.4, w: 8.1 } // green mat round it
 const NET = { top: 1.55, h: 0.76 }
 const CANOPY = { x0: H.door.x - 2.5, x1: H.door.x + 2.5, z1: H.z1 + 1.5, y: 3.45 }
-const PATH = { x0: H.door.x - H.path.w / 2, x1: H.door.x + H.path.w / 2, z0: H.z1 - T - 0.05, z1: H.path.z1 }
-const LAMP = { x: PATH.x1 + 0.9, z: H.z1 + 2.3, h: 3.2 }
 // [x0, x1, y0, y1, z0, z1]
 const WALLS = [
   [H.x0, H.x1, 0, H.wallH, H.z0, H.z0 + T], // north
@@ -51,13 +49,6 @@ const WINDOWS = [
     { x: H.x1 + 0.03, z, ry: Math.PI / 2 },
   ]),
 ]
-// Shrubs along the front, either side of the canopy
-const SHRUB_X = [
-  ...Array.from({ length: 10 }, (_, i) => H.x0 + 0.8 + i * 1.3).filter((x) => x < CANOPY.x0 - 0.3),
-  ...Array.from({ length: 10 }, (_, i) => CANOPY.x1 + 0.7 + i * 1.3).filter((x) => x < H.x1 - 0.5),
-]
-const SHRUBS = SHRUB_X.map((x, i) => [x, H.z1 + 0.55, 0.3 + (i % 3) * 0.06])
-
 // See-through fade: the shed's box grown by `margin`, a point `lift` above the cart
 const FADE = { opacity: 0.14, margin: 1.0, lift: 1.0, rate: 6 }
 const BOX = {
@@ -203,9 +194,6 @@ export default function BadmintonHall() {
       board: std({ map: tex.board, roughness: 0.7 }),
       shelf: std({ color: '#f1efe9' }),
       gold: std({ color: '#e8b83a', metalness: 0.2, roughness: 0.35, emissive: '#3a2a05' }), // low metalness: no env map to reflect
-      path: std({ color: '#d3d1cb' }),
-      shrub: std({ color: '#2f6b35', flatShading: true }),
-      lamp: new THREE.MeshStandardMaterial({ color: '#fff7df', emissive: '#ffe8b0', emissiveIntensity: 1.2 }),
       white: std({ color: '#f4f3ee' }),
     }
   }, [tex])
@@ -320,23 +308,8 @@ export default function BadmintonHall() {
         </Suspense>
       </group>
 
-      {/* ---- Outside: path to the Upper East Road, shrubs, lamp post ---- */}
-      <mesh material={mats.path} rotation={[-Math.PI / 2, 0, 0]} position={[H.door.x, Y.paving, (PATH.z0 + PATH.z1) / 2]}>
-        <planeGeometry args={[PATH.x1 - PATH.x0, PATH.z1 - PATH.z0]} />
-      </mesh>
-      {SHRUBS.map(([x, z, r], i) => (
-        <mesh key={i} position={[x, r * 0.8, z]} rotation={[0, i, 0]} material={mats.shrub}>
-          <icosahedronGeometry args={[r, 0]} />
-        </mesh>
-      ))}
-      <mesh position={[LAMP.x, LAMP.h / 2, LAMP.z]} material={mats.post}>
-        <cylinderGeometry args={[0.05, 0.07, LAMP.h, 8]} />
-      </mesh>
-      <mesh position={[LAMP.x, LAMP.h + 0.15, LAMP.z]} material={mats.lamp}>
-        <sphereGeometry args={[0.18, 14, 10]} />
-      </mesh>
 
-      {/* ---- Fixed colliders: walls, canopy posts, lamp, net ---- */}
+      {/* ---- Fixed colliders: walls, canopy posts, net ---- */}
       <RigidBody type="fixed" colliders={false}>
         {WALLS.map(([x0, x1, y0, y1, z0, z1], i) => (
           <CuboidCollider key={i} args={[(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2]} position={[(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]} />
@@ -344,7 +317,6 @@ export default function BadmintonHall() {
         {[CANOPY.x0 + 0.2, CANOPY.x1 - 0.2].map((x) => (
           <CuboidCollider key={`p${x}`} args={[0.1, CANOPY.y / 2, 0.1]} position={[x, CANOPY.y / 2, CANOPY.z1 - 0.2]} />
         ))}
-        <CylinderCollider args={[LAMP.h / 2, 0.1]} position={[LAMP.x, LAMP.h / 2, LAMP.z]} />
         <CuboidCollider args={[0.06, NET.top / 2, COURT.w / 2 + 0.08]} position={[CX, NET.top / 2, CZ]} />
       </RigidBody>
     </group>

@@ -1,89 +1,16 @@
-import { useEffect, useMemo, useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo } from 'react'
 import { RigidBody, CylinderCollider } from '@react-three/rapier'
 import * as THREE from 'three'
-import { BADMINTON, BASKETBALL, COS, CURB_W, LAWNS, PARKING_PAD_POS, RED_STRIP, ROADS, SKYWALK, Y } from '../data/campusLayout'
-import { useWorldStore } from '../store/useWorldStore'
+import { Y } from '../data/campusLayout'
 
 /* Low-poly campus foliage & streetlamps (Phase 3):
-   - One InstancedMesh (1800 grass tufts = 1 draw call) scattered only on the green LAWNS,
-     excluding roads, COS plaza, Skywalk, and the hostel pad; GPU vertex wind sway pauses
-     while IN_ROOM.
+   - The swaying grass tufts (one InstancedMesh, 3200 tufts with GPU wind sway on the lawns) were
+     removed 2026-12-31 (Vibhu: better grass later). Bring them back from git history (`git log -S
+     makeGrassTuftGeo`).
    - 12 stylized low-poly campus canopy trees (outer lawn edges, round the OAT stage + the courts), each with a
      thin fixed Rapier trunk collider. (No coconut palms: the 5 lining the Red Road were removed
      2026-12-28, the last one behind COS Market 2026-12-29.)
    - 5 minimal streetlamps along the main crossroads & COS plaza edge (warm emissive bulbs). */
-
-const GRASS_COUNT = 3200 // 1800 until the ground grew east to x 145, 2800 until it grew north to z -98 (2026-12-29): same density
-const GRASS_COLORS = ['#22b855', '#29c95f', '#1fa34c', '#35d167']
-
-// Deterministic PRNG (mulberry32) so grass placement never changes between renders
-function makeRng(seed) {
-  let a = seed >>> 0
-  return () => {
-    a |= 0
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-// Skywalk footprint: west arm + its landing, the plaza, the north-east arm + east ramp + landing
-const SKYWALK_AREAS = [
-  { ...SKYWALK.westArm, x0: SKYWALK.westArm.x0 - SKYWALK.landingL },
-  SKYWALK.plaza,
-  { ...SKYWALK.eastArm, x1: SKYWALK.eastArm.x1 + SKYWALK.rampL + SKYWALK.landingL },
-]
-
-// Sports courts: basketball fence + gate apron, badminton hall + canopy + its path south
-const COURT_AREAS = [
-  { x0: ROADS.mainNS.x1, x1: BASKETBALL.x1, z0: BASKETBALL.z0, z1: BASKETBALL.z1 },
-  { x0: BADMINTON.x0, x1: BADMINTON.x1, z0: BADMINTON.z0, z1: BADMINTON.z1 + 2.5 },
-  { x0: BADMINTON.door.x - BADMINTON.path.w / 2, x1: BADMINTON.door.x + BADMINTON.path.w / 2, z0: BADMINTON.z1, z1: BADMINTON.path.z1 },
-]
-
-function isExcluded(x, z) {
-  const pad = CURB_W + 0.35
-  for (const r of Object.values(ROADS)) {
-    if (x >= r.x0 - pad && x <= r.x1 + pad && z >= r.z0 - pad && z <= r.z1 + pad) return true
-  }
-  if (x >= RED_STRIP.x0 - 0.5 && x <= RED_STRIP.redRoad.x1 && z >= RED_STRIP.walkway.z0 - 0.5 && z <= RED_STRIP.redRoad.z1 + 0.5) {
-    return true
-  }
-  if (Math.hypot(x - COS.centre.x, z - COS.centre.z) <= COS.plazaR + 1.0) return true
-  if (COURT_AREAS.some((r) => x >= r.x0 - 0.6 && x <= r.x1 + 0.6 && z >= r.z0 - 0.6 && z <= r.z1 + 0.6)) return true
-  if (SKYWALK_AREAS.some((r) => x >= r.x0 - 0.5 && x <= r.x1 + 0.5 && z >= r.z0 - 0.5 && z <= r.z1 + 0.5)) return true
-  if (Math.abs(x - PARKING_PAD_POS.x) <= PARKING_PAD_POS.size && Math.abs(z - PARKING_PAD_POS.z) <= PARKING_PAD_POS.size) {
-    return true
-  }
-  return false
-}
-
-// Single low-poly 3-blade grass tuft geometry (3 double-sided triangles)
-function makeGrassTuftGeo() {
-  const positions = []
-  const blades = [
-    { angle: 0, h: 0.24, w: 0.045, lean: 0.05 },
-    { angle: (Math.PI * 2) / 3, h: 0.2, w: 0.04, lean: 0.06 },
-    { angle: (Math.PI * 4) / 3, h: 0.27, w: 0.045, lean: 0.04 },
-  ]
-  for (const b of blades) {
-    const c = Math.cos(b.angle)
-    const s = Math.sin(b.angle)
-    const lx = -b.w * c
-    const lz = -b.w * s
-    const rx = b.w * c
-    const rz = b.w * s
-    const tx = -b.lean * s
-    const tz = b.lean * c
-    positions.push(lx, 0, lz, rx, 0, rz, tx, b.h, tz)
-  }
-  const geo = new THREE.BufferGeometry()
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-  geo.computeVertexNormals()
-  return geo
-}
 
 // 12 campus trees: [x, z, scale, yaw]
 const TREES = [
@@ -115,36 +42,7 @@ const STREETLAMPS = [
 ]
 
 export default function CampusFoliage() {
-  const grassRef = useRef(null)
-  const windShaderRef = useRef(null)
-
   const assets = useMemo(() => {
-    const grassGeo = makeGrassTuftGeo()
-    const grassMat = new THREE.MeshStandardMaterial({
-      color: '#ffffff',
-      roughness: 0.95,
-      side: THREE.DoubleSide,
-    })
-    grassMat.customProgramCacheKey = () => 'campus-grass-wind'
-    grassMat.onBeforeCompile = (shader) => {
-      shader.uniforms.uWindTime = { value: 0 }
-      windShaderRef.current = shader
-      shader.vertexShader = `uniform float uWindTime;\n${shader.vertexShader}`
-      shader.vertexShader = shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-        float h = max(0.0, position.y);
-        vec3 instPos = vec3(0.0);
-        #ifdef USE_INSTANCING
-          instPos = instanceMatrix[3].xyz;
-        #endif
-        float phase = instPos.x * 0.22 + instPos.z * 0.19;
-        float sway = sin(uWindTime * 1.9 + phase) * 0.12 + sin(uWindTime * 3.3 + phase * 1.7) * 0.04;
-        transformed.x += sway * h * 2.1;
-        transformed.z += sway * 0.55 * h * 2.1;`
-      )
-    }
-
     // Shared tree & streetlamp geometries / materials
     const shared = {
       campusTrunkGeo: new THREE.CylinderGeometry(0.17, 0.27, 2.5, 7),
@@ -167,78 +65,20 @@ export default function CampusFoliage() {
       }),
     }
 
-    return { grassGeo, grassMat, shared }
-  }, [])
-
-  // Populate grass tuft transforms + subtle shade variations once
-  useEffect(() => {
-    const mesh = grassRef.current
-    if (!mesh) return
-    const rng = makeRng(20261215)
-    const areas = LAWNS.map((l) => Math.max(1, (l.x1 - l.x0) * (l.z1 - l.z0)))
-    const totalArea = areas.reduce((a, b) => a + b, 0)
-    const dummy = new THREE.Object3D()
-    const color = new THREE.Color()
-
-    let placed = 0
-    let attempts = 0
-    while (placed < GRASS_COUNT && attempts < GRASS_COUNT * 8) {
-      attempts++
-      let pick = rng() * totalArea
-      let lawn = LAWNS[0]
-      for (let i = 0; i < LAWNS.length; i++) {
-        if (pick <= areas[i]) {
-          lawn = LAWNS[i]
-          break
-        }
-        pick -= areas[i]
-      }
-      const x = lawn.x0 + 0.6 + rng() * Math.max(0.1, lawn.x1 - lawn.x0 - 1.2)
-      const z = lawn.z0 + 0.6 + rng() * Math.max(0.1, lawn.z1 - lawn.z0 - 1.2)
-      if (isExcluded(x, z)) continue
-
-      dummy.position.set(x, Y.lawn, z)
-      dummy.rotation.set(0, rng() * Math.PI * 2, 0)
-      const s = 0.8 + rng() * 0.65
-      dummy.scale.set(s, s * (0.85 + rng() * 0.45), s)
-      dummy.updateMatrix()
-      mesh.setMatrixAt(placed, dummy.matrix)
-
-      color.set(GRASS_COLORS[Math.floor(rng() * GRASS_COLORS.length)])
-      mesh.setColorAt(placed, color)
-      placed++
-    }
-    mesh.count = placed
-    mesh.instanceMatrix.needsUpdate = true
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    return { shared }
   }, [])
 
   useEffect(
     () => () => {
-      assets.grassGeo.dispose()
-      assets.grassMat.dispose()
       Object.values(assets.shared).forEach((item) => item.dispose())
     },
     [assets]
   )
 
-  useFrame((_, dt) => {
-    if (useWorldStore.getState().worldMode === 'IN_ROOM') return
-    const u = windShaderRef.current?.uniforms?.uWindTime
-    if (u) u.value += Math.min(dt, 0.05)
-  })
-
   const { shared } = assets
 
   return (
     <group>
-      {/* ---- 1-draw-call instanced grass tufts with GPU wind sway ---- */}
-      <instancedMesh
-        ref={grassRef}
-        args={[assets.grassGeo, assets.grassMat, GRASS_COUNT]}
-        frustumCulled={false}
-      />
-
       {/* ---- Stylized low-poly campus trees ---- */}
       {TREES.map(([x, z, scale, yaw], idx) => (
         <group key={idx} position={[x, Y.ground, z]} rotation={[0, yaw, 0]} scale={scale}>

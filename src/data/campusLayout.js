@@ -71,7 +71,7 @@ export const CURB_W = 0.25
 // edges (fence / walls). Basketball: a full court layout at ~0.8 scale (12 × 22 m vs FIBA 15 × 28)
 // — his box leaves 15 m between the road and the hall; long axis N–S, gate on the road side.
 // Badminton: an 18 × 10 m hall (his box is almost exactly that) around one real-size court
-// (13.4 × 6.1 m), long axis E–W, door facing south with a path down to the Upper East Road.
+// (13.4 × 6.1 m), long axis E–W, door facing south (its path down to the Upper East Road went 2026-12-31).
 export const BASKETBALL = { x0: 15.5, x1: 30.5, z0: -92.3, z1: -66.9, court: { w: 12, l: 22 }, gateZ: -79.6, gateW: 4 }
 export const BADMINTON = {
   x0: 32.5,
@@ -81,7 +81,16 @@ export const BADMINTON = {
   wallH: 6,
   ridgeH: 8.5,
   door: { x: 37.6, w: 3.4, h: 3.2 }, // west half: the net runs N–S through the middle
-  path: { w: 2.5, z1: -39 }, // down to the Upper East Road's north edge
+}
+// Calm sage grass round the basketball court (2026-12-31): from the main road's curb to just short
+// of the badminton hall, 3 m past the fence north + south; the N / E / S edges fade into the lawn
+// over `feather` m. Colour: TIET_COURT_PALETTE.fenceGrass in BasketballCourt.jsx.
+export const BASKETBALL_GRASS = {
+  x0: ROADS.mainNS.x1 + CURB_W,
+  x1: BADMINTON.x0 - 0.2,
+  z0: BASKETBALL.z0 - 3,
+  z1: BASKETBALL.z1 + 3,
+  feather: 2,
 }
 
 // East arm past the bollards: Red Road (south) · soil planter bed (the "verge") · cream walkway
