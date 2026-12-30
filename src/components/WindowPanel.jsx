@@ -4,7 +4,6 @@ import { useWorldStore } from '../store/useWorldStore'
 import DoorPortal from './DoorPortal'
 import { useDoorRattle, rattleOffset, blockIfLocked } from './useDoorRattle'
 import * as THREE from 'three'
-import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { HOVER_HINTS } from '../data/dialogues'
 
@@ -84,35 +83,11 @@ function DoorHandle({ position, side = 1, onToggle }) {
   )
 }
 
-RectAreaLightUniformsLib.init() // needed once for <rectAreaLight> on standard materials
-
 // Clear, faintly blue glass (plain transparency — no transmission pass, it's much cheaper)
 const GLASS = { color: '#d6ecf7', opacity: 0.16 }
 
-// Daylight from outside: a soft window-shaped glow into the room + a sun patch on the floor.
-// (Renderer shadows are off, so the sun is a narrow spot aimed through the window.)
-function WindowDaylight() {
-  return (
-    <>
-      {/* RectAreaLight emits toward its -Z; turned π to shine into the room (+Z) */}
-      <rectAreaLight position={[1.822, 1.65, 0.02]} rotation={[0, Math.PI, 0]} width={1.35} height={1.6} intensity={2.2} color="#e6f2ff" />
-      {/* Sun: sits just outside the glass (same high-sun direction as before) so its cone only
-          passes through the window — no bright halo on the outer wall */}
-      <spotLight
-        position={[1.91, 1.83, -0.2]}
-        angle={0.44}
-        penumbra={0.7}
-        intensity={8}
-        decay={2}
-        color="#fff0d4"
-        onUpdate={(self) => {
-          self.target.position.set(1.65, 0, 1.5)
-          self.target.updateMatrixWorld()
-        }}
-      />
-    </>
-  )
-}
+// (The fake daylight — window-shaped RectAreaLight + a sun spot outside the glass — was removed
+// 2026-12-30: the room sits in a black void, and the sun spot left a round highlight on the glass.)
 
 // Frame bar from x0..x1, y0..y1, spanning the wall depth (z -0.08 → +0.02 like the door frame)
 function Bar({ x0, x1, y0, y1, color }) {
@@ -155,6 +130,7 @@ export default function WindowPanel() {
 
   const glassMat = useMemo(
     () =>
+      // Glossy on purpose: the desk / room lights glint in it (Vibhu likes that)
       new THREE.MeshStandardMaterial({
         color: GLASS.color,
         transparent: true,
@@ -279,8 +255,6 @@ export default function WindowPanel() {
           <planeGeometry args={[0.39, 0.998]} />
         </mesh>
       </group>
-
-      <WindowDaylight />
     </group>
   )
 }

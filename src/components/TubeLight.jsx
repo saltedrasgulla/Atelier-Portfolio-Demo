@@ -1,12 +1,15 @@
 /* Main room light: 1 m LED tube batten on the wall opposite the desk (x = 2.67), above the bed,
    45 cm below the ceiling (Vibhu). Cool white, with the soft glow it throws on the wall around
    it (photo). Switched by the left rocker of MainSwitchBox (isMainLightOn).
-   Light = a thin RectAreaLight facing into the room + a little extra ambient while on
-   (the room's base ambient in App.jsx is the "light off" level). */
+   Light = a thin RectAreaLight facing into the room for the local glow; the room-wide brightness
+   comes from App.jsx's RoomLighting, which follows the same switch (ambient 0.3 off / 0.8 on). */
 
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
 import { useElectricalStore } from '../store/useElectricalStore'
+
+RectAreaLightUniformsLib.init() // needed once for <rectAreaLight> on standard materials (moved from WindowPanel 2026-12-30)
 
 const LENGTH = 1.0
 const Y = 2.9 - 0.45 // 45 cm below the 2.90 m ceiling
@@ -65,9 +68,9 @@ export default function TubeLight() {
         <planeGeometry args={[LENGTH * 1.7, 0.6]} />
         <meshBasicMaterial map={glowTex} color={COOL_WHITE} transparent opacity={0.8} depthWrite={false} toneMapped={false} />
       </mesh>
-      {/* RectAreaLight emits toward its -Z: turned π to shine into the room, tipped down a bit */}
-      <rectAreaLight position={[0, -0.02, 0.04]} rotation={[0.35, Math.PI, 0]} width={LENGTH} height={0.08} intensity={on ? 18 : 0} color={COOL_WHITE} />
-      <ambientLight intensity={on ? 0.15 : 0} color={COOL_WHITE} />
+      {/* RectAreaLight emits toward its -Z: turned π to shine into the room, tipped down a bit.
+          Gentle local glow only (2026-12-30: briefly 0.16 m @ 40, which over-lit the desk wall) */}
+      <rectAreaLight position={[0, -0.02, 0.04]} rotation={[0.35, Math.PI, 0]} width={LENGTH} height={0.1} intensity={on ? 20 : 0} color={COOL_WHITE} />
     </group>
   )
 }

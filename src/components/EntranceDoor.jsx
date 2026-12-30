@@ -6,7 +6,8 @@
      frame top 1918 mm). The 40 mm leaf + its pressed-steel frame are set 60 mm back from
      the room face. The wall on the handle side and above the door stands proud of it; the
      narrow strip between the door and the Desk Wall is recessed to the frame (photo 3).
-   - Corridor side: stepped green architrave + black "EE 305" number plate.
+   - Corridor side: clean 2-tier stepped casing (2026-12-30: one seamless wide outer casing +
+     a recessed inner step, both single inverted-U extrusions) + black "EE 305" number plate.
    - Room side: thin green frame, 3 hinges, dark-wood "No Muggles" sign hanging on metal chains.
 
    Everything is built in "local" coords where the room face of the wall is z = 0 and the
@@ -48,23 +49,44 @@ const LEAF_INSET = 0.005
 
 const HANDLE_X = 0.8 // handle side; hinges on the Desk-Wall side (same as the balcony door)
 
-// Corridor-side architrave (stepped, like photo 1). Total visible border from the door
-// opening to the outer edge = 9 cm (Vibhu's measurement) = 4 cm frame + 5 cm architrave.
-const ARCH_W = 0.05
-const ARCH_STEP_W = 0.025
-const ARCH_T = 0.012
+// Corridor-side 2-tier stepped border (2026-12-30, Vibhu's reference of a bold stepped door casing;
+// replaced 6 separate rounded architrave strips + 3 frame blocks that read as gapped rectangles):
+//   Tier 2 — inner step: 26 mm wide face round the opening, 14 mm proud of the corridor wall,
+//            continuing as the jamb lining through the wall to the room-side pocket.
+//   Tier 1 — outer casing: 65 mm wide, 28 mm proud, 3 mm chamfer, legs down to the floor.
+// Each is ONE inverted-U ExtrudeGeometry (no corner seams). The room side sits in its 60 mm pocket
+// (wall proud on the handle side + above), so it has no wall face for a casing: there the lining's
+// room face is the frame, as before.
+const TIER2_W = 0.026
+const TIER2_D = 0.014
+const TIER1_W = 0.065 // 95 mm first, trimmed to Vibhu's marked outline (2026-12-30)
+const TIER1_D = 0.028
+const TIER1_BEVEL = 0.003
+const SEAM_COLOR = '#1b1e14' // dark backing in the leaf's reveal gap
 
-// Softened ("bevelled") edges on the trim, frame and leaf
-const TRIM_RADIUS = 0.004
-const FRAME_RADIUS = 0.006
-const LEAF_RADIUS = 0.006
+const LEAF_RADIUS = 0.006 // softened ("bevelled") leaf edges
 
 const DOOR_OPEN_ANGLE = THREE.MathUtils.degToRad(88)
 const DOOR_SPEED = 3.5
 
 const DOOR_GREEN = '#aebc60' // Vibhu's measured door colour
-const FRAME_GREEN = '#aebc60' // frame + architrave painted the same
+const FRAME_GREEN = '#9ba755' // ~11 % deeper than the leaf so the border frames it (was the leaf colour)
 const METAL = '#b9bcc0' // low metalness: there is no env map, high metalness renders near-black
+
+// Inverted-U outline (shape space = local x, y): outer rect minus the opening, open at the floor
+function uShape(ox0, ox1, oTop, ix0, ix1, iTop, y0) {
+  const sh = new THREE.Shape()
+  sh.moveTo(ox0, y0)
+  sh.lineTo(ix0, y0)
+  sh.lineTo(ix0, iTop)
+  sh.lineTo(ix1, iTop)
+  sh.lineTo(ix1, y0)
+  sh.lineTo(ox1, y0)
+  sh.lineTo(ox1, oTop)
+  sh.lineTo(ox0, oTop)
+  sh.closePath()
+  return sh
+}
 
 // A box given by its min/max corners (local coords); `radius` rounds its edges
 function Block({ x0, x1, y0, y1, z0, z1, color, roughness = 0.7, radius = 0, ...rest }) {
@@ -230,6 +252,40 @@ export default function EntranceDoor({
   const chainMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#9a9ea3', roughness: 0.35, metalness: 0.4 }), [])
   useEffect(() => () => plateTex.dispose(), [plateTex])
 
+  // Frame: jamb lining + corridor 2-tier border, each one seamless extrusion along local +z
+  const frame = useMemo(() => {
+    const t2x0 = OPEN_X0 - TIER2_W
+    const t2x1 = OPEN_X1 + TIER2_W
+    const t2Top = OPEN_H + TIER2_W
+    const b = TIER1_BEVEL // the bevel grows the outline by b, so the shape is drawn b inside
+    const geo = {
+      // fills the wall cut-out (frame outer outline) round the opening, corridor face → pocket
+      lining: new THREE.ExtrudeGeometry(uShape(FX0, FX1, FRAME_TOP, OPEN_X0, OPEN_X1, OPEN_H, 0), {
+        depth: thickness - recess,
+        bevelEnabled: false,
+      }),
+      tier2: new THREE.ExtrudeGeometry(uShape(t2x0, t2x1, t2Top, OPEN_X0, OPEN_X1, OPEN_H, 0), {
+        depth: TIER2_D,
+        bevelEnabled: false,
+      }),
+      tier1: new THREE.ExtrudeGeometry(
+        uShape(t2x0 - TIER1_W + b, t2x1 + TIER1_W - b, t2Top + TIER1_W - b, t2x0 - b, t2x1 + b, t2Top + b, b),
+        { depth: TIER1_D - b * 2, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1 }
+      ),
+    }
+    const mat = new THREE.MeshStandardMaterial({ color: FRAME_GREEN, roughness: 0.62, metalness: 0.04 })
+    const seam = new THREE.MeshStandardMaterial({ color: SEAM_COLOR, roughness: 0.9 })
+    return { geo, mat, seam }
+  }, [thickness, recess])
+  useEffect(
+    () => () => {
+      Object.values(frame.geo).forEach((g) => g.dispose())
+      frame.mat.dispose()
+      frame.seam.dispose()
+    },
+    [frame]
+  )
+
   // Negative Y rotation swings toward local +z = into the room (same as the balcony door)
   useFrame((_, delta) => {
     const hinge = hingeRef.current
@@ -274,21 +330,29 @@ export default function EntranceDoor({
         <meshStandardMaterial color={floorColor} roughness={0.4} side={THREE.DoubleSide} />
       </mesh>
 
-      {/* ---------- Frame (pressed steel, lines the opening behind the recess) ---------- */}
-      <Block x0={FX0} x1={OPEN_X0} y0={0} y1={FRAME_TOP} z0={outside} z1={-R} color={FRAME_GREEN} roughness={0.6} radius={FRAME_RADIUS} castShadow receiveShadow />
-      <Block x0={OPEN_X1} x1={FX1} y0={0} y1={FRAME_TOP} z0={outside} z1={-R} color={FRAME_GREEN} roughness={0.6} radius={FRAME_RADIUS} castShadow receiveShadow />
-      <Block x0={OPEN_X0} x1={OPEN_X1} y0={OPEN_H} y1={FRAME_TOP} z0={outside} z1={-R} color={FRAME_GREEN} roughness={0.6} radius={FRAME_RADIUS} castShadow receiveShadow />
+      {/* ---------- Frame: jamb lining (its room face = the frame seen in the pocket) ---------- */}
+      <mesh geometry={frame.geo.lining} material={frame.mat} position={[0, 0, outside]} castShadow receiveShadow />
 
-      {/* ---------- Corridor-side stepped architrave ---------- */}
+      {/* ---------- Corridor side: Tier 2 inner step + Tier 1 outer casing ---------- */}
+      <mesh geometry={frame.geo.tier2} material={frame.mat} position={[0, 0, outside - TIER2_D]} castShadow receiveShadow />
+      <mesh
+        geometry={frame.geo.tier1}
+        material={frame.mat}
+        position={[0, 0, outside - TIER1_D + TIER1_BEVEL]}
+        castShadow
+        receiveShadow
+      />
+
+      {/* Dark backing deep in the leaf's 3 mm reveal (just room-side of the closed leaf), so no
+          light or void shows through the crack */}
       {[
-        { w: ARCH_W, z0: outside - ARCH_T, z1: outside },
-        { w: ARCH_STEP_W, z0: outside - ARCH_T * 2, z1: outside - ARCH_T },
-      ].map(({ w, z0, z1 }) => (
-        <group key={w}>
-          <Block x0={FX0 - w} x1={FX0} y0={0} y1={FRAME_TOP} z0={z0} z1={z1} color={FRAME_GREEN} roughness={0.6} radius={TRIM_RADIUS} />
-          <Block x0={FX1} x1={FX1 + w} y0={0} y1={FRAME_TOP} z0={z0} z1={z1} color={FRAME_GREEN} roughness={0.6} radius={TRIM_RADIUS} />
-          <Block x0={FX0 - w} x1={FX1 + w} y0={FRAME_TOP} y1={FRAME_TOP + w} z0={z0} z1={z1} color={FRAME_GREEN} roughness={0.6} radius={TRIM_RADIUS} />
-        </group>
+        [OPEN_X0, DOOR_X0, 0, OPEN_H],
+        [DOOR_X0 + DOOR_W, OPEN_X1, 0, OPEN_H],
+        [OPEN_X0, OPEN_X1, DOOR_Y0 + DOOR_H, OPEN_H],
+      ].map(([sx0, sx1, sy0, sy1]) => (
+        <mesh key={`${sx0}-${sy0}`} position={[(sx0 + sx1) / 2, (sy0 + sy1) / 2, -R - 0.003]} material={frame.seam}>
+          <boxGeometry args={[sx1 - sx0, sy1 - sy0, 0.003]} />
+        </mesh>
       ))}
 
       {/* ---------- Hinged leaf — click anywhere on it to open / close ---------- */}

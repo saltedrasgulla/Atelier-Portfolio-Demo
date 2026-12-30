@@ -53,6 +53,26 @@ const exitIfFocused = () => {
   else if (cameraMode === 'MIRROR_FOCUS') exitMirrorFocus()
 }
 
+// Room-wide light follows the main-light rocker (TubeLight's switch), so the tube seems to light the
+// whole room evenly (Vibhu, 2026-12-30). Inside the room only: outside, the campus keeps the old
+// fixed levels. Own component so a switch flick doesn't re-render App. Lights stay mounted (no
+// shader recompiles), only intensities change.
+const ROOM_LIGHT = {
+  ambient: { on: 0.8, off: 0.3, outside: 0.35 },
+  fill: { on: 1.2, off: 0.6, outside: 1.2 },
+}
+function RoomLighting({ inRoom }) {
+  const mainOn = useElectricalStore((s) => s.isMainLightOn)
+  const level = (l) => (inRoom ? (mainOn ? l.on : l.off) : l.outside)
+  return (
+    <>
+      <ambientLight intensity={level(ROOM_LIGHT.ambient)} />
+      {/* Studio fill light */}
+      <directionalLight position={[6, 8, 5]} intensity={level(ROOM_LIGHT.fill)} />
+    </>
+  )
+}
+
 // Achievements recorded by App's own buttons (the rest: AchievementTracker + the components)
 const record = (taskId, stepKey) => useAchievementStore.getState().recordProgress(taskId, stepKey)
 
@@ -168,11 +188,8 @@ export default function App() {
         {/* Black void inside the room, sky once you step outside */}
         <color attach="background" args={[showWorld ? '#c9e1e8' : '#0a0a0c']} />
 
-        {/* Ambient base lighting = the "main light off" level; TubeLight adds +0.15 while on */}
-        <ambientLight intensity={0.35} />
-
-        {/* Studio fill light */}
-        <directionalLight position={[6, 8, 5]} intensity={1.2} />
+        {/* Ambient + studio fill: brighter with the main light on (room only) */}
+        <RoomLighting inRoom={!showWorld} />
 
         {/* Loads the Room geometry (clicks on non-monitor meshes exit monitor focus) */}
         <group onClick={exitIfFocused}>
