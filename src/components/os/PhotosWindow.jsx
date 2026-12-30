@@ -8,8 +8,8 @@ import { useElectricalStore } from '../../store/useElectricalStore'
 // Files live in public/sem1 pics/ (folder name has a space → %20 in the URL). Add more here.
 const PHOTOS = [
   { name: '1.jpeg', src: '/sem1%20pics/1.jpeg' },
-  { name: '2.jpeg', src: '/sem1%20pics/2.jpeg' },
-  { name: '3.png', src: '/sem1%20pics/3.png' },
+  { name: '2.png', src: '/sem1%20pics/2.png' },
+  { name: '3.jpeg', src: '/sem1%20pics/3.jpeg' },
   { name: '4.jpeg', src: '/sem1%20pics/4.jpeg' },
   { name: '5.jpeg', src: '/sem1%20pics/5.jpeg' },
 ]

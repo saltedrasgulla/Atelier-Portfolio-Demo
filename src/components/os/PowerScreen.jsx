@@ -29,7 +29,7 @@ export default function PowerScreen({ phase, onPowerOn, bootMs = 2400 }) {
 
   if (phase === 'shuttingDown') {
     return (
-      <div style={{ ...center, background: '#008080', color: '#ffffff', animation: 'psFade 0.25s ease-out' }}>
+      <div style={{ ...center, background: '#7094A5', color: '#ffffff', animation: 'psFade 0.25s ease-out' }}>
         <style>{PS_CSS}</style>
         <div style={{ fontFamily: "'Amatic SC', cursive", fontWeight: 700, fontSize: '46px', letterSpacing: '2px' }}>AtelierOS</div>
         <div style={{ fontFamily: "Tahoma, 'Segoe UI', sans-serif", fontSize: '13px', marginTop: '10px' }}>

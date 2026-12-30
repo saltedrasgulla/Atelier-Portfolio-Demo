@@ -92,7 +92,7 @@ const BRIDGE = { w: 0.054, h: 0.03, z0: -0.019, z1: -0.006 } // neck → monitor
 export default function Monitor({ position = [0, 0, 0] }) {
   // Bezel 500 × 289 mm (was 457 × 265: screen scaled 1.1× on 2026-12-30). The top edge (SCREEN_TOP) and the
   // edge away from the door (local +x 0.2285) stay where they were: the extra width goes towards the
-  // entrance door (local -x), the extra height downwards (less neck shows). The stand stays at x 0.
+  // entrance door (local -x), the extra height downwards (less neck shows). The stand follows the screen centre.
   const totalWidth = 0.5
   const totalHeight = 0.289
   const bezelThickness = 0.016
@@ -157,6 +157,8 @@ export default function Monitor({ position = [0, 0, 0] }) {
         rotation={[0, (2 * Math.PI) / 3, 0]}
       >
 
+        {/* Stand (base, neck, connector, VESA plate), centred under the screen */}
+        <group position={[screenCenterX, 0, 0]}>
         {/* 1. Monitor Flat Base: thin rounded-corner anodized plate, bottom flush on the desk */}
         <mesh geometry={metal.baseGeo} material={metal.base} position={[0, -BASE.sink, 0]} castShadow receiveShadow />
 
@@ -177,6 +179,7 @@ export default function Monitor({ position = [0, 0, 0] }) {
           <boxGeometry args={[VESA.size, VESA.size, VESA.t]} />
           <meshStandardMaterial color={MONITOR_METAL.frameColor} metalness={MONITOR_METAL.metalness} roughness={MONITOR_METAL.roughness} />
         </mesh>
+        </group>
 {/* 3. Outer Monitor Casing (500mm wide x 289mm tall) */}
         <mesh position={[screenCenterX, screenCenterY, 0]} material={metal.frame} castShadow receiveShadow>
           <boxGeometry args={[totalWidth, totalHeight, bezelThickness]} />
