@@ -149,7 +149,7 @@ export default function App() {
 
       {/* "← Back to Room" while zoomed into the monitor */}
       <MonitorExitHud />
-      {/* Wall mirror: STEP BACK / RETAKE / SAVE (bottom-centre) while looking in the mirror */}
+      {/* Wall mirror: RETAKE / SAVE (bottom-centre) after a selfie; its exit is MonitorExitHud's ESC keycap */}
       <MirrorHud />
 
       {/* Leo / Mr. Koal banter + hover hints */}

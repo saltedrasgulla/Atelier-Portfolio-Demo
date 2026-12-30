@@ -7,7 +7,7 @@ import * as THREE from 'three'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { HOVER_HINTS } from '../data/dialogues'
 import { makeSteppedCasing, casingZ } from './doorCasing'
-import { newLeverState, stepLever } from './doorLever'
+import { newLeverState, stepLever, HANDLE_HIT } from './doorLever'
 
 /* Balcony doorway (world meters; the Window Wall is the plane z = 0, room is +z).
    Opening must match DOORWAY in Room.jsx (x 0.137 → 0.857, 0 → 1.85 m).
@@ -227,15 +227,15 @@ export default function WindowPanel() {
           onPointerOver={() => setHoverHint(HOVER_HINTS.balcony)}
           onPointerOut={() => clearHoverHint(HOVER_HINTS.balcony)}
         >
-          {/* White Door Leaf. While open, clicking anywhere on it closes it. */}
+          {/* White Door Leaf. While open, clicking anywhere on it closes it; shut, it swallows the
+              click (only the handle area opens it, and nothing behind the leaf should react) */}
           <mesh
             position={[DOOR_W / 2, DOOR_Y0 + DOOR_H / 2, -DOOR_T / 2]}
             castShadow
             receiveShadow
             onClick={(e) => {
-              if (!doorOpen) return
               e.stopPropagation()
-              toggleDoor()
+              if (doorOpen) toggleDoor()
             }}
             onPointerOver={() => {
               if (doorOpen) document.body.style.cursor = 'pointer'
@@ -251,6 +251,29 @@ export default function WindowPanel() {
           {/* Door Handles (HANDLE_Y off the floor) on both faces — click to open/close */}
           <DoorHandle position={[HANDLE_X - DOOR_X0, HANDLE_Y, 0]} onToggle={toggleDoor} leverRef={roomLeverRef} onHover={setLeverHover} />
           <DoorHandle position={[HANDLE_X - DOOR_X0, HANDLE_Y, -DOOR_T]} side={-1} onToggle={toggleDoor} leverRef={outerLeverRef} onHover={setLeverHover} />
+          {/* Handle area (HANDLE_HIT, same as the EE 305 door): an invisible click patch on each face
+              round the handle, out to the leaf's free edge */}
+          {[0.002, -DOOR_T - 0.002].map((z) => (
+            <mesh
+              key={z}
+              position={[(HANDLE_X - HANDLE_HIT.reach - DOOR_X0 + DOOR_W) / 2, (HANDLE_HIT.y0 + HANDLE_HIT.y1) / 2, z]}
+              onClick={(e) => {
+                e.stopPropagation()
+                toggleDoor()
+              }}
+              onPointerOver={() => {
+                document.body.style.cursor = 'pointer'
+                setLeverHover(true)
+              }}
+              onPointerOut={() => {
+                document.body.style.cursor = 'auto'
+                setLeverHover(false)
+              }}
+            >
+              <planeGeometry args={[DOOR_W - (HANDLE_X - HANDLE_HIT.reach - DOOR_X0), HANDLE_HIT.y1 - HANDLE_HIT.y0]} />
+              <meshBasicMaterial colorWrite={false} depthWrite={false} side={THREE.DoubleSide} />
+            </mesh>
+          ))}
         </group>
 
         {/* Black LEAVE ROOM portal inside the opening, recessed behind the closed leaf

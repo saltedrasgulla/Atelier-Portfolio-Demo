@@ -16,6 +16,12 @@ export const LEVER = {
   hover: 0.07, // ~4° tease while the pointer is on the handle
   hoverSpeed: 14,
 }
+// Handle click patch (both doors, Vibhu 2026-12-30): a shut door opens only from the handle area —
+// an invisible patch on each face from `reach` m on the hinge side of the handle (the lever is
+// ~10 cm long) out to the leaf's free edge, y0 → y1 off the floor. Open, a click anywhere on the
+// leaf closes it.
+export const HANDLE_HIT = { reach: 0.15, y0: 0.88, y1: 1.14 }
+
 // Locked jiggle: 0° → 12° → 3° → 14° → 0° over 280 ms
 const JIGGLE_KEYS = [
   [0, 0],

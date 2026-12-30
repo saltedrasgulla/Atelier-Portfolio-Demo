@@ -16,6 +16,7 @@ const PHOTOS = [
 
 const stop = (e) => e.stopPropagation()
 const SWIPE_PX = 40
+const THUMB_BOX = 76 // px: a folder thumbnail's longer side (was 64)
 
 // New photo slides in from the side you're moving towards
 const SLIDE_CSS = `
@@ -175,23 +176,28 @@ export default function PhotosWindow({ title, onClose }) {
           )}
         </div>
       ) : (
-        // Folder view: three big thumbnails a row, filling the width, with file names
-        <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: '10px 12px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', alignContent: 'start', gap: '8px' }}>
+        // Folder view, like Explorer's icons (Vibhu's reference): small thumbnails in their own shape
+        // (portrait / landscape), fitted into the same box and standing on its bottom edge, names under
+        // them — a teaser, so you open a photo to really see it
+        <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: '14px 16px', display: 'grid', gridTemplateColumns: `repeat(auto-fill, ${THUMB_BOX + 12}px)`, alignContent: 'start', gap: '4px' }}>
           {PHOTOS.map((p, i) => (
             <div
               key={p.src}
               onClick={() => open(i)}
               onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.1)')}
               onMouseOut={(e) => (e.currentTarget.style.background = 'transparent')}
-              style={{ padding: '5px', borderRadius: '6px', cursor: 'pointer', textAlign: 'center' }}
+              style={{ padding: '6px 4px', cursor: 'pointer', textAlign: 'center', fontSize: '10.5px', lineHeight: 1.2 }}
             >
-              <img
-                src={p.src}
-                alt={p.name}
-                draggable={false}
-                style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', display: 'block', margin: '0 auto 4px' }}
-              />
-              <span style={{ fontSize: '10.5px', lineHeight: 1.25 }}>{p.name}</span>
+              <div style={{ height: `${THUMB_BOX}px`, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', marginBottom: '3px' }}>
+                <img
+                  src={p.src}
+                  alt={p.name}
+                  draggable={false}
+                  style={{ maxWidth: `${THUMB_BOX}px`, maxHeight: `${THUMB_BOX}px`, display: 'block', boxShadow: '0 1px 3px rgba(0,0,0,0.55)' }}
+                />
+              </div>
+              {/* a block with the item's own small line height: an inline span sat on the window font's taller line */}
+              <div>{p.name}</div>
             </div>
           ))}
         </div>

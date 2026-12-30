@@ -25,7 +25,7 @@ import { useWorldStore } from '../store/useWorldStore'
 import DoorPortal from './DoorPortal'
 import DoorHandle from './DoorHandle'
 import { useDoorRattle, rattleOffset, blockIfLocked } from './useDoorRattle'
-import { newLeverState, stepLever } from './doorLever'
+import { newLeverState, stepLever, HANDLE_HIT } from './doorLever'
 import { makeSteppedCasing, casingZ, uShape } from './doorCasing'
 
 // Opening (same x as the balcony door)
@@ -51,6 +51,9 @@ const DOOR_H = OPEN_H - GAP - DOOR_Y0
 const LEAF_INSET = 0.005
 
 const HANDLE_X = 0.8 // handle side; hinges on the Desk-Wall side (same as the balcony door)
+// Shut, only the handle area opens the door (`HANDLE_HIT` in doorLever.js, same as the balcony door);
+// the sign, the number plate and the rest of the leaf don't. Open, a click anywhere on it closes it.
+const HIT_X0 = HANDLE_X - HANDLE_HIT.reach
 
 // Corridor side: the 2-tier stepped casing in doorCasing.js (shared with the balcony door; it
 // replaced 6 separate rounded architrave strips + 3 frame blocks that read as gapped rectangles).
@@ -341,18 +344,13 @@ export default function EntranceDoor({
         </mesh>
       ))}
 
-      {/* ---------- Hinged leaf — click anywhere on it to open / close ---------- */}
+      {/* ---------- Hinged leaf — the handle area opens it; open, a click anywhere on it closes it ---------- */}
       <group
         ref={hingeRef}
         position={[DOOR_X0, 0, leafFront]}
-        onClick={(e) => {
-          e.stopPropagation()
-          if (!open && blockIfLocked('entrance')) return // campus gate locked: rattle + banner
-          setDoorOpen('entrance', !open)
-        }}
         onPointerOver={(e) => {
           e.stopPropagation()
-          document.body.style.cursor = 'pointer'
+          if (open) document.body.style.cursor = 'pointer'
           setHoverHint(HOVER_HINTS.entrance)
         }}
         onPointerOut={() => {
@@ -360,19 +358,46 @@ export default function EntranceDoor({
           clearHoverHint(HOVER_HINTS.entrance)
         }}
       >
-        {/* Sharp-cornered leaf: crisp 90° edges against the dark reveal */}
-        <mesh position={[DOOR_W / 2, DOOR_Y0 + DOOR_H / 2, -DOOR_T / 2]} castShadow receiveShadow>
+        {/* Sharp-cornered leaf: crisp 90° edges against the dark reveal. Shut, it swallows the click
+            (nothing behind it reacts); open, it closes the door. */}
+        <mesh
+          position={[DOOR_W / 2, DOOR_Y0 + DOOR_H / 2, -DOOR_T / 2]}
+          castShadow
+          receiveShadow
+          onClick={(e) => {
+            e.stopPropagation()
+            if (open) setDoorOpen('entrance', false)
+          }}
+        >
           <boxGeometry args={[DOOR_W, DOOR_H, DOOR_T]} />
           <meshStandardMaterial color={DOOR_GREEN} roughness={0.55} />
         </mesh>
 
-        {/* Handle sets on both faces (DoorHandle.jsx): compact plate, short lever towards the hinge, keyhole */}
+        {/* Handle area: both handle sets (DoorHandle.jsx: compact plate, short lever towards the hinge,
+            keyhole) + an invisible click patch round each — click to open / close */}
         <group
-          onPointerOver={() => (lever.current.hovering = true)}
-          onPointerOut={() => (lever.current.hovering = false)}
+          onClick={(e) => {
+            e.stopPropagation()
+            if (!open && blockIfLocked('entrance')) return // campus gate locked: rattle + banner
+            setDoorOpen('entrance', !open)
+          }}
+          onPointerOver={() => {
+            lever.current.hovering = true
+            document.body.style.cursor = 'pointer'
+          }}
+          onPointerOut={() => {
+            lever.current.hovering = false
+            document.body.style.cursor = open ? 'pointer' : 'auto'
+          }}
         >
           <DoorHandle x={hx(HANDLE_X)} faceZ={0} side={1} leverRef={interiorLeverRef} />
           <DoorHandle x={hx(HANDLE_X)} faceZ={-DOOR_T} side={-1} leverRef={exteriorLeverRef} />
+          {[0.002, -DOOR_T - 0.002].map((z) => (
+            <mesh key={z} position={[(hx(HIT_X0) + DOOR_W) / 2, (HANDLE_HIT.y0 + HANDLE_HIT.y1) / 2, z]}>
+              <planeGeometry args={[DOOR_W - hx(HIT_X0), HANDLE_HIT.y1 - HANDLE_HIT.y0]} />
+              <meshBasicMaterial colorWrite={false} depthWrite={false} side={THREE.DoubleSide} />
+            </mesh>
+          ))}
         </group>
 
         {/* "EE 305" number plate (corridor side) */}

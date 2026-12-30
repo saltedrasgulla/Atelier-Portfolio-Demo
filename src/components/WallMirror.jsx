@@ -180,6 +180,13 @@ function makeFrost() {
     ctx.fillStyle = 'rgba(24,26,30,0.86)'
     ctx.font = `700 64px ${FONT}`
     ctx.fillText(MIRROR_FALLBACK_TEXT[0], w / 2, h * 0.44)
+    // Amatic SC Bold is still thin: a same-ink stroke makes "Camera shy?" read bold
+    ctx.shadowBlur = 0
+    ctx.strokeStyle = 'rgba(24,26,30,0.86)'
+    ctx.lineWidth = 2.4
+    ctx.lineJoin = 'round'
+    ctx.strokeText(MIRROR_FALLBACK_TEXT[0], w / 2, h * 0.44)
+    ctx.shadowBlur = 6
     ctx.font = `700 44px ${FONT}`
     ctx.fillText(MIRROR_FALLBACK_TEXT[1], w / 2, h * 0.53)
     ctx.shadowBlur = 0
@@ -558,7 +565,7 @@ export default function WallMirror() {
     }).catch(() => {})
   }, [frost, tooltip])
 
-  // Stepping back (Esc / STEP BACK / click outside) ends the session; RETAKE / SAVE from the HUD.
+  // Stepping back (Esc / ESC keycap / click outside) ends the session; RETAKE / SAVE from the HUD.
   // Leaving the room while focused (shouldn't happen: Enter / portals are off) steps back too.
   useEffect(() => {
     const offRoom = useElectricalStore.subscribe((s, prev) => {

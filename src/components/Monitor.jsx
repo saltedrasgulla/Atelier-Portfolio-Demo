@@ -26,8 +26,9 @@ const MONITOR_METAL = {
   roughness: 0.36,
 }
 
-// Base plate: rounded-rectangle footprint, thin, fine rounded perimeter bevel
-const BASE = { w: 0.19, d: 0.14, h: 0.008, corner: 0.01, bevel: 0.0018, sink: 0.002 } // sink: monitor group sits 2 mm above the desk
+// Base plate: rounded-rectangle footprint, thin, fine rounded perimeter bevel.
+// w 0.19 → 0.208 (2026-12-30): keeps the old screen : base width ratio (0.457 / 0.19 = 2.405) on the 0.5 m screen
+const BASE = { w: 0.208, d: 0.14, h: 0.008, corner: 0.01, bevel: 0.0018, sink: 0.002 } // sink: monitor group sits 2 mm above the desk
 const GRAIN_TILE_M = 0.128 // one 256 px grain tile covers this much metal (~0.5 mm per pixel)
 
 function makeBaseGeometry() {
@@ -82,8 +83,9 @@ function makeGrainTexture(contrast) {
 }
 
 // Stand (local metres; monitor back face at z -0.008). SCREEN_RAISE lifts the screen + VESA + connector
-// on a taller neck (Vibhu, 2026-12-30)
-const SCREEN_RAISE = 0.02
+// on a taller neck (Vibhu, 2026-12-30: +0.02, then back down to 0 the same day — less neck, the
+// bezel's bottom edge ~5 cm above the base)
+const SCREEN_RAISE = 0
 const SCREEN_TOP = 0.3475 + SCREEN_RAISE // bezel top edge
 const NECK = { w: 0.06, d: 0.02, z: -0.025, top: 0.14 + SCREEN_RAISE } // runs up behind the screen to the connector
 const VESA = { size: 0.08, t: 0.008, y: 0.135 + SCREEN_RAISE } // square plate on the monitor back, fully above its bottom edge

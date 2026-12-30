@@ -2,11 +2,19 @@ import { useEffect, useState } from 'react'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { KEYCAP_CSS, KEYCAP_SIZE, HUD_EDGE, HUD_GAP } from './keycapStyles'
 
-// ESC keycap + Escape key listener, shown only while zoomed into the monitor.
-// Sits to the right of the speaker keycap (MusicToggle) in the top-left HUD row.
+// ESC keycap + Escape key listener, shown only while zoomed into the monitor or the wall
+// mirror (MirrorHud keeps just RETAKE / SAVE). Sits to the right of the speaker keycap
+// (MusicToggle) in the top-left HUD row.
+const FOCUS_MODES = ['MONITOR_FOCUS', 'MIRROR_FOCUS']
+
+function exitFocus() {
+  const st = useElectricalStore.getState()
+  if (st.cameraMode === 'MIRROR_FOCUS') st.exitMirrorFocus()
+  else if (st.cameraMode === 'MONITOR_FOCUS') st.exitMonitor()
+}
+
 export default function MonitorExitHud() {
-  const isFocused = useElectricalStore((s) => s.cameraMode === 'MONITOR_FOCUS')
-  const exitMonitor = useElectricalStore((s) => s.exitMonitor)
+  const isFocused = useElectricalStore((s) => FOCUS_MODES.includes(s.cameraMode))
 
   // Keycap looks pressed while Escape is held (same animation as clicking it)
   const [pressed, setPressed] = useState(false)
@@ -16,9 +24,10 @@ export default function MonitorExitHud() {
   useEffect(() => {
     const onKeyDown = (e) => {
       if (e.key !== 'Escape') return
-      if (useElectricalStore.getState().cameraMode !== 'MONITOR_FOCUS') return
+      if (!FOCUS_MODES.includes(useElectricalStore.getState().cameraMode)) return
+      e.preventDefault()
       setPressed(true)
-      if (!e.repeat) exitMonitor()
+      if (!e.repeat) exitFocus()
     }
     const onKeyUp = (e) => {
       if (e.key === 'Escape') setPressed(false)
@@ -32,14 +41,17 @@ export default function MonitorExitHud() {
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', release)
     }
-  }, [exitMonitor])
+  }, [])
 
   return (
     <>
       <style>{KEYCAP_CSS}</style>
       <button
         className={pressed ? 'keycap is-pressed' : 'keycap'}
-        onClick={exitMonitor}
+        onClick={(e) => {
+          e.currentTarget.blur()
+          exitFocus()
+        }}
         aria-label="Back to room (Escape)"
         title="Back to room"
         tabIndex={isFocused ? 0 : -1}

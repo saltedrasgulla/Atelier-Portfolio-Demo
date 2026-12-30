@@ -219,11 +219,12 @@ export default function DesktopOS() {
             cursor: 'default'
           }}
         >
+          {/* Slim title bar, quiet title (same as the sem1pics window) */}
           <div style={{
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-            padding: '8px 12px', borderBottom: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)'
+            padding: '3px 10px', borderBottom: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)'
           }}>
-            <span style={{ fontSize: '13px', fontWeight: '600' }}>{WINDOW_TITLES[activeWindow] ?? activeWindow}</span>
+            <span style={{ fontSize: '10.8px', fontWeight: 400 }}>{WINDOW_TITLES[activeWindow] ?? activeWindow}</span>
             <button
               onClick={(e) => {
                 e.stopPropagation()
