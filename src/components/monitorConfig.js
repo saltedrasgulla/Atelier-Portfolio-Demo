@@ -13,12 +13,12 @@ export const OS_RENDER_SCALE = 2
 export const DESKTOP_TASKBAR_H = 36
 
 
-// World size the screen should occupy (unchanged from the original calibration)
-const ORIGINAL_HTML_SCALE = 0.0195
+// World size the screen should occupy: the original calibration (0.0195) × 1.1 (bigger screen, 2026-12-30)
+const ORIGINAL_HTML_SCALE = 0.0195 * 1.1
 const DREI_METERS_PER_PX = 10 / 400 // drei <Html transform> default distanceFactor ratio
 export const HTML_SCALE = ORIGINAL_HTML_SCALE / OS_RENDER_SCALE
 
 export const MONITOR_SCREEN_SIZE = {
-  width: OS_WIDTH_PX * DREI_METERS_PER_PX * ORIGINAL_HTML_SCALE, // ≈ 0.429 m
-  height: OS_HEIGHT_PX * DREI_METERS_PER_PX * ORIGINAL_HTML_SCALE, // ≈ 0.241 m
+  width: OS_WIDTH_PX * DREI_METERS_PER_PX * ORIGINAL_HTML_SCALE, // ≈ 0.472 m
+  height: OS_HEIGHT_PX * DREI_METERS_PER_PX * ORIGINAL_HTML_SCALE, // ≈ 0.265 m
 }

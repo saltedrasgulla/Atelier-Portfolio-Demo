@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { RoundedBox } from '@react-three/drei'
 import Switchboard from './Switchboard'
 import { useElectricalStore } from '../store/useElectricalStore'
 import Monitor from './Monitor'
@@ -11,6 +12,32 @@ import { BOOKS } from '../data/books'
 import { HOVER_HINTS } from '../data/dialogues'
 
 const THREE_DEG18 = (18 * Math.PI) / 180
+
+// Micro-rounded edges (laminate edge-banding feel) on the desk and the task-light holder. Tweak here.
+const DESK_BEVEL = {
+  panelRadius: 0.0035, // 3.5 mm on side panels / footrest / modesty panel
+  lightHolderRadius: 0.004, // 4 mm on the overhead light holder
+  lightHolderTopRadius: 0, // top plank sharp: two rounded edges meeting at its front-top corner shimmered from afar
+  smoothness: 4, // segments round each bevel
+}
+
+// Wood board with softly rounded edges; same outer size as the box it replaces, so faces stay put.
+// radius 0 = a plain sharp box.
+function WoodBox({ args, radius, color, roughness = 0.6, ...rest }) {
+  if (!radius) {
+    return (
+      <mesh {...rest}>
+        <boxGeometry args={args} />
+        <meshStandardMaterial color={color} roughness={roughness} />
+      </mesh>
+    )
+  }
+  return (
+    <RoundedBox args={args} radius={radius} smoothness={DESK_BEVEL.smoothness} {...rest}>
+      <meshStandardMaterial color={color} roughness={roughness} />
+    </RoundedBox>
+  )
+}
 
 // Pinboard cloth (2026-12-30): fine, clean plain-weave linen. Tweak here.
 const PINBOARD_FABRIC = {
@@ -88,6 +115,7 @@ export default function DeskWall() {
   const triggerDialogue = useElectricalStore((s) => s.triggerDialogue)
 
   const deskWood = '#cbb89d'
+  const tabletopSurface = '#beac93' // top face only, ~6.5 % darker: the task light washed it out against the rest of the desk
   //const darkWood = '#8c765c'
 
   // Dimensions based on your AutoCAD drawings
@@ -140,34 +168,25 @@ export default function DeskWall() {
             1. LOWER DESK STRUCTURE (750mm total height)
             ======================================================== */}
         {/* Tabletop Surface (35mm thick) */}
+        {/* Sharp box; box face order +x, -x, +y, -y, +z, -z → material-2 is the top surface */}
         <mesh position={[0, deskHeight - topThickness / 2, 0]} receiveShadow castShadow>
           <boxGeometry args={[deskDepth, topThickness, deskWidth]} />
-          <meshStandardMaterial color={deskWood} roughness={0.6} />
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <meshStandardMaterial key={i} attach={`material-${i}`} color={i === 2 ? tabletopSurface : deskWood} roughness={0.6} />
+          ))}
         </mesh>
 
         {/* Left Side Panel */}
-        <mesh position={[0, legHeight / 2, deskWidth / 2 - legThickness / 2]}>
-          <boxGeometry args={[deskDepth, legHeight, legThickness]} />
-          <meshStandardMaterial color={deskWood} roughness={0.6} />
-        </mesh>
+        <WoodBox position={[0, legHeight / 2, deskWidth / 2 - legThickness / 2]} args={[deskDepth, legHeight, legThickness]} radius={DESK_BEVEL.panelRadius} color={deskWood} />
 
         {/* Right Side Panel */}
-        <mesh position={[0, legHeight / 2, -(deskWidth / 2 - legThickness / 2)]}>
-          <boxGeometry args={[deskDepth, legHeight, legThickness]} />
-          <meshStandardMaterial color={deskWood} roughness={0.6} />
-        </mesh>
+        <WoodBox position={[0, legHeight / 2, -(deskWidth / 2 - legThickness / 2)]} args={[deskDepth, legHeight, legThickness]} radius={DESK_BEVEL.panelRadius} color={deskWood} />
 
         {/* Lower Footrest Plank */}
-        <mesh position={[0.08, 0.1, 0]}>
-          <boxGeometry args={[0.42, 0.03, deskWidth - 0.07]} />
-          <meshStandardMaterial color={deskWood} roughness={0.7} />
-        </mesh>
+        <WoodBox position={[0.08, 0.1, 0]} args={[0.42, 0.03, deskWidth - 0.07]} radius={DESK_BEVEL.panelRadius} color={deskWood} roughness={0.7} />
 
         {/* Modesty / Back Panel */}
-        <mesh position={[-(deskDepth / 2 - 0.015), legHeight / 2, 0]}>
-          <boxGeometry args={[backPlyT, legHeight, deskWidth - legThickness * 2]} />
-          <meshStandardMaterial color={deskWood} roughness={0.7} />
-        </mesh>
+        <WoodBox position={[-(deskDepth / 2 - 0.015), legHeight / 2, 0]} args={[backPlyT, legHeight, deskWidth - legThickness * 2]} radius={DESK_BEVEL.panelRadius} color={deskWood} roughness={0.7} />
 
 
         {/* ========================================================
@@ -195,10 +214,7 @@ export default function DeskWall() {
             2.5 HOLLOW CUBOIDAL LIGHT BOX (Impenetrable Top + Downward Cone)
             ======================================================== */}
         {/* Solid Top Plank (Flush with the top edge of the cuboidal holder) */}
-        <mesh position={[-(deskDepth / 2 - lightBoxDepth / 2), deskHeight + middleSpanH - 0.015, 0]} castShadow receiveShadow>
-          <boxGeometry args={[lightBoxDepth, 0.03, deskWidth]} />
-          <meshStandardMaterial color={deskWood} roughness={0.6} />
-        </mesh>
+        <WoodBox position={[-(deskDepth / 2 - lightBoxDepth / 2), deskHeight + middleSpanH - 0.015, 0]} args={[lightBoxDepth, 0.03, deskWidth]} radius={DESK_BEVEL.lightHolderTopRadius} color={deskWood} castShadow receiveShadow />
 
         {/* Internal Blackout Shield (Sits directly under the top plank) */}
         <mesh position={[-(deskDepth / 2 - lightBoxDepth / 2), deskHeight + middleSpanH - 0.032, 0]} castShadow>
@@ -207,22 +223,13 @@ export default function DeskWall() {
         </mesh>
 
         {/* Front Baffle/Panel */}
-        <mesh position={[-(deskDepth / 2 - lightBoxDepth + 0.01), deskHeight + middleSpanH - lightBoxH / 2, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.02, lightBoxH, deskWidth]} />
-          <meshStandardMaterial color={deskWood} roughness={0.6} />
-        </mesh>
+        <WoodBox position={[-(deskDepth / 2 - lightBoxDepth + 0.01), deskHeight + middleSpanH - lightBoxH / 2, 0]} args={[0.02, lightBoxH, deskWidth]} radius={DESK_BEVEL.lightHolderRadius} color={deskWood} castShadow receiveShadow />
 
         {/* Left Side Baffle */}
-        <mesh position={[-(deskDepth / 2 - lightBoxDepth / 2), deskHeight + middleSpanH - lightBoxH / 2, deskWidth / 2 - 0.01]} castShadow receiveShadow>
-          <boxGeometry args={[lightBoxDepth, lightBoxH, 0.02]} />
-          <meshStandardMaterial color={deskWood} roughness={0.6} />
-        </mesh>
+        <WoodBox position={[-(deskDepth / 2 - lightBoxDepth / 2), deskHeight + middleSpanH - lightBoxH / 2, deskWidth / 2 - 0.01]} args={[lightBoxDepth, lightBoxH, 0.02]} radius={DESK_BEVEL.lightHolderRadius} color={deskWood} castShadow receiveShadow />
 
         {/* Right Side Baffle */}
-        <mesh position={[-(deskDepth / 2 - lightBoxDepth / 2), deskHeight + middleSpanH - lightBoxH / 2, -(deskWidth / 2 - 0.01)]} castShadow receiveShadow>
-          <boxGeometry args={[lightBoxDepth, lightBoxH, 0.02]} />
-          <meshStandardMaterial color={deskWood} roughness={0.6} />
-        </mesh>
+        <WoodBox position={[-(deskDepth / 2 - lightBoxDepth / 2), deskHeight + middleSpanH - lightBoxH / 2, -(deskWidth / 2 - 0.01)]} args={[lightBoxDepth, lightBoxH, 0.02]} radius={DESK_BEVEL.lightHolderRadius} color={deskWood} castShadow receiveShadow />
 
     {/* Wided Downward Cones spanning the full width of the fixture */}
         {taskLightOn && [-0.26, -0.14,0, 0.14, 0.26].map((zOffset, i) => (

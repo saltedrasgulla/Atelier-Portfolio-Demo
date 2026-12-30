@@ -74,32 +74,26 @@ function MapIcon() {
   )
 }
 
-// Achievements: a gold trophy in a white circle + a "{n}/10" badge (pink, lime once the gate is open)
-function TrophyIcon({ count, unlocked }) {
+// Achievements: the hand-drawn padlock (public/lock.jpg), zoomed into a circle, + a black "{n}/10" tag
+function LockIcon({ count }) {
   return (
     <span style={{ position: 'relative', display: 'block', width: '40px', height: '40px' }}>
-      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden style={{ display: 'block' }}>
-        <circle cx="20" cy="20" r="20" fill="#ffffff" />
-        <path d="M13 10h14v6.5a7 7 0 0 1-14 0z" fill="#f2c14e" stroke="#2b2f36" strokeWidth="1.3" strokeLinejoin="round" />
-        <path d="M13 12H9.5a3.5 3.5 0 0 0 4 5M27 12h3.5a3.5 3.5 0 0 1-4 5" fill="none" stroke="#2b2f36" strokeWidth="1.3" strokeLinecap="round" />
-        <path d="M18 23.2h4l.8 4.3h-5.6z" fill="#e0a93a" stroke="#2b2f36" strokeWidth="1.2" strokeLinejoin="round" />
-        <rect x="14.5" y="27.5" width="11" height="3.2" rx="0.8" fill="#8a5a2b" stroke="#2b2f36" strokeWidth="1.2" />
-        <path d="M16.5 12.5v3.5" stroke="#fff6d8" strokeWidth="1.4" strokeLinecap="round" />
-      </svg>
+      <span style={{ display: 'block', width: '40px', height: '40px', borderRadius: '50%', overflow: 'hidden' }}>
+        <img src="/lock.jpg" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transform: 'scale(1.3)' }} />
+      </span>
       <span
         style={{
           position: 'absolute',
           right: '-12px',
           bottom: '-4px',
           padding: '1px 5px',
-          borderRadius: '999px',
-          background: unlocked ? '#c4f59a' : '#f2b8b5',
-          color: '#141218',
+          borderRadius: '2px',
+          background: '#000000',
+          color: '#ffffff',
           fontFamily: "'Nunito', system-ui, sans-serif",
           fontSize: '10px',
           fontWeight: 800,
           lineHeight: '14px',
-          border: '1.5px solid #141218',
           whiteSpace: 'nowrap',
         }}
       >
@@ -116,7 +110,6 @@ export default function Sidebar({ onOpenInfo, onOpenDesk, onOpenContact, onOpenS
   const outside = useWorldStore((s) => s.worldMode === 'OUTSIDE_ROOM')
   const openMap = useWorldStore((s) => s.openMap)
   const achievementCount = useAchievementStore((s) => s.completedCount)
-  const gateUnlocked = useAchievementStore((s) => s.isGateUnlocked)
   const toggleAchievements = useAchievementStore((s) => s.toggleAchievements)
 
   return (
@@ -181,7 +174,7 @@ export default function Sidebar({ onOpenInfo, onOpenDesk, onOpenContact, onOpenS
 
         {/* Room achievements (7 of 10 unlock the doors to campus) */}
         <NavButton
-          icon={<TrophyIcon count={achievementCount} unlocked={gateUnlocked} />}
+          icon={<LockIcon count={achievementCount} />}
           ariaLabel={`Achievements, ${achievementCount} of ${TASKS.length}`}
           active={false}
           onClick={(e) => {
