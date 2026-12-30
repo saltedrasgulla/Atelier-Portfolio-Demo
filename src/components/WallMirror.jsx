@@ -36,19 +36,55 @@ import {
   POLAROID_STAMP,
 } from './mirrorConfig'
 
-const { glassW: GW, glassH: GH, frameW: FW, frameD: FD, glassZ: GZ } = MIRROR
-const FRAME_COLOR = '#161619'
+// Frameless LED mirror (2026-12-30, Vibhu's brief + a backlit LED bathroom mirror photo): a frosted
+// whitish-grey diffuser band round the glass, flush with it, replacing the black bezel. Unlit when
+// idle; lights up (band + soft wall spill) on hover and stays lit while looking in the mirror.
+// Edit here.
+const MIRROR_LED_CONFIG = {
+  // Band width = the old 9 mm bezel (MIRROR.frameW) × this (<= 1 keeps it the same or slimmer)
+  borderWidthScale: 0.9,
+
+  // Unlit frosted diffuser (idle / unhovered)
+  frostedOffColor: '#dce0e5', // clean matte whitish-grey frosted glass
+  glassEdgeColor: '#c5cbd3', // the band's side edges only (invisible from the front)
+
+  // LED colour modes (edit the hexes, or defaultModeIndex to pick one)
+  modes: [
+    { name: 'warm', ledColor: '#ffe0b2', glowColor: '#ffc87c' }, // warm soft glow like the photo
+    { name: 'daylight', ledColor: '#f5f8ff', glowColor: '#dde8ff' }, // crisp neutral daylight
+    { name: 'cool', ledColor: '#cfe4ff', glowColor: '#9ec8ff' }, // cool studio LED
+  ],
+  defaultModeIndex: 0,
+
+  litEmissiveIntensity: 1.5, // radiant frosted band when lit
+  wallSpillOpacity: 0.45, // peak alpha of the feathered wall halo behind the mirror when lit
+
+  // First guesses (the brief was cut off after the numbers above):
+  // minimalist touch-sensor icon on the glass near the bottom edge, like the photo's (hidden while
+  // the glass shows the webcam / selfie); faint frosted when off, LED colour when lit
+  touchIcon: { r: 0.0062, ring: 0.0011, innerR: 0.0026, fromBottom: 0.021, offOpacity: 0.45, litOpacity: 0.95 },
+  bounceLight: { hover: 0.12, focus: 0.08 }, // faint bounce point light in the LED's glow colour
+}
+const LED = MIRROR_LED_CONFIG
+const LED_MODE = LED.modes[LED.defaultModeIndex] ?? LED.modes[0]
+
+const { glassW: GW, glassH: GH, frameW: FW, glassZ: GZ } = MIRROR
+const BW = FW * LED.borderWidthScale // diffuser band width (8.1 mm)
+const LED_OUTER_W = GW + BW * 2 // the glass is unchanged, so the outside edge shrinks by 0.9 mm a side
+const LED_OUTER_H = GH + BW * 2
+const BAND_Z0 = 0.002 // band from just off the wall…
+const BAND_D = GZ - BAND_Z0 // …to flush with the glass face
+const ICON_OFF = new THREE.Color(LED.frostedOffColor)
+const ICON_ON = new THREE.Color(LED_MODE.ledColor)
+const FRAME_COLOR = '#161619' // backing board behind the glass (hidden)
 const SHIELD_Z = 0.7 // click shield (focus only): in front of the almirah's door fronts (0.6 off the wall)
 const CAPTION_BAND = 0.2 // caption strip = bottom 20% of the glass
 const CAPTION_DELAY_MS = 180 // after the flash starts
 const TYPE_MS = 38 // per character
 const FLASH_MS = 380
 const FLASH_PEAK = 0.92
-// Soft warm glow behind the frame (hover / focus), fading in evenly all round
-const HALO_MARGIN = 0.14 // plane extends this far past the frame on every side
-const HALO_FOCUS = 0.6 // glow held while looking in the mirror
-const HALO_LIGHT_HOVER = 0.12 // bounce point light: a whisper of warmth
-const HALO_LIGHT_FOCUS = 0.08
+// LED on (hover / focus): band + wall spill fade in evenly all round
+const HALO_MARGIN = 0.14 // spill plane extends this far past the frame on every side
 const HALO_DAMP = 8 // ~0.4 s glide
 const FONT = "'Amatic SC', cursive"
 const CAMERA = { video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }
@@ -90,22 +126,20 @@ function canvasTexture(w, h) {
 // monitor's <Html occlude="blending"> depends on, and the desktop then shows through every wall.
 const TIP_W = 0.28 // m (narrower than the shrunk 0.30 m frame)
 function makeTooltip() {
-  const kit = canvasTexture(512, 96)
+  // Pure black box, no border, crisp white Amatic SC (2026-12-30, Vibhu); drawn at 2× (1024 × 192)
+  // so the letters stay sharp up close
+  const kit = canvasTexture(1024, 192)
   const draw = () => {
     const { canvas, ctx } = kit
     const { width: w, height: h } = canvas
-    ctx.clearRect(0, 0, w, h)
-    ctx.fillStyle = 'rgba(10, 10, 12, 0.85)'
-    ctx.fillRect(2, 2, w - 4, h - 4)
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)'
-    ctx.lineWidth = 3
-    ctx.strokeRect(2, 2, w - 4, h - 4)
-    ctx.fillStyle = '#f4f1ea'
-    ctx.font = `700 62px ${FONT}`
-    ctx.letterSpacing = '10px'
+    ctx.fillStyle = '#000000'
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = `700 124px ${FONT}`
+    ctx.letterSpacing = '20px'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText('LOOK IN MIRROR', w / 2 + 5, h / 2 + 3) // +5: letter spacing trails the last letter
+    ctx.fillText('LOOK IN MIRROR', w / 2 + 10, h / 2 + 6) // +10: letter spacing trails the last letter
     kit.texture.needsUpdate = true
   }
   draw()
@@ -431,15 +465,15 @@ const canLook = () => {
 }
 
 const bars = [
-  // [x, y, w, h]: top, bottom, left, right
-  [0, GH / 2 + FW / 2, MIRROR_OUTER_W, FW],
-  [0, -GH / 2 - FW / 2, MIRROR_OUTER_W, FW],
-  [-GW / 2 - FW / 2, 0, FW, GH],
-  [GW / 2 + FW / 2, 0, FW, GH],
+  // [x, y, w, h]: top, bottom, left, right (diffuser band)
+  [0, GH / 2 + BW / 2, LED_OUTER_W, BW],
+  [0, -GH / 2 - BW / 2, LED_OUTER_W, BW],
+  [-GW / 2 - BW / 2, 0, BW, GH],
+  [GW / 2 + BW / 2, 0, BW, GH],
 ]
-// Backlit wall glow: rounded-rect distance to the frame's outer edge → soft warm gold right at the
-// bezel, tapering into muted amber and gone ~9 cm out. uProgress fades the whole perimeter evenly.
-// Normal blending + tone mapping, peak alpha ~0.42, so it never clips to white on the grey wall.
+// Backlit wall spill: rounded-rect distance to the band's outer edge → the LED colour right at the
+// edge, tapering into the glow colour and gone ~9 cm out. uProgress fades the whole perimeter evenly.
+// Normal blending + tone mapping, peak alpha uPeak, so it never clips to white on the grey wall.
 const HALO_VERT = /* glsl */ `
   varying vec2 vUv;
   void main() {
@@ -449,10 +483,11 @@ const HALO_VERT = /* glsl */ `
 `
 const HALO_FRAG = /* glsl */ `
   uniform float uProgress;
+  uniform float uPeak; // peak alpha (MIRROR_LED_CONFIG.wallSpillOpacity)
   uniform vec2 uHalf;  // frame outer half-size (m)
   uniform vec2 uPlane; // halo plane size (m)
-  uniform vec3 uLip;   // warm gold at the bezel (linear)
-  uniform vec3 uWash;  // muted amber further out (linear)
+  uniform vec3 uLip;   // LED colour at the band (linear)
+  uniform vec3 uWash;  // glow colour further out (linear)
   varying vec2 vUv;
 
   float sdRoundedBox(vec2 p, vec2 b, float r) {
@@ -467,7 +502,7 @@ const HALO_FRAG = /* glsl */ `
 
     float falloff = exp(-d / 0.022) * (1.0 - smoothstep(0.06, 0.095, d));
     vec3 col = mix(uWash, uLip, exp(-d / 0.012));
-    gl_FragColor = vec4(col, 0.42 * falloff * uProgress);
+    gl_FragColor = vec4(col, uPeak * falloff * uProgress);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -481,10 +516,11 @@ function makeHalo() {
     fragmentShader: HALO_FRAG,
     uniforms: {
       uProgress: { value: 0 },
-      uHalf: { value: new THREE.Vector2(MIRROR_OUTER_W / 2, MIRROR_OUTER_H / 2) },
+      uPeak: { value: LED.wallSpillOpacity },
+      uHalf: { value: new THREE.Vector2(LED_OUTER_W / 2, LED_OUTER_H / 2) },
       uPlane: { value: new THREE.Vector2(plane[0], plane[1]) },
-      uLip: { value: new THREE.Color('#e8a855') },
-      uWash: { value: new THREE.Color('#c97b2e') },
+      uLip: { value: new THREE.Color(LED_MODE.ledColor) },
+      uWash: { value: new THREE.Color(LED_MODE.glowColor) },
     },
     transparent: true,
     depthWrite: false,
@@ -492,6 +528,33 @@ function makeHalo() {
     toneMapped: true,
   })
   return { geometry, material }
+}
+
+// Diffuser band materials (front face frosted + emissive, sides glass edge) + the touch icon
+function makeLed() {
+  const diffuser = new THREE.MeshStandardMaterial({
+    color: LED.frostedOffColor,
+    roughness: 0.85,
+    metalness: 0,
+    emissive: LED_MODE.ledColor,
+    emissiveIntensity: 0,
+  })
+  const edge = new THREE.MeshStandardMaterial({ color: LED.glassEdgeColor, roughness: 0.3, metalness: 0.1 })
+  const { r, ring, innerR } = LED.touchIcon
+  return {
+    diffuser,
+    edge,
+    barMaterials: [edge, edge, edge, edge, diffuser, edge], // box groups: ±x, ±y, +z (front), -z
+    iconRing: new THREE.RingGeometry(r - ring, r, 48),
+    iconDot: new THREE.RingGeometry(innerR - ring, innerR, 32),
+    icon: new THREE.MeshBasicMaterial({
+      color: LED.frostedOffColor,
+      transparent: true,
+      opacity: LED.touchIcon.offOpacity,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  }
 }
 
 export default function WallMirror() {
@@ -510,6 +573,8 @@ export default function WallMirror() {
 
   const haloRef = useRef()
   const haloLightRef = useRef()
+  const bandRef = useRef() // one band mesh: all four share the materials
+  const iconRef = useRef() // icon ring (both icon meshes share its material)
   const flashRef = useRef()
   const frostRef = useRef()
   const captionRef = useRef()
@@ -530,6 +595,7 @@ export default function WallMirror() {
   const frost = useMemo(() => makeFrost(), [])
   const tooltip = useMemo(() => makeTooltip(), [])
   const halo = useMemo(() => makeHalo(), [])
+  const led = useMemo(() => makeLed(), [])
   const engine = useMemo(
     () =>
       createSelfieEngine({
@@ -553,8 +619,13 @@ export default function WallMirror() {
       tooltip.texture.dispose()
       halo.geometry.dispose()
       halo.material.dispose()
+      led.diffuser.dispose()
+      led.edge.dispose()
+      led.iconRing.dispose()
+      led.iconDot.dispose()
+      led.icon.dispose()
     },
-    [engine, reflector, vignette, captionKit, frost, tooltip, halo]
+    [engine, reflector, vignette, captionKit, frost, tooltip, halo, led]
   )
 
   // Amatic SC may still be loading the first time the frost is drawn: redraw once it's in
@@ -588,14 +659,22 @@ export default function WallMirror() {
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 1 / 30)
-    // Glow + bounce light: idle 0, hovered 1, held at HALO_FOCUS while looking in the mirror
-    const glow = !inRoom ? 0 : focused ? HALO_FOCUS : hovered ? 1 : 0
-    const lightTarget = !inRoom ? 0 : focused ? HALO_LIGHT_FOCUS : hovered ? HALO_LIGHT_HOVER : 0
+    // LED (band + wall spill + touch icon) and bounce light: off idle, on while hovered or focused
+    const glow = inRoom && (focused || hovered) ? 1 : 0
+    const lightTarget = !inRoom ? 0 : focused ? LED.bounceLight.focus : hovered ? LED.bounceLight.hover : 0
     const u = haloRef.current?.material.uniforms.uProgress // via the scene graph, not the memo
     const light = haloLightRef.current
     if (u && (glow > 0 || u.value > 0.001)) {
       u.value = THREE.MathUtils.damp(u.value, glow, HALO_DAMP, dt)
       if (glow === 0 && u.value < 0.001) u.value = 0
+      const k = u.value
+      const band = bandRef.current?.material[4]
+      if (band) band.emissiveIntensity = LED.litEmissiveIntensity * k
+      const icon = iconRef.current?.material
+      if (icon) {
+        icon.color.lerpColors(ICON_OFF, ICON_ON, k)
+        icon.opacity = THREE.MathUtils.lerp(LED.touchIcon.offOpacity, LED.touchIcon.litOpacity, k)
+      }
     }
     if (light && (lightTarget > 0 || light.intensity > 0)) {
       light.intensity = THREE.MathUtils.damp(light.intensity, lightTarget, HALO_DAMP, dt)
@@ -633,10 +712,10 @@ export default function WallMirror() {
     <group position={[MIRROR.x, MIRROR.y, MIRROR.wallZ]} rotation={[0, Math.PI, 0]}>
       <object3D name={MIRROR_ANCHOR} position={[0, 0, GZ]} />
 
-      {/* Soft warm backlit glow, 1.5 mm off the wall behind the backing board (not clickable),
-          plus a very faint warm bounce light in front */}
+      {/* LED wall spill, 1.5 mm off the wall behind the band (not clickable), plus a very faint
+          bounce light in front in the LED's glow colour */}
       <mesh ref={haloRef} geometry={halo.geometry} material={halo.material} position={[0, 0, 0.0015]} raycast={() => null} />
-      <pointLight ref={haloLightRef} position={[0, 0, 0.22]} color="#ffae52" intensity={0} distance={0.9} decay={2} />
+      <pointLight ref={haloLightRef} position={[0, 0, 0.22]} color={LED_MODE.glowColor} intensity={0} distance={0.9} decay={2} />
 
       <group
         onClick={(e) => {
@@ -662,17 +741,22 @@ export default function WallMirror() {
           clearHoverHint(HOVER_HINTS.mirror)
         }}
       >
-        {/* Backing board the glass sits on, then the four slim matte charcoal bezel bars */}
+        {/* Backing board behind the glass (tucked inside the band), then the four frosted LED
+            diffuser strips, flush with the glass face */}
         <mesh position={[0, 0, 0.005]}>
-          <boxGeometry args={[MIRROR_OUTER_W, MIRROR_OUTER_H, 0.006]} />
+          <boxGeometry args={[GW + BW, GH + BW, 0.006]} />
           <meshStandardMaterial color={FRAME_COLOR} roughness={0.9} />
         </mesh>
         {bars.map(([x, y, w, h], i) => (
-          <mesh key={i} position={[x, y, 0.002 + FD / 2]}>
-            <boxGeometry args={[w, h, FD]} />
-            <meshStandardMaterial color={FRAME_COLOR} roughness={0.78} metalness={0.15} />
+          <mesh key={i} ref={i === 0 ? bandRef : undefined} position={[x, y, BAND_Z0 + BAND_D / 2]} material={led.barMaterials}>
+            <boxGeometry args={[w, h, BAND_D]} />
           </mesh>
         ))}
+        {/* Touch-sensor icon on the glass, just above the bottom band (hidden under the camera / selfie) */}
+        <group position={[0, -GH / 2 + LED.touchIcon.fromBottom, GZ + 0.0003]} visible={!shownTex}>
+          <mesh ref={iconRef} geometry={led.iconRing} material={led.icon} />
+          <mesh geometry={led.iconDot} material={led.icon} />
+        </group>
         {/* Plain dark glass: what shows whenever the reflection is off (outside, transitions) */}
         <mesh position={[0, 0, GZ - 0.0008]} userData={{ mirrorGlass: true }}>
           <planeGeometry args={[GW, GH]} />
@@ -710,7 +794,7 @@ export default function WallMirror() {
       {/* Hover tooltip just above the frame */}
       {hovered && (
         <mesh position={[0, MIRROR_OUTER_H / 2 + 0.05, 0.03]} raycast={() => null}>
-          <planeGeometry args={[TIP_W, (TIP_W * 96) / 512]} />
+          <planeGeometry args={[TIP_W, (TIP_W * 192) / 1024]} />
           <meshBasicMaterial map={tooltip.texture} transparent depthWrite={false} toneMapped={false} />
         </mesh>
       )}
