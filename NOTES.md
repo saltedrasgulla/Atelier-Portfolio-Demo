@@ -551,6 +551,10 @@ Short-term ideas offered: left-align the text (Vite's default `text-align: cente
 | 2026-12-30 | `a2f7e2e` | Sidebar achievements icon: trophy SVG → Vibhu's hand-drawn padlock `public/lock.jpg` (`LockIcon`, round 40 px, image zoomed 1.3×); the `{n}/10` badge is now a black tag with white text and 2 px corners (was a pink / lime pill — the locked vs open colour cue is gone) |
 | 2026-12-30 | `a2f7e2e` | Monitor screen 1.1× (towards the door + downwards, shorter visible neck), base corners 20 → 10 mm. Checked start view + monitor focus |
 | 2026-12-30 | `a2f7e2e` | Monitor: neck lighter `#4a4d55`, screen raised 2 cm on a taller neck (`SCREEN_RAISE`) |
-| 2026-12-30 | *(uncommitted)* | sem1pics reordered by Vibhu: now 1.jpeg, **2.png**, **3.jpeg**, 4.jpeg (replaced), 5.jpeg; `PhotosWindow.jsx` list updated |
-| 2026-12-30 | *(uncommitted)* | AtelierOS "Shutting down…" screen: teal `#008080` → steel blue `#7094A5` (`PowerScreen.jsx`; tried `#A9C1CD`, `#8AB6CC`, `#809CAA`, `#8DACBC`) |
-| 2026-12-30 | *(uncommitted)* | Monitor stand re-centred under the wider screen (it was 2 cm off-centre after the 1.1× resize) |
+| 2026-12-30 | `62fa523` | sem1pics reordered by Vibhu: now 1.jpeg, **2.png**, **3.jpeg**, 4.jpeg (replaced), 5.jpeg; `PhotosWindow.jsx` list updated |
+| 2026-12-30 | `62fa523` | AtelierOS "Shutting down…" screen: teal `#008080` → steel blue `#7094A5` (`PowerScreen.jsx`; tried `#A9C1CD`, `#8AB6CC`, `#809CAA`, `#8DACBC`) |
+| 2026-12-30 | `62fa523` | Monitor stand re-centred under the wider screen (it was 2 cm off-centre after the 1.1× resize) |
+| 2026-12-30 | *(uncommitted)* | DesktopOS desktop icons ×0.9 (folder 32 → 28.8 px, label 10.5 → 9.45 px, tile 76 → 68.4 px) |
+| 2026-12-30 | *(uncommitted)* | Book page labels: "Page N" → just "N" (`SecretBookModal.jsx`, all books) |
+| 2026-12-30 | *(uncommitted)* | Shelf spines: Book 1 title split — CHILDHOOD bold, MEMORIES normal-weight Amatic SC (`titleLight`; `verticalText` now takes runs); Book 2 BYSHAS background painted water → sky-blue woven bookcloth `#6ea6d6` (Vibhu's Knopf spine photo); then VIBHU GUPTA removed, BYSHAS centred on the spine (y 0.35–0.65) with a thin black outline (`verticalText` `outline` option) |
+| 2026-12-30 | *(uncommitted)* | Book 3 spine → new `ornate` style after Vibhu's clothbound-classic photo: orange woven cloth, gold foil double border, pointed-arch canopies at both ends, dotted field, palette + brush motifs (no knights), only **ARTS** in the centre (white first, then black at Vibhu's ask). `wovenCloth()` helper now shared with BYSHAS; the old 'beartown' style stays in the file unused. Books still need work (Vibhu) |

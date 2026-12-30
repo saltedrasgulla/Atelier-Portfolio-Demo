@@ -479,7 +479,7 @@ function Page({ book, side, index, style, nav, shade }) {
           ...(book.pages ? { fontFamily: 'Arial, Helvetica, sans-serif', fontSize: '11px' } : {}),
         }}
       >
-        Page {index + 1}
+        {index + 1}
       </div>
 
       {book.pages ? (

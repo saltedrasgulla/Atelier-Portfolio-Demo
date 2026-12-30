@@ -32,17 +32,18 @@ function DesktopIcon({ icon, label, onOpen }) {
       onClick={onOpen}
       style={{
         display: 'flex', flexDirection: 'column', alignItems: 'center',
-        cursor: 'pointer', width: '76px', textAlign: 'center',
-        padding: '6px', borderRadius: '6px', transition: 'background 0.2s'
+        // ×0.9 (2026-12-30): was 76 px wide, 6 px padding, 32 px icon, 10.5 px label
+        cursor: 'pointer', width: '68.4px', textAlign: 'center',
+        padding: '5.4px', borderRadius: '6px', transition: 'background 0.2s'
       }}
       onMouseOver={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.1)'}
       onMouseOut={(e) => e.currentTarget.style.background = 'transparent'}
     >
-      <div style={{ fontSize: '32px', lineHeight: 1, marginBottom: '5px' }}>{icon}</div>
+      <div style={{ fontSize: '28.8px', lineHeight: 1, marginBottom: '4.5px' }}>{icon}</div>
       {/* One line, compact: explicit lineHeight overrides the large inherited page default */}
       <span
         style={{
-          fontSize: '10.5px',
+          fontSize: '9.45px',
           lineHeight: 1.25,
           whiteSpace: 'nowrap',
           textShadow: '0 1px 3px rgba(0,0,0,0.8)',
