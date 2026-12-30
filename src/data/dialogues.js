@@ -58,6 +58,10 @@ export const DIALOGUES = {
     },
     { speaker: 'Leo', text: "It's called fresh air, Mr. Koal. Look it up." },
   ],
+  skeleton: [
+    { speaker: 'Mr. Koal', text: "Told you. Every hostel room has one. This one's still waiting for placements." },
+    { speaker: 'Leo', text: "Leave him alone, he's been in there since first-year exams." },
+  ],
 }
 
 export const DEFAULT_HINT = 'Hover over objects in the room to inspect.'
@@ -69,6 +73,8 @@ export const HOVER_HINTS = {
   diary: { tag: 'DIARY', text: 'A worn leather diary. Click to read' },
   entrance: { tag: 'ENTRANCE DOOR', text: 'Click on it' },
   almirah: { tag: 'ALMIRAH', text: 'Click a door to open or close it' },
+  drawer: { tag: 'DRAWER', text: 'Click to slide it open or shut' },
+  skeleton: { tag: 'SKELETON', text: 'He noticed you. Click to say hi' },
   mirror: { tag: 'MIRROR', text: 'Click to look in the mirror' },
   mainSwitch: { tag: 'SWITCHBOARD', text: 'Left switch: main tube light' },
   balcony: { tag: 'BALCONY DOOR', text: 'Click the handle to open or close it.' },

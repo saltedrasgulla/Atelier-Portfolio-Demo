@@ -1,17 +1,46 @@
 /* Almirah (wardrobe) in the corner of the wall opposite the desk and the Entrance Wall, back
    against the Entrance Wall, doors facing the bed's foot.
    Vibhu's sketch: 90 wide × 60 deep × 211 tall, 20 mm doors, round pulls 1 m below the top.
-   Three parts: the carcass (hollow, wood back board + hanging rod) and two hinged doors with
-   the photo's irregular vertical grooves. Click a door to swing it open / shut. */
+   Three parts: the carcass (wood back board, hanging rod, a drawer module at mid-height) and two
+   hinged doors with the photo's irregular vertical grooves. Click a door to swing it open / shut.
+   A skeleton (AlmirahSkeleton.jsx) sits on the drawer and notices you when a door opens. */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { HOVER_HINTS } from '../data/dialogues'
 import { ALMIRAH, BED } from './furnitureConfig'
 import { makeWoodTexture } from './woodTexture'
 import { useAchievementStore } from '../store/useAchievementStore'
+import AlmirahSkeleton from './AlmirahSkeleton'
+
+// Drawer unit palette (Vibhu's brief, 2026-12-30)
+const ALMIRAH_DRAWER_STYLE = {
+  housingBoxColor: '#6c7178', // clean matte medium grey for the entire outer drawer box (echoes the grey desk pinboard)
+  topCoveringColor: '#d4d8dd', // subtle whitish-grey matte covering surface right under the skeleton
+  drawerFrontColor: '#e4e6ea', // crisp off-white drawer face (black pull cutout kept)
+}
+// Closet light (Vibhu's brief, 2026-12-30): a focused cool-white gallery spot from the front-top of
+// the carcass (behind the door header, where an LED strip would sit), aimed at the skeleton so its
+// shadow falls on the drawer top and the back wood wall stays darker. Fades in while a door is
+// open; with both shut it sits at intensity 0 and its shadow map stops rendering.
+const CLOSET_LIGHT = {
+  // Crisp cool-white gallery LED (contrasts warm beige wood & sharpens grey bone crevices).
+  // Try '#d6e6ff' for slightly moodier/cooler moonlight, or '#f2f5fa' for neutral daylight.
+  color: '#e2ecff',
+  maxIntensity: 2.2, // tuned for spotLight with decay={2} so skull forehead NEVER clips to pure white
+  angle: 0.48, // tight cone focused on the skeleton — keeps the back beige wood wall darker
+  penumbra: 0.68, // soft natural pool edge (no harsh flashlight circle on the back panel)
+  distance: 1.75,
+  decay: 2,
+  // Mine — the brief was cut off after the values above
+  fadeSpeed: 4, // fade in / out with the doors (as before)
+  shadowMapSize: 1024, // ~1 mm per texel across the skeleton: thin ribs still cast
+  shadowBias: -0.0004,
+  shadowNormalBias: 0.004, // m — small, or thin bones' shadows come away from them
+}
 
 const { w, d, h, doorT, plinthH } = ALMIRAH
 // Built in a local frame — back board at x = 0, door fronts at x = -d (doors face local -X),
@@ -47,6 +76,63 @@ const GROOVES = {
 const GROOVE_COLOR = '#a69079'
 const METAL = '#c4c6c9'
 
+// Drawer module (2026-12-30, Vibhu's photo: flat off-white front with a finger-pull scoop cut into
+// the top edge): a shelf under it, the drawer, a shelf on top (the skeleton's seat). Front flush
+// with the shelves, just behind the closed doors. Click the drawer to slide it out / in: it waits
+// for both doors to be fully open (opens them if needed), and closing a door pushes it in first.
+const DRAWER = {
+  bottom: 0.64, // top face of the shelf under the drawer (was 0.88 — Vibhu: lower)
+  height: 0.24, // between the two shelves
+  inset: 0.004, // front face this far behind the carcass front
+  gap: 0.002, // round the drawer front
+  notchW: 0.26, // finger-pull scoop: width, depth, rounding of its ends
+  notchD: 0.026,
+  notchR: 0.014,
+  // fixed strips on both carcass sides: the doors open 88° (not 90°), so their edges lean ~1–3 cm
+  // into the opening — the narrower drawer slides past them
+  spacer: 0.024,
+  slide: 0.32, // how far it pulls out
+  speed: 6, // damping rate of the slide
+  boxDepth: 0.5, // drawer box behind the front
+  boxW: 0.8,
+  boxH: 0.17,
+  boxT: 0.012,
+}
+const DRAWER_FX = XB + DRAWER.inset
+const DRAWER_FRONT_W = w - 2 * BOARD - 2 * DRAWER.spacer - 2 * DRAWER.gap
+const DRAWER_FRONT_H = DRAWER.height - 2 * DRAWER.gap
+const DRAWER_SEAT = DRAWER.bottom + DRAWER.height + BOARD // top of the upper shelf
+const ROD_Y = 1.92 // hanging rod (was 1.70; raised to clear the skeleton's head)
+// Skeleton (public/models/skeleton_shaded.glb): 0.58 m tall, depth z −0.117 (back of the pelvis) → 0.42
+// (toes), facing +Z → turned to face the doors and centred in the depth of the drawer top, so it
+// clears the back board and the closed doors by ~1 cm each. Across, it sits 3.5 cm off-centre
+// (local +Z = world -X): its waving right hand is on the bed-wall side and would reach 2 cm into
+// that side board; this leaves it 1.5 cm clear
+const SKELETON_X = (DRAWER_FX + x1 - BOARD) / 2 + (0.42 - 0.117) / 2
+const SKELETON_Z = ZMID + 0.035
+
+// Drawer front: across = local z, up = local y, BOARD thick, front face towards the doors (-X)
+function makeDrawerFront() {
+  const W = DRAWER_FRONT_W
+  const H = DRAWER_FRONT_H
+  const { notchW: nw, notchD: nd, notchR: r } = DRAWER
+  const shape = new THREE.Shape()
+  shape.moveTo(-W / 2, 0)
+  shape.lineTo(W / 2, 0)
+  shape.lineTo(W / 2, H)
+  shape.lineTo(nw / 2 + r, H)
+  shape.bezierCurveTo(nw / 2, H, nw / 2, H - nd, nw / 2 - r, H - nd)
+  shape.lineTo(-nw / 2 + r, H - nd)
+  shape.bezierCurveTo(-nw / 2, H - nd, -nw / 2, H, -nw / 2 - r, H)
+  shape.lineTo(-W / 2, H)
+  shape.closePath()
+  const raw = new THREE.ExtrudeGeometry(shape, { depth: BOARD, bevelEnabled: false, curveSegments: 12 })
+  raw.rotateY(-Math.PI / 2) // shape x → local z, extrusion → local -x
+  const geo = toCreasedNormals(raw, Math.PI / 4)
+  raw.dispose()
+  return geo
+}
+
 // Box from min/max corners (world coords)
 function Box({ a, b, material, ...rest }) {
   return (
@@ -58,15 +144,18 @@ function Box({ a, b, material, ...rest }) {
 
 // side -1 = left door (hinge at z0), +1 = right door (hinge at z1). Pivot = the door's front
 // outer corner, so it swings out into the room (-X) without clipping the walls.
-function AlmirahDoor({ side, woodMat, grooveMat, metalMat, darkMat }) {
-  const [open, setOpen] = useState(false)
+function AlmirahDoor({ side, open, onToggle, drawerPosRef, doorAnglesRef, woodMat, grooveMat, metalMat, darkMat }) {
   const hingeRef = useRef()
   const setHoverHint = useElectricalStore((s) => s.setHoverHint)
   const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
 
   useFrame((_, delta) => {
     const g = hingeRef.current
-    if (g) g.rotation.y = THREE.MathUtils.damp(g.rotation.y, open ? side * OPEN_ANGLE : 0, DOOR_SPEED, delta)
+    if (!g) return
+    // stays open until the drawer has slid back in
+    const target = open || drawerPosRef.current > 0.005 ? side * OPEN_ANGLE : 0
+    g.rotation.y = THREE.MathUtils.damp(g.rotation.y, target, DOOR_SPEED, delta)
+    doorAnglesRef.current[side] = Math.abs(g.rotation.y)
   })
 
   const dir = -side // door extends from its hinge towards +z (left) or -z (right)
@@ -82,7 +171,7 @@ function AlmirahDoor({ side, woodMat, grooveMat, metalMat, darkMat }) {
       onClick={(e) => {
         e.stopPropagation()
         if (!open) useAchievementStore.getState().recordProgress('almirah')
-        setOpen((o) => !o)
+        onToggle()
       }}
       onPointerOver={(e) => {
         e.stopPropagation()
@@ -127,7 +216,104 @@ function AlmirahDoor({ side, woodMat, grooveMat, metalMat, darkMat }) {
   )
 }
 
+// Soft spot from the almirah's ceiling onto the skeleton; always mounted (intensity 0 when shut, so
+// no shader recompiles), fades in while a door is open
+function ClosetLight({ on, position, targetPosition }) {
+  const lightRef = useRef()
+  const target = useMemo(() => new THREE.Object3D(), [])
+  useFrame((_, delta) => {
+    const l = lightRef.current
+    if (!l) return
+    const C = CLOSET_LIGHT
+    l.intensity = THREE.MathUtils.damp(l.intensity, on ? C.maxIntensity : 0, C.fadeSpeed, Math.min(delta, 0.05))
+    if (!on && l.intensity < 0.002) l.intensity = 0
+    // Stays in the scene at 0 when off: taking it out would recompile every lit material each time
+    // the doors open. Its shadow pass only runs while it's lit (and once at the start, so the
+    // shader never samples a missing shadow map).
+    l.shadow.autoUpdate = l.intensity > 0 || !l.shadow.map
+  })
+  const C = CLOSET_LIGHT
+  return (
+    <>
+      <primitive object={target} position={targetPosition} />
+      <spotLight
+        ref={lightRef}
+        position={position}
+        target={target}
+        color={C.color}
+        intensity={0}
+        angle={C.angle}
+        penumbra={C.penumbra}
+        decay={C.decay}
+        distance={C.distance}
+        castShadow
+        shadow-mapSize={[C.shadowMapSize, C.shadowMapSize]}
+        shadow-bias={C.shadowBias}
+        shadow-normalBias={C.shadowNormalBias}
+        shadow-camera-near={0.05}
+      />
+    </>
+  )
+}
+
+// The sliding drawer (front + box). Built in place; the group slides along -X (towards the doors).
+function AlmirahDrawer({ open, onToggle, front, posRef, doorAnglesRef, mats }) {
+  const slideRef = useRef()
+  const setHoverHint = useElectricalStore((s) => s.setHoverHint)
+  const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
+
+  useFrame((_, delta) => {
+    const g = slideRef.current
+    if (!g) return
+    const angles = doorAnglesRef.current
+    const doorsClear = Math.min(angles[-1], angles[1]) > OPEN_ANGLE - 0.02 // within ~1°: their edges lean less into the opening
+    const target = open && doorsClear ? DRAWER.slide : 0
+    posRef.current = THREE.MathUtils.damp(posRef.current, target, DRAWER.speed, Math.min(delta, 0.05))
+    g.position.x = -posRef.current
+  })
+
+  const bx0 = DRAWER_FX + BOARD // box starts behind the front
+  const bx1 = bx0 + DRAWER.boxDepth
+  const by0 = DRAWER.bottom + 0.012 // clears the shelf (runners)
+  const by1 = by0 + DRAWER.boxH
+  const bz = DRAWER.boxW / 2
+  const t = DRAWER.boxT
+  const scoopBottom = DRAWER.bottom + DRAWER.gap + DRAWER_FRONT_H - DRAWER.notchD
+  return (
+    <group
+      ref={slideRef}
+      onClick={(e) => {
+        e.stopPropagation()
+        onToggle()
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation()
+        document.body.style.cursor = 'pointer'
+        setHoverHint(HOVER_HINTS.drawer)
+      }}
+      onPointerOut={() => {
+        document.body.style.cursor = 'auto'
+        clearHoverHint(HOVER_HINTS.drawer)
+      }}
+    >
+      <mesh geometry={front} position={[DRAWER_FX + BOARD, DRAWER.bottom + DRAWER.gap, ZMID]} material={mats.drawer} castShadow receiveShadow />
+      {/* dark strip behind the finger-pull scoop */}
+      <Box a={[bx0 + 0.006, scoopBottom - 0.015, ZMID - DRAWER.notchW / 2 - 0.02]} b={[bx0 + 0.009, DRAWER.bottom + DRAWER.height - DRAWER.gap, ZMID + DRAWER.notchW / 2 + 0.02]} material={mats.recess} />
+      {/* box: bottom, sides, back */}
+      <Box a={[bx0, by0, ZMID - bz]} b={[bx1, by0 + 0.008, ZMID + bz]} material={mats.drawer} receiveShadow />
+      <Box a={[bx0, by0, ZMID - bz]} b={[bx1, by1, ZMID - bz + t]} material={mats.drawer} receiveShadow />
+      <Box a={[bx0, by0, ZMID + bz - t]} b={[bx1, by1, ZMID + bz]} material={mats.drawer} receiveShadow />
+      <Box a={[bx1 - t, by0, ZMID - bz + t]} b={[bx1, by1, ZMID + bz - t]} material={mats.drawer} receiveShadow />
+    </group>
+  )
+}
+
 export default function Almirah() {
+  // Both doors' open state lives here so the skeleton inside can react to either
+  const [doors, setDoors] = useState({ [-1]: false, [1]: false })
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const drawerPosRef = useRef(0) // how far the drawer is out (m), written by the drawer each frame
+  const doorAnglesRef = useRef({ [-1]: 0, [1]: 0 }) // |hinge angle| of each door, written by the doors
   const doorTex = useMemo(() => makeWoodTexture({ vertical: true, seed: 11 }), [])
   const bodyTex = useMemo(() => makeWoodTexture({ vertical: true, seed: 29 }), [])
   const mats = useMemo(
@@ -139,16 +325,23 @@ export default function Almirah() {
       // no metalness: there is no env map, metal renders near-black
       metal: new THREE.MeshStandardMaterial({ color: METAL, roughness: 0.35 }),
       dark: new THREE.MeshStandardMaterial({ color: '#8f9195', roughness: 0.45 }),
+      drawer: new THREE.MeshStandardMaterial({ color: ALMIRAH_DRAWER_STYLE.drawerFrontColor, emissive: ALMIRAH_DRAWER_STYLE.drawerFrontColor, emissiveIntensity: 0.3, roughness: 0.8 }),
+      // matte grey housing (shelves + side rails) with a whitish-grey top covering under the skeleton
+      housing: new THREE.MeshStandardMaterial({ color: ALMIRAH_DRAWER_STYLE.housingBoxColor, emissive: ALMIRAH_DRAWER_STYLE.housingBoxColor, emissiveIntensity: 0.25, roughness: 0.92 }),
+      cover: new THREE.MeshStandardMaterial({ color: ALMIRAH_DRAWER_STYLE.topCoveringColor, emissive: ALMIRAH_DRAWER_STYLE.topCoveringColor, emissiveIntensity: 0.12, roughness: 0.9 }),
+      recess: new THREE.MeshStandardMaterial({ color: '#3e3b38', roughness: 0.9 }),
     }),
     [doorTex, bodyTex]
   )
+  const drawerFront = useMemo(() => makeDrawerFront(), [])
   useEffect(
     () => () => {
       doorTex.dispose()
       bodyTex.dispose()
+      drawerFront.dispose()
       Object.values(mats).forEach((m) => m.dispose())
     },
-    [doorTex, bodyTex, mats]
+    [doorTex, bodyTex, drawerFront, mats]
   )
 
   const inZ0 = z0 + BOARD
@@ -165,13 +358,68 @@ export default function Almirah() {
       {/* Plinth board under the doors */}
       <Box a={[XB, 0, inZ0]} b={[XB + BOARD, plinthH, inZ1]} material={mats.body} receiveShadow />
       {/* Inside: hanging rod (the top shelf was removed — Vibhu) */}
-      <mesh position={[(XB + x1) / 2, 1.7, ZMID]} rotation={[Math.PI / 2, 0, 0]} material={mats.metal}>
+      <mesh position={[(XB + x1) / 2, ROD_Y, ZMID]} rotation={[Math.PI / 2, 0, 0]} material={mats.metal}>
         <cylinderGeometry args={[0.012, 0.012, inZ1 - inZ0, 16]} />
       </mesh>
 
+      {/* Drawer module: shelf under, side spacers, the sliding drawer, shelf on top */}
+      <Box a={[DRAWER_FX, DRAWER.bottom - BOARD, inZ0]} b={[x1 - BOARD, DRAWER.bottom, inZ1]} material={mats.housing} castShadow receiveShadow />
+      {/* top shelf: box faces +x −x +y −y +z −z → the top face (+y) is the covering */}
+      <Box
+        a={[DRAWER_FX, DRAWER_SEAT - BOARD, inZ0]}
+        b={[x1 - BOARD, DRAWER_SEAT, inZ1]}
+        material={[mats.housing, mats.housing, mats.cover, mats.housing, mats.housing, mats.housing]}
+        castShadow
+        receiveShadow
+      />
+      {[inZ0, inZ1 - DRAWER.spacer].map((za) => (
+        <Box key={za} a={[DRAWER_FX, DRAWER.bottom, za]} b={[x1 - BOARD, DRAWER.bottom + DRAWER.height, za + DRAWER.spacer]} material={mats.housing} receiveShadow />
+      ))}
+      <AlmirahDrawer
+        open={drawerOpen}
+        onToggle={() => {
+          if (!drawerOpen) setDoors({ [-1]: true, [1]: true }) // it only clears both doors fully open
+          setDrawerOpen((o) => !o)
+        }}
+        front={drawerFront}
+        posRef={drawerPosRef}
+        doorAnglesRef={doorAnglesRef}
+        mats={mats}
+      />
+
+      {/* Closet light: front-top of the carcass, aimed at the middle of the skeleton */}
+      <ClosetLight
+        on={doors[-1] || doors[1]}
+        position={[XB + 0.05, h - BOARD - 0.05, SKELETON_Z]}
+        targetPosition={[SKELETON_X - 0.1, DRAWER_SEAT + 0.28, SKELETON_Z]}
+      />
+
+      {/* Skeleton flush on the drawer's top covering, facing the doors (local -X) */}
+      <AlmirahSkeleton
+        doorsOpen={doors[-1] || doors[1]}
+        doorAnglesRef={doorAnglesRef}
+        fullOpenAngle={OPEN_ANGLE}
+        position={[SKELETON_X, DRAWER_SEAT, SKELETON_Z]}
+        rotation={[0, -Math.PI / 2, 0]}
+      />
+
       {/* ---------- Doors ---------- */}
       {[-1, 1].map((side) => (
-        <AlmirahDoor key={side} side={side} woodMat={mats.door} grooveMat={mats.groove} metalMat={mats.metal} darkMat={mats.dark} />
+        <AlmirahDoor
+          key={side}
+          side={side}
+          open={doors[side]}
+          onToggle={() => {
+            if (doors[side]) setDrawerOpen(false) // closing a door pushes the drawer in first
+            setDoors((d) => ({ ...d, [side]: !d[side] }))
+          }}
+          drawerPosRef={drawerPosRef}
+          doorAnglesRef={doorAnglesRef}
+          woodMat={mats.door}
+          grooveMat={mats.groove}
+          metalMat={mats.metal}
+          darkMat={mats.dark}
+        />
       ))}
     </group>
   )

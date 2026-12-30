@@ -78,6 +78,34 @@ export function playLatchClick() {
   }
 }
 
+// Skeleton in the almirah: a quick dry rattle of bones (short band-passed knocks + a hollow tock)
+export function playBoneClack() {
+  try {
+    const c = audio()
+    if (!c) return
+    const t = c.currentTime
+    for (const [dt, f] of [[0, 1500], [0.05, 1150], [0.085, 1700], [0.14, 1300], [0.2, 1550]]) {
+      const len = Math.floor(c.sampleRate * 0.018)
+      const buf = c.createBuffer(1, len, c.sampleRate)
+      const d = buf.getChannelData(0)
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 5
+      const src = c.createBufferSource()
+      src.buffer = buf
+      const bp = c.createBiquadFilter()
+      bp.type = 'bandpass'
+      bp.frequency.value = f
+      bp.Q.value = 6
+      const g = c.createGain()
+      g.gain.value = 0.45
+      src.connect(bp).connect(g).connect(c.destination)
+      src.start(t + dt)
+    }
+    tone(c, { freq: 420, glideTo: 300, start: t, dur: 0.06, gain: 0.05, type: 'triangle' })
+  } catch {
+    // audio not unlocked / unavailable: stay silent
+  }
+}
+
 // Achievement chime: 'task' = two bright notes, 'gate' / 'perfect' = a rising arpeggio
 export function playChime(variant = 'task') {
   const c = audio()

@@ -33,7 +33,8 @@ export const PORTFOLIO = {
       {
         heading: 'About Me',
         paragraphs: [
-          "I like building things people can actually play with. This room is my biggest one so far: I took the real AutoCAD measurements of my hostel room (3.40 m × 2.67 m × 2.90 m) and rebuilt it piece by piece in React Three Fiber — the desk, the shelf, the switchboard, even the computer you're using right now.",
+          "A creative technologist living where code meets art. I spend my days around coding, creativity, playful interaction & design, and CG work. I love studying and combining skills across different fields — to create, and to explore more possibilities.",
+          "I like building things people can actually interact with. This room is my biggest one so far: I took the real AutoCAD measurements of my hostel room (3.40 m × 2.67 m × 2.90 m) and rebuilt it piece by piece in React Three Fiber — the desk, the shelf, the switchboard, even the computer you're using right now.",
           "Right now I'm in my first year at Thapar, graduating in 2030. I mostly code in JavaScript and Python, and I'm strengthening my foundations in Data Structures and Algorithms. Next, I want to explore game development and more work at the intersection of engineering and creative design.",
         ],
         // wide: full-width photo under the text (like the reference)
