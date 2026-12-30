@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useWorldStore } from '../store/useWorldStore'
 import DoorPortal from './DoorPortal'
@@ -6,6 +6,8 @@ import { useDoorRattle, rattleOffset, blockIfLocked } from './useDoorRattle'
 import * as THREE from 'three'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { HOVER_HINTS } from '../data/dialogues'
+import { makeSteppedCasing, casingZ } from './doorCasing'
+import { newLeverState, stepLever } from './doorLever'
 
 /* Balcony doorway (world meters; the Window Wall is the plane z = 0, room is +z).
    Opening must match DOORWAY in Room.jsx (x 0.137 → 0.857, 0 → 1.85 m).
@@ -24,6 +26,11 @@ const FRAME_D = FRAME_FRONT - FRAME_BACK
 const FRAME_CZ = (FRAME_FRONT + FRAME_BACK) / 2
 const HEAD_H = 0.04
 const SILL_H = 0.012
+const FRAME_COLOR = '#b8bcc2' // Light architectural grey
+// Balcony side (Vibhu, 2026-12-30): the EE 305 door's 2-tier stepped casing (doorCasing.js) in the
+// frame grey, round the whole door + transom unit — up to the transom glass top, so the head bar
+// and the transom's side strips still show inside it. The room side is unchanged.
+const CASING_TOP = 2.41
 
 // Door leaf: 3 mm gap all round, room face recessed 10 mm behind the frame face
 const GAP = 0.003
@@ -41,7 +48,9 @@ const DOOR_SPEED = 3.5
 
 // Matte black lever handle on a square rose (Vibhu's reference, 2026-12-27; was a plain grey bar).
 // `side` 1 = on the room face (sticks out +Z), -1 = on the outer face. The lever points towards
-// the hinge (-X), so it never overhangs the door's free edge.
+// the hinge (-X), so it never overhangs the door's free edge. Neck + lever sit in a pivot group on
+// the spindle axis (`leverRef`), turned about +z by the shared lever motion (doorLever.js, same as
+// the EE 305 door): a positive angle drops the free tip on both faces.
 const HANDLE_MAT = { color: '#1b1b1d', roughness: 0.55, metalness: 0.3 }
 const ROSE = 0.05 // square rose plate
 const ROSE_T = 0.008
@@ -51,7 +60,7 @@ const LEVER_L = 0.11 // lever length (was 0.13)
 const LEVER_H = 0.02
 const LEVER_T = 0.016
 
-function DoorHandle({ position, side = 1, onToggle }) {
+function DoorHandle({ position, side = 1, onToggle, leverRef, onHover }) {
   return (
     <group
       position={position}
@@ -62,23 +71,27 @@ function DoorHandle({ position, side = 1, onToggle }) {
       }}
       onPointerOver={() => {
         document.body.style.cursor = 'pointer'
+        onHover(true)
       }}
       onPointerOut={() => {
         document.body.style.cursor = 'auto'
+        onHover(false)
       }}
     >
       <mesh position={[0, 0, ROSE_T / 2]}>
         <boxGeometry args={[ROSE, ROSE, ROSE_T]} />
         <meshStandardMaterial {...HANDLE_MAT} />
       </mesh>
-      <mesh position={[0, 0, ROSE_T + NECK_L / 2]}>
-        <boxGeometry args={[NECK, NECK, NECK_L]} />
-        <meshStandardMaterial {...HANDLE_MAT} />
-      </mesh>
-      <mesh position={[NECK / 2 - LEVER_L / 2, 0, ROSE_T + NECK_L + LEVER_T / 2 - 0.004]}>
-        <boxGeometry args={[LEVER_L, LEVER_H, LEVER_T]} />
-        <meshStandardMaterial {...HANDLE_MAT} />
-      </mesh>
+      <group ref={leverRef}>
+        <mesh position={[0, 0, ROSE_T + NECK_L / 2]}>
+          <boxGeometry args={[NECK, NECK, NECK_L]} />
+          <meshStandardMaterial {...HANDLE_MAT} />
+        </mesh>
+        <mesh position={[NECK / 2 - LEVER_L / 2, 0, ROSE_T + NECK_L + LEVER_T / 2 - 0.004]}>
+          <boxGeometry args={[LEVER_L, LEVER_H, LEVER_T]} />
+          <meshStandardMaterial {...HANDLE_MAT} />
+        </mesh>
+      </group>
     </group>
   )
 }
@@ -110,6 +123,11 @@ export default function WindowPanel() {
   const hingeRef = useRef()
   const swing = useRef(0) // damped swing angle; the locked-door rattle is added on top
   const rattleAt = useDoorRattle('balcony')
+  // Handle levers (both faces), driven together from refs in useFrame
+  const roomLeverRef = useRef()
+  const outerLeverRef = useRef()
+  const lever = useRef(newLeverState())
+  const setLeverHover = (on) => (lever.current.hovering = on)
 
   const toggleDoor = () => {
     if (!doorOpen) {
@@ -119,13 +137,18 @@ export default function WindowPanel() {
     setDoorOpen('balcony', !doorOpen)
   }
 
-  // Smooth swing; negative Y rotation swings the leaf toward +Z (into the room)
-  useFrame((_, delta) => {
+  // Smooth swing; negative Y rotation swings the leaf toward +Z (into the room). The handle levers
+  // press first and the leaf waits for the latch, like the EE 305 door.
+  useFrame((_, rawDelta) => {
     const hinge = hingeRef.current
     if (!hinge) return
-    const target = doorOpen ? -DOOR_OPEN_ANGLE : 0
-    swing.current = THREE.MathUtils.damp(swing.current, target, DOOR_SPEED, delta)
+    const delta = Math.min(rawDelta, 0.05)
+    const lv = lever.current
+    stepLever(lv, doorOpen, rattleAt.current, delta)
+    swing.current = THREE.MathUtils.damp(swing.current, lv.swingOpen ? -DOOR_OPEN_ANGLE : 0, DOOR_SPEED, delta)
     hinge.rotation.y = swing.current + rattleOffset(rattleAt.current)
+    if (roomLeverRef.current) roomLeverRef.current.rotation.z = lv.angle
+    if (outerLeverRef.current) outerLeverRef.current.rotation.z = lv.angle
   })
 
   const glassMat = useMemo(
@@ -143,8 +166,21 @@ export default function WindowPanel() {
     []
   )
 
+  const casing = useMemo(
+    () => ({ geo: makeSteppedCasing(OPEN_X0, OPEN_X1, CASING_TOP), mat: new THREE.MeshStandardMaterial({ color: FRAME_COLOR, roughness: 0.7 }) }),
+    []
+  )
+  useEffect(
+    () => () => {
+      casing.geo.tier1.dispose()
+      casing.geo.tier2.dispose()
+      casing.mat.dispose()
+    },
+    [casing]
+  )
+
   // Shared materials to match your CAD aesthetics
-  const frameColor = "#b8bcc2" // Light architectural grey
+  const frameColor = FRAME_COLOR
   const doorColor = "#ffffff"  // Pure white door
   
   return (
@@ -179,6 +215,10 @@ export default function WindowPanel() {
           <meshStandardMaterial color={frameColor} roughness={0.7} />
         </mesh>
 
+        {/* Balcony side: stepped casing on the wall's outer face (z = FRAME_BACK) */}
+        <mesh geometry={casing.geo.tier2} material={casing.mat} position={[0, 0, casingZ(FRAME_BACK).tier2]} castShadow receiveShadow />
+        <mesh geometry={casing.geo.tier1} material={casing.mat} position={[0, 0, casingZ(FRAME_BACK).tier1]} castShadow receiveShadow />
+
         {/* Hinged door: pivots on its left room-side edge and swings into the room.
             Closed, the leaf sits inside the frame with a 3 mm gap all round. */}
         <group
@@ -209,8 +249,8 @@ export default function WindowPanel() {
           </mesh>
 
           {/* Door Handles (HANDLE_Y off the floor) on both faces — click to open/close */}
-          <DoorHandle position={[HANDLE_X - DOOR_X0, HANDLE_Y, 0]} onToggle={toggleDoor} />
-          <DoorHandle position={[HANDLE_X - DOOR_X0, HANDLE_Y, -DOOR_T]} side={-1} onToggle={toggleDoor} />
+          <DoorHandle position={[HANDLE_X - DOOR_X0, HANDLE_Y, 0]} onToggle={toggleDoor} leverRef={roomLeverRef} onHover={setLeverHover} />
+          <DoorHandle position={[HANDLE_X - DOOR_X0, HANDLE_Y, -DOOR_T]} side={-1} onToggle={toggleDoor} leverRef={outerLeverRef} onHover={setLeverHover} />
         </group>
 
         {/* Black LEAVE ROOM portal inside the opening, recessed behind the closed leaf

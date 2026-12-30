@@ -34,6 +34,8 @@ const ABOUT_REWRITES = [
 ]
 const isPlaceholder = (s) => typeof s !== 'string' || !s.trim() || s.includes('[')
 const keep = (list) => (list ?? []).filter((s) => !isPlaceholder(s))
+// `**…**` in portfolio.js section paragraphs → <strong> (runs after escaping; * isn't escaped)
+const bold = (html) => html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
 
 // Standard Google tag, guarded so it only runs on the live domain
 const gaTag = () => `<!-- Google tag (gtag.js): live site only -->
@@ -119,7 +121,7 @@ function renderAbout(P, { analytics, warn }) {
     const paras = keep(s.paragraphs)
     if (isPlaceholder(s.heading) || !paras.length) continue
     out.push(`<h2>${esc(s.heading)}</h2>`)
-    paras.forEach((t) => out.push(`<p>${text(t)}</p>`))
+    paras.forEach((t) => out.push(`<p>${bold(text(t))}</p>`))
   }
 
   const jobs = (P.experience ?? []).filter((x) => !isPlaceholder(x.title))

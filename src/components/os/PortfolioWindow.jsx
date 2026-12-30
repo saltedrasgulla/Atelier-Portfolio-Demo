@@ -169,8 +169,11 @@ function ResumeBox({ notify }) {
   )
 }
 
+// `**…**` in portfolio.js text → bold
+const rich = (t) => t.split('**').map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))
+
 // `wide` figures span the column under the text (About Me photo); others float right
-function Figure({ figure, index }) {
+function Figure({ figure }) {
   return (
     <figure
       style={
@@ -203,7 +206,7 @@ function Figure({ figure, index }) {
         </div>
       )}
       <figcaption style={{ fontFamily: SERIF, fontSize: '9.5px', textAlign: 'center', marginTop: '4px', color: TEXT }}>
-        <b>Figure {index}:</b> {figure.caption}
+        {figure.caption}
       </figcaption>
     </figure>
   )
@@ -242,8 +245,6 @@ function HomePage({ go }) {
 
 function AboutPage({ notify }) {
   const a = P.about
-  // Figures are numbered 1, 2, … over the sections that have one
-  const figNo = a.sections.map((s, i) => a.sections.slice(0, i + 1).filter((t) => t.figure).length)
   return (
     <>
       <PageTitle khand>Welcome</PageTitle>
@@ -255,16 +256,16 @@ function AboutPage({ notify }) {
         </p>
       ))}
       <ResumeBox notify={notify} />
-      {a.sections.map((s, i) => (
+      {a.sections.map((s) => (
         <section key={s.heading} style={{ overflow: 'hidden', marginBottom: '6px' }}>
           <h2 style={subheadBold('26px', { margin: '6px 0 8px' })}>{s.heading}</h2>
-          {s.figure && !s.figure.wide && <Figure figure={s.figure} index={figNo[i]} />}
+          {s.figure && !s.figure.wide && <Figure figure={s.figure} />}
           {s.paragraphs.map((t, j) => (
             <p key={j} className="pf-p">
-              {t}
+              {rich(t)}
             </p>
           ))}
-          {s.figure?.wide && <Figure figure={s.figure} index={figNo[i]} />}
+          {s.figure?.wide && <Figure figure={s.figure} />}
         </section>
       ))}
       <p className="pf-p" style={{ marginTop: '8px' }}>

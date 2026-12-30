@@ -19,14 +19,14 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RoundedBox } from '@react-three/drei'
-import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { HOVER_HINTS } from '../data/dialogues'
 import { useWorldStore } from '../store/useWorldStore'
 import DoorPortal from './DoorPortal'
 import DoorHandle from './DoorHandle'
 import { useDoorRattle, rattleOffset, blockIfLocked } from './useDoorRattle'
-import { playLatchClick } from '../utils/sfx'
+import { newLeverState, stepLever } from './doorLever'
+import { makeSteppedCasing, casingZ, uShape } from './doorCasing'
 
 // Opening (same x as the balcony door)
 const OPEN_X0 = 0.137
@@ -52,103 +52,21 @@ const LEAF_INSET = 0.005
 
 const HANDLE_X = 0.8 // handle side; hinges on the Desk-Wall side (same as the balcony door)
 
-// Corridor-side 2-tier stepped border (2026-12-30, Vibhu's reference of a bold stepped door casing;
-// replaced 6 separate rounded architrave strips + 3 frame blocks that read as gapped rectangles):
-//   Tier 2 — inner step: 26 mm wide face round the opening, 14 mm proud of the corridor wall,
-//            continuing as the jamb lining through the wall to the room-side pocket.
-//   Tier 1 — outer casing: 65 mm wide, 28 mm proud, legs down to the floor. Both tiers: 5 mm rounded bevel.
-// Each is ONE inverted-U ExtrudeGeometry (no corner seams). The room side sits in its 60 mm pocket
-// (wall proud on the handle side + above), so it has no wall face for a casing: there the lining's
-// room face is the frame, as before.
-const TIER2_W = 0.026
-const TIER2_D = 0.014
-const TIER1_W = 0.065 // 95 mm first, trimmed to Vibhu's marked outline (2026-12-30)
-const TIER1_D = 0.028
-const FRAME_BEVEL = 0.005 // rounded 5-segment bevel on both tiers (was a 3 mm chamfer on Tier 1 only)
-const FRAME_BEVEL_SEGMENTS = 5
-const TIER2_TUCK = 0.01 // Tier 2 runs this far back into the jamb lining, so its back bevel hides there
+// Corridor side: the 2-tier stepped casing in doorCasing.js (shared with the balcony door; it
+// replaced 6 separate rounded architrave strips + 3 frame blocks that read as gapped rectangles).
+// Its Tier 2 continues as the jamb lining through the wall to the room-side pocket. The room side
+// sits in its 60 mm pocket (wall proud on the handle side + above), so it has no wall face for a
+// casing: there the lining's room face is the frame, as before.
 const SEAM_COLOR = '#1b1e14' // dark backing in the leaf's reveal gap
 
 const DOOR_OPEN_ANGLE = THREE.MathUtils.degToRad(88)
 const DOOR_SPEED = 3.5
 
-// Handle lever (2026-12-30): press → latch click → door swings → spring return. Angles in rad,
-// positive = free tip down (both faces). Times in s from the click.
-const LEVER = {
-  press: 0.61, // ~35°
-  pressDur: 0.14, // Beat 1: crisp ease-out down
-  swingLead: 0.12, // Beat 2: the leaf starts swinging this long after the click
-  releaseAt: 0.24, // Beat 3: spring back from here
-  springZW: 16.7, // ζω (1/s): settles in ~0.24 s
-  springWd: 18.25, // damped ω (rad/s): ζ ≈ 0.67 → ~2° overshoot past horizontal
-  springEnd: 0.6, // residual < 0.1° by here
-  hover: 0.07, // ~4° tease while the pointer is on the handle
-  hoverSpeed: 14,
-}
-// Locked jiggle: 0° → 12° → 3° → 14° → 0° over 280 ms
-const JIGGLE_KEYS = [
-  [0, 0],
-  [0.06, 0.21],
-  [0.12, 0.052],
-  [0.19, 0.244],
-  [0.28, 0],
-]
-
-function leverPressAngle(t) {
-  if (t < 0 || t > LEVER.springEnd) return 0
-  if (t < LEVER.pressDur) return LEVER.press * (1 - (1 - t / LEVER.pressDur) ** 3)
-  if (t < LEVER.releaseAt) return LEVER.press
-  const u = t - LEVER.releaseAt
-  const { springZW: zw, springWd: wd } = LEVER
-  return LEVER.press * Math.exp(-zw * u) * (Math.cos(wd * u) + (zw / wd) * Math.sin(wd * u))
-}
-
-function leverJiggleAngle(t) {
-  if (t < 0 || t >= JIGGLE_KEYS[JIGGLE_KEYS.length - 1][0]) return 0
-  for (let i = 1; i < JIGGLE_KEYS.length; i++) {
-    const [t1, a1] = JIGGLE_KEYS[i]
-    if (t <= t1) {
-      const [t0, a0] = JIGGLE_KEYS[i - 1]
-      const k = (t - t0) / (t1 - t0)
-      return a0 + (a1 - a0) * k * k * (3 - 2 * k)
-    }
-  }
-  return 0
-}
+// Handle lever (press → latch click → swing → spring return, hover tease, locked jiggle): doorLever.js,
+// shared with the balcony door
 
 const DOOR_GREEN = '#aebc60' // Vibhu's measured door colour
 const FRAME_GREEN = '#a6b45c' // ~4.5 % deeper than the leaf: same paint, subtle separation (#9ba755 at ~11 % was too far)
-
-// Inverted-U outline (shape space = local x, y): outer rect minus the opening, open at the floor.
-// Square 90° corners in the outline; the rounding comes from the extrusion bevel only.
-function uShape(ox0, ox1, oTop, ix0, ix1, iTop, y0) {
-  const sh = new THREE.Shape()
-  sh.moveTo(ox0, y0)
-  sh.lineTo(ix0, y0)
-  sh.lineTo(ix0, iTop)
-  sh.lineTo(ix1, iTop)
-  sh.lineTo(ix1, y0)
-  sh.lineTo(ox1, y0)
-  sh.lineTo(ox1, oTop)
-  sh.lineTo(ox0, oTop)
-  sh.closePath()
-  return sh
-}
-
-// Rounded-bevel extrusion with smooth shading across the bevel steps (hard 90° edges stay crisp)
-function beveledExtrude(shape, depth) {
-  const raw = new THREE.ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: true,
-    bevelThickness: FRAME_BEVEL,
-    bevelSize: FRAME_BEVEL,
-    bevelSegments: FRAME_BEVEL_SEGMENTS,
-    curveSegments: 8,
-  })
-  const smooth = toCreasedNormals(raw, Math.PI / 4)
-  raw.dispose()
-  return smooth
-}
 
 // A box given by its min/max corners (local coords); `radius` rounds its edges
 function Block({ x0, x1, y0, y1, z0, z1, color, roughness = 0.7, radius = 0, ...rest }) {
@@ -310,7 +228,7 @@ export default function EntranceDoor({
   // Handle levers (both faces), driven together from refs in useFrame
   const interiorLeverRef = useRef()
   const exteriorLeverRef = useRef()
-  const lever = useRef({ time: 0, wasOpen: false, pressAt: -Infinity, clicked: true, hovering: false, hover: 0 })
+  const lever = useRef(newLeverState())
 
   const plateTex = useMemo(() => makeNumberPlateTexture('EE 305'), [])
   const signTex = useMemo(() => makeSignTexture(), [])
@@ -320,25 +238,14 @@ export default function EntranceDoor({
 
   // Frame: jamb lining + corridor 2-tier border, each one seamless extrusion along local +z
   const frame = useMemo(() => {
-    const t2x0 = OPEN_X0 - TIER2_W
-    const t2x1 = OPEN_X1 + TIER2_W
-    const t2Top = OPEN_H + TIER2_W
-    const b = FRAME_BEVEL // the bevel grows the outline by b and the depth by b each end, so shapes are drawn b inside
     const geo = {
       // fills the wall cut-out (frame outer outline) round the opening, corridor face → pocket
       lining: new THREE.ExtrudeGeometry(uShape(FX0, FX1, FRAME_TOP, OPEN_X0, OPEN_X1, OPEN_H, 0), {
         depth: thickness - recess,
         bevelEnabled: false,
       }),
-      // front 14 mm proud as before; the back runs TIER2_TUCK into the lining so its rounded back edge is buried
-      tier2: beveledExtrude(
-        uShape(t2x0 + b, t2x1 - b, t2Top - b, OPEN_X0 - b, OPEN_X1 + b, OPEN_H + b, b),
-        TIER2_D + TIER2_TUCK - b * 2
-      ),
-      tier1: beveledExtrude(
-        uShape(t2x0 - TIER1_W + b, t2x1 + TIER1_W - b, t2Top + TIER1_W - b, t2x0 - b, t2x1 + b, t2Top + b, b),
-        TIER1_D - b * 2
-      ),
+      // corridor casing: Tier 2 (its back tucked into the lining) + Tier 1
+      ...makeSteppedCasing(OPEN_X0, OPEN_X1, OPEN_H),
     }
     const mat = new THREE.MeshStandardMaterial({ color: FRAME_GREEN, roughness: 0.58, metalness: 0.04 })
     const seam = new THREE.MeshStandardMaterial({ color: SEAM_COLOR, roughness: 0.9 })
@@ -359,30 +266,12 @@ export default function EntranceDoor({
     if (!hinge) return
     const delta = Math.min(rawDelta, 0.05)
     const lv = lever.current
-    lv.time += delta
-    if (open && !lv.wasOpen) {
-      lv.pressAt = lv.time // opening: press the levers first
-      lv.clicked = false
-    }
-    lv.wasOpen = open
-    const sincePress = lv.time - lv.pressAt
-    if (!lv.clicked && sincePress >= LEVER.pressDur) {
-      lv.clicked = true
-      playLatchClick() // latch releases at the bottom of the press
-    }
-
+    stepLever(lv, open, rattleAt.current, delta)
     // The leaf waits for the latch (swingLead) before it starts swinging open
-    const swingOpen = open && sincePress >= LEVER.swingLead
-    swing.current = THREE.MathUtils.damp(swing.current, swingOpen ? -DOOR_OPEN_ANGLE : 0, DOOR_SPEED, delta)
+    swing.current = THREE.MathUtils.damp(swing.current, lv.swingOpen ? -DOOR_OPEN_ANGLE : 0, DOOR_SPEED, delta)
     hinge.rotation.y = swing.current + rattleOffset(rattleAt.current)
-
-    const press = leverPressAngle(sincePress)
-    const jiggle = leverJiggleAngle((performance.now() - rattleAt.current) / 1000) // locked gate
-    const busy = press !== 0 || jiggle !== 0
-    lv.hover = THREE.MathUtils.damp(lv.hover, lv.hovering && !busy ? LEVER.hover : 0, LEVER.hoverSpeed, delta)
-    const angle = press + jiggle + lv.hover
-    if (interiorLeverRef.current) interiorLeverRef.current.rotation.z = angle
-    if (exteriorLeverRef.current) exteriorLeverRef.current.rotation.z = angle
+    if (interiorLeverRef.current) interiorLeverRef.current.rotation.z = lv.angle
+    if (exteriorLeverRef.current) exteriorLeverRef.current.rotation.z = lv.angle
   })
 
   const T = thickness
@@ -428,14 +317,14 @@ export default function EntranceDoor({
       <mesh
         geometry={frame.geo.tier2}
         material={frame.mat}
-        position={[0, 0, outside - TIER2_D + FRAME_BEVEL]}
+        position={[0, 0, casingZ(outside).tier2]}
         castShadow
         receiveShadow
       />
       <mesh
         geometry={frame.geo.tier1}
         material={frame.mat}
-        position={[0, 0, outside - TIER1_D + FRAME_BEVEL]}
+        position={[0, 0, casingZ(outside).tier1]}
         castShadow
         receiveShadow
       />

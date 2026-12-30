@@ -110,20 +110,20 @@ export default function PhotosWindow({ title, onClose }) {
       style={{
         position: 'absolute', top: '30px', left: '110px', width: '520px', height: '340px',
         background: 'rgba(20, 20, 25, 0.88)', backdropFilter: 'blur(10px)',
-        border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px',
+        border: '1px solid rgba(255,255,255,0.15)', borderRadius: '6px', // was 8 (Vibhu: a little less round)
         boxShadow: '0 12px 32px rgba(0,0,0,0.5)', display: 'flex', flexDirection: 'column', zIndex: 10,
         cursor: 'default', overflow: 'hidden',
       }}
     >
-      {/* Title bar */}
+      {/* Title bar (slim — Vibhu: more room for the photos) */}
       <div style={{
         display: 'flex', alignItems: 'center', gap: '6px',
-        padding: '8px 12px', borderBottom: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)',
+        padding: '3px 10px', borderBottom: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)',
       }}>
         {photo && (
           <button onClick={() => setViewing(null)} title="Back to folder" style={btn}>←</button>
         )}
-        <span style={{ flex: 1, fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <span style={{ flex: 1, fontSize: '10.8px', fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {photo ? `${title} › ${photo.name}` : title}
         </span>
         <button
@@ -159,7 +159,7 @@ export default function PhotosWindow({ title, onClose }) {
             alt={photo.name}
             draggable={false}
             style={{
-              maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: '3px', boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
+              maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
               animation: slide ? `pw-in-${slide} 0.22s ease-out` : 'none',
             }}
           />
@@ -175,21 +175,21 @@ export default function PhotosWindow({ title, onClose }) {
           )}
         </div>
       ) : (
-        // Folder view: thumbnails with file names
-        <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: '16px', display: 'flex', flexWrap: 'wrap', alignContent: 'flex-start', gap: '14px' }}>
+        // Folder view: three big thumbnails a row, filling the width, with file names
+        <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: '10px 12px', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', alignContent: 'start', gap: '8px' }}>
           {PHOTOS.map((p, i) => (
             <div
               key={p.src}
               onClick={() => open(i)}
               onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.1)')}
               onMouseOut={(e) => (e.currentTarget.style.background = 'transparent')}
-              style={{ width: '110px', padding: '6px', borderRadius: '6px', cursor: 'pointer', textAlign: 'center' }}
+              style={{ padding: '5px', borderRadius: '6px', cursor: 'pointer', textAlign: 'center' }}
             >
               <img
                 src={p.src}
                 alt={p.name}
                 draggable={false}
-                style={{ width: '98px', height: '98px', objectFit: 'cover', borderRadius: '4px', display: 'block', margin: '0 auto 5px' }}
+                style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', display: 'block', margin: '0 auto 4px' }}
               />
               <span style={{ fontSize: '10.5px', lineHeight: 1.25 }}>{p.name}</span>
             </div>
