@@ -1,76 +1,68 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useProgress } from '@react-three/drei'
 import { useWorldStore } from '../store/useWorldStore'
 import { track } from '../utils/analytics'
 import { loadWebFonts } from '../utils/loadFonts'
 
 /* Full-screen black boot sequence (outside <Canvas>, above everything):
-   Screen 1 (bootStage LOADING) — terminal-style lines type out while the 3D scene loads behind
-   it; thin progress bar (real loader progress blended with an eased creep, holds ≤ 97 % until
-   the scene is truly ready). Min 2.2 s; once `isSceneReady` → "ALL SYSTEMS READY." → fade.
-   Screen 2 (READY) — START button + ABOUT link (the 'saltedrasgulla' title went 2026-12-27; the 'EE 305 · SALTED RASGULLA' eyebrow and 'PRESS ENTER' line 2026-12-28 — Enter still starts) (click or Enter). START → bootStage STARTED, the
+   Screen 1 (bootStage LOADING) — one witty Amatic SC line at a time, centred exactly where START
+   appears, crossfading through LOADING_LINES while the 3D scene loads behind it; slim crimson
+   progress bar + quiet % below (real loader progress blended with an eased creep, holds ≤ 97 %
+   until the scene is truly ready). Once `isSceneReady`, the minimum time has passed and the last
+   line has been up long enough → READY_LINE for a moment → fade. (Was a 7-line uppercase
+   monospace terminal log until 2026-12-30.)
+   Screen 2 (READY) — just a big plain START (no box, no ABOUT link since 2026-12-30; the 'saltedrasgulla' title went 2026-12-27; the 'EE 305 · SALTED RASGULLA' eyebrow and 'PRESS ENTER' line 2026-12-28 — Enter still starts) (click or Enter). START → bootStage STARTED, the
    overlay fades out over 0.8 s and unmounts.
    Until STARTED every keyboard shortcut is swallowed here (capture phase on `document`; the
    app's shortcuts all listen on `window` in the bubble phase). RoomBGM's "first key / click
    starts the music" listener is a window *capture* listener, so it still gets the START press. */
 
-const LINES = [
-  'BOOTING SALTEDRASGULLA.OS ...',
-  'MOUNTING HOSTEL ROOM EE 305 ...',
-  'CALIBRATING DESK LAMP & FAIRY LIGHTS ...',
-  'WARMING UP EVYO GOLF CART SUSPENSION ...',
-  'PAVING RED ROAD & COS MARKET ...',
-  'COMPILING WEBGL SHADERS ...',
+// Screen 1 copy: edit freely. Shown in order, one at a time; the last one holds until the scene is ready.
+const LOADING_LINES = [
+  'tidying up room...',
+  'pretending I actually study at this desk...',
+  'switching on the fairy lights...',
+  'hiding a password somewhere obvious...',
 ]
-const FINAL = 'ALL SYSTEMS READY.'
-const TYPE_SPEED = 1.75 // 1 = original pace
-const CHAR_MS = 9 / TYPE_SPEED
-const LINE_PAUSE_MS = 90 / TYPE_SPEED
+const READY_LINE = 'okay, you can come in now.'
+const LINE_MS = 900 // each loading line stays up this long
+const LAST_LINE_MIN_MS = 700 // the last line is readable at least this long before READY_LINE
 const MIN_MS = 2200
-const READY_HOLD_MS = 450
+const READY_HOLD_MS = 550
 const SCREEN1_FADE_MS = 350
+const FONT_WAIT_MS = 1500 // lines stay hidden until Amatic SC is in (no fallback flash), at most this long
 const FADE_OUT_MS = 800
-// S skips the whole boot straight into the room. Dev builds only for now (npm run dev);
-// set to true to give it to everyone.
+// S skips the whole boot straight into the room. Dev builds only (npm run dev), and silent:
+// the "S · SKIP" hint was removed from both screens 2026-12-30 (Vibhu).
 const SKIP_ENABLED = import.meta.env.DEV
 const FORCE_READY_MS = 15000 // safety net: never stuck on the loader if one asset never reports
 
 const BG = '#060608'
 const MONO = "'JetBrains Mono', ui-monospace, Consolas, monospace"
-const LOG_W = 'min(620px, 86vw)'
-const LOG_H = 236 // fixed, so the pre-boot cursor in index.html sits exactly where line 1 starts
+const HAND = "'Amatic SC', cursive"
+const CRIMSON = '#d03a55' // START's hover colour (Vibhu's swatch), also Screen 1's accent
+// Screen 1 geometry: the line box is centred on the screen's middle (where START sits); the bar sits
+// BAR_TOP px below the middle. index.html's #pre-boot draws the empty bar track at the same spot.
+const LINE_BOX_H = 52
+const BAR_TOP = LINE_BOX_H / 2 + 26
+const BAR_W = 'min(240px, 60vw)'
 
 const KEYFRAMES = `
-@keyframes bootBlink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes bootLineIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes bootLineOut { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-6px); } }
 @keyframes bootIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-.boot-start { transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease; }
-.boot-about { color: rgba(255,255,255,0.3); text-decoration: none; transition: color 0.2s ease; }
-.boot-about:hover, .boot-about:focus-visible { color: rgba(255,255,255,0.75); outline: none; text-decoration: underline; text-underline-offset: 4px; }
-.boot-start:hover, .boot-start:focus-visible { background: #ffffff !important; color: #060608 !important; box-shadow: 0 0 28px rgba(255,255,255,0.22); outline: none; }
+.boot-start { transition: color 0.15s ease; -webkit-tap-highlight-color: transparent; }
+.boot-start:hover, .boot-start:focus-visible { color: ${CRIMSON} !important; outline: none; }
 `
-
-function Cursor() {
-  return (
-    <span
-      style={{
-        display: 'inline-block',
-        width: '0.6em',
-        height: '1.05em',
-        marginLeft: '2px',
-        verticalAlign: '-0.18em',
-        background: '#ffffff',
-        animation: 'bootBlink 1s steps(1) infinite',
-      }}
-    />
-  )
-}
 
 export default function BootOverlay() {
   const stage = useWorldStore((s) => s.bootStage)
   const ready = useWorldStore((s) => s.isSceneReady)
   const setBootStage = useWorldStore((s) => s.setBootStage)
 
-  const [typed, setTyped] = useState({ line: 0, chars: 0 }) // through LINES, then FINAL
+  const [lineIdx, setLineIdx] = useState(0) // index into LOADING_LINES
+  const [lastLineSeen, setLastLineSeen] = useState(false) // the last line has been up LAST_LINE_MIN_MS
+  const [fontReady, setFontReady] = useState(false)
   const [minPassed, setMinPassed] = useState(false)
   const [screen1Out, setScreen1Out] = useState(false)
   const [leaving, setLeaving] = useState(false)
@@ -82,32 +74,47 @@ export default function BootOverlay() {
   useEffect(() => {
     document.getElementById('pre-boot')?.remove()
     loadWebFonts() // every web font, START button's included; the loader waits ≤ 8 s for them
+    // Screen 1's own font (preloaded in index.html): show the lines once it's in, or after FONT_WAIT_MS
+    let fontDone = false
+    const showFont = () => {
+      if (!fontDone) setFontReady(true)
+      fontDone = true
+    }
+    if (document.fonts?.load) document.fonts.load(`400 36px ${HAND}`).then(showFont, showFont)
+    else showFont()
+    const fw = setTimeout(showFont, FONT_WAIT_MS)
     const t = setTimeout(() => setMinPassed(true), MIN_MS)
     const f = setTimeout(() => useWorldStore.getState().setSceneReady(), FORCE_READY_MS)
     return () => {
       clearTimeout(t)
       clearTimeout(f)
+      clearTimeout(fw)
+      fontDone = true
     }
   }, [])
 
-  // Typewriter: base lines straight away; the final line only once the scene is ready
-  const showFinal = ready && minPassed
-  const allLines = useMemo(() => (showFinal ? [...LINES, FINAL] : LINES), [showFinal])
-  const finished = typed.line >= LINES.length + 1
+  // Loading lines: step through LOADING_LINES (the clock starts once the font is in), hold on the last
+  const lastIdx = LOADING_LINES.length - 1
   useEffect(() => {
-    if (stage !== 'LOADING') return
-    if (typed.line >= allLines.length) {
-      if (!finished) return // waiting for the scene (or the minimum time)
-      const hold = setTimeout(() => setScreen1Out(true), READY_HOLD_MS)
-      return () => clearTimeout(hold)
-    }
-    const text = allLines[typed.line]
+    if (stage !== 'LOADING' || !fontReady) return
     const t =
-      typed.chars < text.length
-        ? setTimeout(() => setTyped({ line: typed.line, chars: typed.chars + 1 }), CHAR_MS)
-        : setTimeout(() => setTyped({ line: typed.line + 1, chars: 0 }), LINE_PAUSE_MS)
+      lineIdx < lastIdx
+        ? setTimeout(() => setLineIdx(lineIdx + 1), LINE_MS)
+        : setTimeout(() => setLastLineSeen(true), LAST_LINE_MIN_MS)
     return () => clearTimeout(t)
-  }, [stage, typed, allLines, finished])
+  }, [stage, fontReady, lineIdx, lastIdx])
+
+  // READY_LINE once the scene is ready, the minimum time has passed and the last line was readable
+  const showFinal = ready && minPassed && lastLineSeen
+  useEffect(() => {
+    if (!showFinal || stage !== 'LOADING') return
+    const hold = setTimeout(() => setScreen1Out(true), READY_HOLD_MS)
+    return () => clearTimeout(hold)
+  }, [showFinal, stage, lastIdx])
+  const lineKey = showFinal ? 'ready' : lineIdx
+  const lineText = showFinal ? READY_LINE : LOADING_LINES[lineIdx]
+  // The line before, fading out underneath (keyed with the new line, so it only animates on a change)
+  const outgoing = showFinal ? LOADING_LINES[lastIdx] : lineIdx > 0 ? LOADING_LINES[lineIdx - 1] : null
 
   // Screen 1 faded → Screen 2
   useEffect(() => {
@@ -131,8 +138,8 @@ export default function BootOverlay() {
       const target = useWorldStore.getState().isSceneReady ? 1 : Math.min(0.97, Math.max(creep, real * 0.97))
       shown = Math.max(shown, shown + (target - shown) * (1 - Math.exp(-6 * dt)))
       if (target === 1 && 1 - shown < 0.004) shown = 1
-      if (barRef.current) barRef.current.style.transform = `scaleX(${shown})`
-      if (pctRef.current) pctRef.current.textContent = `${String(Math.round(shown * 100)).padStart(3, '0')}%`
+      if (barRef.current) barRef.current.style.width = `${(shown * 100).toFixed(2)}%`
+      if (pctRef.current) pctRef.current.textContent = `${Math.round(shown * 100)}%`
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
@@ -160,7 +167,7 @@ export default function BootOverlay() {
     const onKey = (e) => {
       e.stopPropagation()
       if (e.type === 'keydown' && e.key === 'Enter') {
-        if (e.target?.closest?.('a')) return // Enter on the focused About link follows the link
+        if (e.target?.closest?.('a')) return // Enter on a focused link follows it (none on the START screen now)
         e.preventDefault()
         start()
       } else if (
@@ -201,64 +208,97 @@ export default function BootOverlay() {
       }}
     >
       <style>{KEYFRAMES}</style>
-      {SKIP_ENABLED && (
-        <div
-          style={{
-            position: 'absolute',
-            right: '24px',
-            bottom: '20px',
-            fontSize: '10px',
-            letterSpacing: '0.28em',
-            color: 'rgba(255,255,255,0.3)',
-          }}
-        >
-          S · SKIP
-        </div>
-      )}
-
       {stage === 'LOADING' ? (
-        /* ---------- Screen 1: typing loader ---------- */
+        /* ---------- Screen 1: one centred line + crimson bar ---------- */
         <div
           style={{
             position: 'absolute',
-            left: '50%',
-            top: '50%',
-            transform: 'translate(-50%, -50%)',
-            width: LOG_W,
-            height: `${LOG_H}px`,
+            inset: 0,
             opacity: screen1Out ? 0 : 1,
             transition: `opacity ${SCREEN1_FADE_MS}ms ease`,
-            fontSize: '13px',
-            lineHeight: '24px',
-            letterSpacing: '0.08em',
           }}
         >
-          {allLines.slice(0, typed.line + 1).map((text, i) => {
-            const isCurrent = i === typed.line
-            const shownText = isCurrent ? text.slice(0, typed.chars) : text
-            const isFinal = text === FINAL
-            return (
-              <div key={i} style={{ color: isFinal ? '#ffffff' : isCurrent ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.55)', whiteSpace: 'pre' }}>
-                {shownText}
-                {isCurrent && <Cursor />}
+          {/* Fixed-height line box centred on the middle of the screen, where START will be */}
+          <div
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              top: '50%',
+              height: `${LINE_BOX_H}px`,
+              marginTop: `${-LINE_BOX_H / 2}px`,
+              fontFamily: HAND,
+              fontWeight: 400,
+              fontSize: 'clamp(26px, 3.2vw, 36px)',
+              letterSpacing: '0.08em',
+              lineHeight: `${LINE_BOX_H}px`,
+              textAlign: 'center',
+              whiteSpace: 'nowrap',
+              visibility: fontReady ? 'visible' : 'hidden',
+            }}
+          >
+            {outgoing && (
+              <div
+                key={`out-${lineKey}`}
+                style={{ position: 'absolute', inset: 0, color: '#e6e2da', animation: 'bootLineOut 200ms ease both' }}
+              >
+                {outgoing}
               </div>
-            )
-          })}
-          {/* All typed (waiting for the scene, or holding on READY): cursor on a fresh line */}
-          {typed.line >= allLines.length && (
-            <div>
-              <Cursor />
+            )}
+            <div
+              key={lineKey}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                color: showFinal ? CRIMSON : '#e6e2da',
+                animation: 'bootLineIn 220ms ease both',
+              }}
+            >
+              {lineText}
             </div>
-          )}
+          </div>
 
-          {/* Razor-thin progress bar + readout */}
-          <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
-            <div style={{ height: '1px', background: 'rgba(255,255,255,0.14)', overflow: 'hidden' }}>
-              <div ref={barRef} style={{ height: '100%', background: '#ffffff', transform: 'scaleX(0)', transformOrigin: 'left center' }} />
+          {/* Slim crimson progress bar + quiet percentage */}
+          <div
+            style={{
+              position: 'absolute',
+              left: '50%',
+              top: `calc(50% + ${BAR_TOP}px)`,
+              width: BAR_W,
+              transform: 'translateX(-50%)',
+            }}
+          >
+            <div style={{ position: 'relative', height: '1.5px', background: 'rgba(255,255,255,0.12)' }}>
+              <div ref={barRef} style={{ position: 'relative', height: '100%', width: '0%', background: CRIMSON }}>
+                {/* faint glow on the leading tip */}
+                <div
+                  style={{
+                    position: 'absolute',
+                    right: 0,
+                    top: '50%',
+                    width: '6px',
+                    height: '6px',
+                    marginTop: '-3px',
+                    marginRight: '-3px',
+                    borderRadius: '50%',
+                    background: 'rgba(208,58,85,0.35)',
+                    boxShadow: `0 0 8px 2px rgba(208,58,85,0.45)`,
+                  }}
+                />
+              </div>
             </div>
-            <div style={{ marginTop: '8px', display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'rgba(255,255,255,0.4)' }}>
-              <span>LOADING</span>
-              <span ref={pctRef}>000%</span>
+            <div
+              ref={pctRef}
+              style={{
+                marginTop: '10px',
+                textAlign: 'center',
+                fontFamily: MONO,
+                fontSize: '11px',
+                letterSpacing: '0.14em',
+                color: 'rgba(255,255,255,0.35)',
+              }}
+            >
+              0%
             </div>
           </div>
         </div>
@@ -280,24 +320,20 @@ export default function BootOverlay() {
             className="boot-start"
             onClick={start}
             style={{
-              padding: '10px 46px',
-              background: '#000000',
+              padding: '0 24px',
+              background: 'transparent',
               color: '#ffffff',
-              border: '1px solid rgba(255,255,255,0.28)',
-              borderRadius: '2px',
+              border: 'none',
               fontFamily: "'Amatic SC', cursive",
-              fontWeight: 700,
-              fontSize: '30px',
-              letterSpacing: '6px',
+              fontWeight: 400,
+              fontSize: 'clamp(44px, 8vh, 86px)', // ~72 px on a 1080p window (Vibhu: a bit under his reference)
+              letterSpacing: '0.04em',
+              lineHeight: 1,
               cursor: 'pointer',
             }}
           >
             START
           </button>
-          {/* Plain text page for search engines + anyone without 3D (seo/seoPages.js) */}
-          <a className="boot-about" href="/about/" style={{ fontSize: '10px', letterSpacing: '0.3em' }}>
-            ABOUT
-          </a>
         </div>
       )}
     </div>
