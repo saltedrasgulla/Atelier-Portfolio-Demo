@@ -7,9 +7,10 @@
    Head (Cranium, Jaw), RightUpperArm → RightForearm → RightHand. Every rest rotation is identity, but the moving nodes'
    rest transforms are snapshot on mount anyway, so nothing drifts.
 
-   Seen once one door opens, but it sits still until BOTH doors are fully open — then, after a beat
-   (time to take it in), the head follows the camera with a curious tilt, the right arm comes up and
-   waves hello, and the jaw gasps, then its rami stretch like rubber and the lower jaw shoots way down
+   Sits side-on against a side board (Almirah turns + mirrors it). Seen once one door opens, but it
+   sits still, looking at the side wall, until BOTH doors are fully open — then, after a beat (time
+   to take it in), the head turns to the camera and follows it with a curious tilt, the right arm
+   comes up and waves hello, and the jaw gasps, then its rami stretch like rubber and the lower jaw shoots way down
    (springy), still hinged to the skull by two long bones, hangs, and snaps back up (bone clacks); the
    butterfly on the skull flutters off and lands. Click it to replay + a line from Leo / Mr. Koal.
    Hidden while both doors are shut. */
@@ -38,9 +39,23 @@ const SKELETON_ANIM = {
   waveSpeed: 6.5, // rad/s
   jawNormalOpenX: 0.38, // the gasp (positive X opens the mouth)
 
+  // It sits side-on (Almirah turns + mirrors it, 2026-12-30): until it notices you the head looks
+  // along its body at the side wall, then turns to the camera
+  headIdleYaw: 0.5, // rad, model frame: + = away from the room
+  headYawMax: 1.15, // rad, how far it may turn to follow the camera (the close-up needs ~0.9)
+  // Side-on, the Blender wave points straight at the camera with the hand over the face; on top of
+  // it (all at the shoulder, model frame):
+  waveLift: 0.85, // rad, raised higher (about the forward axis): the hand comes up beside the skull
+  waveYaw: 0.45, // rad, swung forward round the vertical
+  waveTwist: 0.35, // rad, upper arm rolled about its own length, so the forearm swings across the view
+  waveSwing: [0.85, 1.45], // the forearm swings along the A → B arc between these (1 = B, past it
+  // carries on), clear of the skull and of the side board
+  waveMidLift: 0, // the arm goes up via this lift (hand out to the side at chest height) — straight
+  // up from the knee, the hand would sweep across the face
+
   // Timeline, in seconds after BOTH doors are fully open (Vibhu: wave ~1 s after, so you see it first)
   headAt: 0.5, // the head lifts, tilts and starts following the camera
-  wave: [1.0, 1.35, 3.4, 3.9], // arm starts up / fully up / starts down / back at rest
+  wave: [1.0, 1.5, 3.4, 3.9], // arm starts up / fully up / starts down / back at rest
   jawGasp: [1.5, 1.7], // mouth opens to jawNormalOpenX
   jawStretchAt: 1.9, // the rami stretch and the lower jaw shoots down
   jawHang: 1.6, // hangs there (incl. the springy overshoot)…
@@ -55,11 +70,21 @@ const SKELETON_ANIM = {
 }
 
 const X_AXIS = new THREE.Vector3(1, 0, 0)
+const Y_AXIS = new THREE.Vector3(0, 1, 0)
 const Z_AXIS = new THREE.Vector3(0, 0, 1)
 const eulerQuat = ([x, y, z]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'XYZ'))
-const Q_ARM_RAISED = eulerQuat(SKELETON_ANIM.armRaisedEuler)
-const Q_FOREARM_A = eulerQuat(SKELETON_ANIM.forearmWaveA)
-const Q_FOREARM_B = eulerQuat(SKELETON_ANIM.forearmWaveB)
+const Q_FOREARM_A = eulerQuat(SKELETON_ANIM.forearmWaveA).slerp(eulerQuat(SKELETON_ANIM.forearmWaveB), SKELETON_ANIM.waveSwing[0])
+const Q_FOREARM_B = eulerQuat(SKELETON_ANIM.forearmWaveA).slerp(eulerQuat(SKELETON_ANIM.forearmWaveB), SKELETON_ANIM.waveSwing[1])
+// The raised arm: lift + swing round the shoulder, then the Blender raise, then the roll about the
+// upper arm's own length (shoulder → elbow, known once the model is in)
+const armRaised = (upperAxis, lift) => {
+  const A = SKELETON_ANIM
+  return new THREE.Quaternion()
+    .setFromAxisAngle(Y_AXIS, A.waveYaw)
+    .multiply(new THREE.Quaternion().setFromAxisAngle(Z_AXIS, -lift))
+    .multiply(eulerQuat(A.armRaisedEuler))
+    .multiply(new THREE.Quaternion().setFromAxisAngle(upperAxis, A.waveTwist))
+}
 // Jaw vertices below this (jaw-local, m) move: the jaw body, teeth and lower rami. The condyles +
 // upper rami stay on the hinge, so the triangles across the cut stretch into the two long bones.
 const JAW_CUT_Y = -0.012
@@ -134,7 +159,7 @@ const tmp = {
   e: new THREE.Euler(),
 }
 
-function SkeletonModel({ doorsOpen, doorAnglesRef, fullOpenAngle, position, rotation }) {
+function SkeletonModel({ doorsOpen, doorAnglesRef, fullOpenAngle, position, rotation, scale }) {
   const setHoverHint = useElectricalStore((s) => s.setHoverHint)
   const clearHoverHint = useElectricalStore((s) => s.clearHoverHint)
   const triggerDialogue = useElectricalStore((s) => s.triggerDialogue)
@@ -144,7 +169,7 @@ function SkeletonModel({ doorsOpen, doorAnglesRef, fullOpenAngle, position, rota
   const rigRef = useRef(null) // moving nodes + their rest transforms, set once the model is in
   const flyRef = useRef()
   const wingRefs = useRef([])
-  const state = useRef({ noticeAt: 0, started: false, closedAt: -Infinity, wasOpen: false, wasBoth: false, replay: false, peaked: true, snapped: true, stretched: false, yaw: 0, pitch: 0 })
+  const state = useRef({ noticeAt: 0, started: false, closedAt: -Infinity, wasOpen: false, wasBoth: false, replay: false, peaked: true, snapped: true, stretched: false, yaw: SKELETON_ANIM.headIdleYaw, pitch: 0 })
 
   // Our own copy of the cached glTF scene (its transforms stay the pristine rest pose), with
   // shadows on every mesh. The GLB's own baked material is left exactly as exported.
@@ -213,6 +238,9 @@ function SkeletonModel({ doorsOpen, doorAnglesRef, fullOpenAngle, position, rota
     }
     rig.headPivot = model.headPivot
     rig.jawStretch = model.jawStretch
+    const upperAxis = rig.fore.position.clone().normalize()
+    rig.armRaised = armRaised(upperAxis, SKELETON_ANIM.waveLift)
+    rig.armMid = armRaised(upperAxis, SKELETON_ANIM.waveMidLift)
     rigRef.current = rig
     return () => {
       // put the rest pose back
@@ -256,13 +284,13 @@ function SkeletonModel({ doorsOpen, doorAnglesRef, fullOpenAngle, position, rota
     }
     const t = st.started ? now - st.noticeAt : -1
 
-    // Head: follows the camera while a door is open (clamped), with a curious tilt in the notice
-    let yaw = 0
+    // Head: looks at the side wall, then turns to follow the camera (clamped) with a curious tilt
+    let yaw = A.headIdleYaw
     let pitch = 0
     if (doorsOpen && t > A.headAt) {
       tmp.v.copy(camera.position)
       root.worldToLocal(tmp.v).sub(rig.headPivot)
-      yaw = THREE.MathUtils.clamp(Math.atan2(tmp.v.x, tmp.v.z), -0.6, 0.6)
+      yaw = THREE.MathUtils.clamp(Math.atan2(tmp.v.x, tmp.v.z), -A.headYawMax, A.headYawMax)
       pitch = THREE.MathUtils.clamp(-Math.atan2(tmp.v.y, Math.hypot(tmp.v.x, tmp.v.z)), -0.4, 0.3)
     }
     st.yaw = THREE.MathUtils.damp(st.yaw, yaw, 5, delta)
@@ -311,12 +339,15 @@ function SkeletonModel({ doorsOpen, doorAnglesRef, fullOpenAngle, position, rota
       st.stretched = stretch !== 0
     }
 
-    // Right arm: up into the wave, the forearm swinging between A and B, a little wrist flick
+    // Right arm: out to the side, then up beside the skull into the wave (and back down the same
+    // way), the forearm bending up first and swinging between A and B, a little wrist flick
     const w = smooth(A.wave[0], A.wave[1], t) * (1 - smooth(A.wave[2], A.wave[3], t))
     const ph = (t - A.wave[1]) * A.waveSpeed
-    rig.upper.quaternion.copy(rig.rest.upper).multiply(tmp.q.identity().slerp(Q_ARM_RAISED, w))
+    if (w < 0.5) tmp.q.identity().slerp(rig.armMid, smooth(0, 0.5, w))
+    else tmp.q.copy(rig.armMid).slerp(rig.armRaised, smooth(0.5, 1, w))
+    rig.upper.quaternion.copy(rig.rest.upper).multiply(tmp.q)
     tmp.q2.copy(Q_FOREARM_A).slerp(Q_FOREARM_B, 0.5 + 0.5 * Math.sin(ph))
-    rig.fore.quaternion.copy(rig.rest.fore).multiply(tmp.q.identity().slerp(tmp.q2, w))
+    rig.fore.quaternion.copy(rig.rest.fore).multiply(tmp.q.identity().slerp(tmp.q2, smooth(0, 0.5, w)))
     tmp.q2.setFromAxisAngle(Z_AXIS, A.handFlickAmp * Math.sin(ph - 0.8))
     rig.hand.quaternion.copy(rig.rest.hand).multiply(tmp.q.identity().slerp(tmp.q2, w))
 
@@ -339,7 +370,7 @@ function SkeletonModel({ doorsOpen, doorAnglesRef, fullOpenAngle, position, rota
   })
 
   return (
-    <group position={position} rotation={rotation}>
+    <group position={position} rotation={rotation} scale={scale}>
       <group
         ref={rootRef}
         visible={false}

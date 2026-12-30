@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { useWorldStore } from '../store/useWorldStore'
 import { HOVER_HINTS } from '../data/dialogues'
@@ -22,6 +23,26 @@ const ALMIRAH_DRAWER_STYLE = {
   housingBoxColor: '#6c7178', // clean matte medium grey for the entire outer drawer box (echoes the grey desk pinboard)
   topCoveringColor: '#d4d8dd', // subtle whitish-grey matte covering surface right under the skeleton
   drawerFrontColor: '#e4e6ea', // crisp off-white drawer face (black pull cutout kept)
+}
+// Hanging rod (Vibhu's brief, 2026-12-30): seated in a round flanged socket screwed to each side
+// board. Grey lustrous brushed stainless (Vibhu's photo of a brushed steel tube; was a whiter satin
+// steel: #d4dae2 / #bcc3cc, metalness 0.62, roughness 0.24, clearcoat 0.18)
+const HANGING_ROD_STYLE = {
+  steelColor: '#b4b9c0', // grey steel
+  bracketColor: '#a3a8b0', // a touch deeper for the two wall sockets
+  metalness: 0.95, // real metal: its look comes from what it reflects
+  roughness: 0.26, // lustrous, not mirror chrome
+  anisotropy: 0.5, // brushed grain: the sheen spreads into a soft band
+  clearcoat: 0, // brushed steel has no lacquer
+  clearcoatRoughness: 0.28,
+  // The room has no environment map, and metal with nothing to reflect renders dark gunmetal: the
+  // rod + sockets get their own small soft studio reflection (three's RoomEnvironment)
+  envIntensity: 1.0,
+  radius: 0.012, // m (as before)
+  flangeR: 0.03, // socket plate against the side board
+  flangeT: 0.004,
+  cupR: 0.018, // collar round the rod end
+  cupL: 0.016,
 }
 // Closet light (Vibhu's brief, 2026-12-30): a focused cool-white gallery spot from the front-top of
 // the carcass (behind the door header, where an LED strip would sit), aimed at the skeleton so its
@@ -105,12 +126,49 @@ const DRAWER_FRONT_H = DRAWER.height - 2 * DRAWER.gap
 const DRAWER_SEAT = DRAWER.bottom + DRAWER.height + BOARD // top of the upper shelf
 const ROD_Y = 1.92 // hanging rod (was 1.70; raised to clear the skeleton's head)
 // Skeleton (public/models/skeleton_shaded.glb): 0.58 m tall, depth z −0.117 (back of the pelvis) → 0.42
-// (toes), facing +Z → turned to face the doors and centred in the depth of the drawer top, so it
-// clears the back board and the closed doors by ~1 cm each. Across, it sits 3.5 cm off-centre
-// (local +Z = world -X): its waving right hand is on the bed-wall side and would reach 2 cm into
-// that side board; this leaves it 1.5 cm clear
-const SKELETON_X = (DRAWER_FX + x1 - BOARD) / 2 + (0.42 - 0.117) / 2
-const SKELETON_Z = ZMID + 0.035
+// (toes), facing +Z. Sits side-on (Vibhu, 2026-12-30): back to the right-hand side board as seen
+// from the room (local +Z = world -X), knees up, facing the bed-wall side and turned SKELETON_TURN
+// towards the doors so a bit of its front shows too. Mirrored, so its waving arm (the GLB's right
+// one) is the one nearest the room
+const SKELETON_TURN = THREE.MathUtils.degToRad(30)
+const SKELETON_YAW = Math.PI + SKELETON_TURN
+// Measured: back 1 cm off the side board, ~4 cm off the back board, toes 34 cm short of the far
+// side; the waving hand stays inside the side board and pokes ≤ 3 cm past the carcass front
+const SKELETON_X = -0.2
+const SKELETON_Z = 0.3
+
+const makeSteel = (color, envMap) => {
+  const S = HANGING_ROD_STYLE
+  return new THREE.MeshPhysicalMaterial({ color, metalness: S.metalness, roughness: S.roughness, anisotropy: S.anisotropy, clearcoat: S.clearcoat, clearcoatRoughness: S.clearcoatRoughness, envMap, envMapIntensity: S.envIntensity })
+}
+
+// Pre-filtered once on mount (a few ms); used only by the rod's two materials
+function makeSteelEnv(gl) {
+  const pmrem = new THREE.PMREMGenerator(gl)
+  const room = new RoomEnvironment()
+  const rt = pmrem.fromScene(room, 0.04)
+  room.dispose()
+  pmrem.dispose()
+  return rt
+}
+
+// Rod socket, turned on a lathe about +Y (y = 0 on the side board): a thin flange with a rounded
+// rim, then a collar with a soft lip that the rod end sits in
+function makeRodSocket() {
+  const { radius: r, flangeR: fr, flangeT: ft, cupR: cr, cupL: cl } = HANGING_ROD_STYLE
+  const pts = [
+    [0, 0],
+    [fr, 0],
+    [fr, ft * 0.5],
+    [fr - 0.0015, ft],
+    [cr + 0.004, ft],
+    [cr, ft + 0.004],
+    [cr, ft + cl - 0.002],
+    [cr - 0.002, ft + cl],
+    [r + 0.0005, ft + cl],
+  ].map(([x, y]) => new THREE.Vector2(x, y))
+  return new THREE.LatheGeometry(pts, 48)
+}
 
 // Drawer front: across = local z, up = local y, BOARD thick, front face towards the doors (-X)
 function makeDrawerFront() {
@@ -392,6 +450,7 @@ export default function Almirah() {
   }, [gl, camera, scene])
   const doorTex = useMemo(() => makeWoodTexture({ vertical: true, seed: 11 }), [])
   const bodyTex = useMemo(() => makeWoodTexture({ vertical: true, seed: 29 }), [])
+  const steelEnv = useMemo(() => makeSteelEnv(gl), [gl])
   const mats = useMemo(
     () => ({
       // Slight self-glow: this wall faces away from the main light (same trick as the door sign)
@@ -406,18 +465,23 @@ export default function Almirah() {
       housing: new THREE.MeshStandardMaterial({ color: ALMIRAH_DRAWER_STYLE.housingBoxColor, emissive: ALMIRAH_DRAWER_STYLE.housingBoxColor, emissiveIntensity: 0.25, roughness: 0.92 }),
       cover: new THREE.MeshStandardMaterial({ color: ALMIRAH_DRAWER_STYLE.topCoveringColor, emissive: ALMIRAH_DRAWER_STYLE.topCoveringColor, emissiveIntensity: 0.12, roughness: 0.9 }),
       recess: new THREE.MeshStandardMaterial({ color: '#3e3b38', roughness: 0.9 }),
+      rod: makeSteel(HANGING_ROD_STYLE.steelColor, steelEnv.texture),
+      rodSocket: makeSteel(HANGING_ROD_STYLE.bracketColor, steelEnv.texture),
     }),
-    [doorTex, bodyTex]
+    [doorTex, bodyTex, steelEnv]
   )
   const drawerFront = useMemo(() => makeDrawerFront(), [])
+  const rodSocket = useMemo(() => makeRodSocket(), [])
   useEffect(
     () => () => {
       doorTex.dispose()
       bodyTex.dispose()
       drawerFront.dispose()
+      rodSocket.dispose()
+      steelEnv.dispose()
       Object.values(mats).forEach((m) => m.dispose())
     },
-    [doorTex, bodyTex, drawerFront, mats]
+    [doorTex, bodyTex, drawerFront, rodSocket, steelEnv, mats]
   )
 
   const inZ0 = z0 + BOARD
@@ -434,9 +498,16 @@ export default function Almirah() {
       {/* Plinth board under the doors */}
       <Box a={[XB, 0, inZ0]} b={[XB + BOARD, plinthH, inZ1]} material={mats.body} receiveShadow />
       {/* Inside: hanging rod (the top shelf was removed — Vibhu) */}
-      <mesh position={[(XB + x1) / 2, ROD_Y, ZMID]} rotation={[Math.PI / 2, 0, 0]} material={mats.metal}>
-        <cylinderGeometry args={[0.012, 0.012, inZ1 - inZ0, 16]} />
+      <mesh position={[(XB + x1) / 2, ROD_Y, ZMID]} rotation={[Math.PI / 2, 0, 0]} material={mats.rod}>
+        <cylinderGeometry args={[HANGING_ROD_STYLE.radius, HANGING_ROD_STYLE.radius, inZ1 - inZ0, 32, 1, true]} />
       </mesh>
+      {/* its two sockets, flange flat on each side board, the rod end inside the collar */}
+      {[
+        [inZ0, Math.PI / 2],
+        [inZ1, -Math.PI / 2],
+      ].map(([z, rx]) => (
+        <mesh key={z} geometry={rodSocket} material={mats.rodSocket} position={[(XB + x1) / 2, ROD_Y, z]} rotation={[rx, 0, 0]} />
+      ))}
 
       {/* Drawer module: shelf under, side spacers, the sliding drawer, shelf on top */}
       <Box a={[DRAWER_FX, DRAWER.bottom - BOARD, inZ0]} b={[x1 - BOARD, DRAWER.bottom, inZ1]} material={mats.housing} castShadow receiveShadow />
@@ -467,16 +538,17 @@ export default function Almirah() {
       <ClosetLight
         on={doors[-1] || doors[1]}
         position={[XB + 0.05, h - BOARD - 0.05, SKELETON_Z]}
-        targetPosition={[SKELETON_X - 0.1, DRAWER_SEAT + 0.28, SKELETON_Z]}
+        targetPosition={[SKELETON_X - 0.06, DRAWER_SEAT + 0.28, SKELETON_Z - 0.08]}
       />
 
-      {/* Skeleton flush on the drawer's top covering, facing the doors (local -X) */}
+      {/* Skeleton flush on the drawer's top covering, side-on against the right-hand board */}
       <AlmirahSkeleton
         doorsOpen={doors[-1] || doors[1]}
         doorAnglesRef={doorAnglesRef}
         fullOpenAngle={OPEN_ANGLE}
         position={[SKELETON_X, DRAWER_SEAT, SKELETON_Z]}
-        rotation={[0, -Math.PI / 2, 0]}
+        rotation={[0, SKELETON_YAW, 0]}
+        scale={[-1, 1, 1]}
       />
 
       {/* ---------- Doors ---------- */}
