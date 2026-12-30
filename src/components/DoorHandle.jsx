@@ -3,7 +3,10 @@
    with a thin rim in the lower third, two countersunk screws, and a tight painted contact shadow
    on the door behind it. One instance per door face; `side` = +1 room face, -1 corridor face
    (the group is mirrored in z so everything projects away from that face). The lever points to
-   the hinge side (-x in the door leaf's hinge coordinates). */
+   the hinge side (-x in the door leaf's hinge coordinates).
+   The lever (neck, elbow, bar + its own shadow) sits in a pivot group centred on the spindle axis;
+   the parent passes `leverRef` and rotates it about +z: a positive angle drops the free tip towards
+   the floor on both faces (the z mirror doesn't touch x / y). */
 
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
@@ -40,12 +43,16 @@ const KEY_SLOT_HW = 0.002
 const KEY_SLOT_BOTTOM = -0.016 // slot end below the bore centre
 const KEY_RIM = 0.0009
 
-// Contact-shadow decal: covers the plate + the lever's sweep (metres, relative to the plate centre)
-const SH_X0 = -0.125
+// Static contact-shadow decal round the plate (metres, relative to the plate centre)
+const SH_X0 = -0.035
 const SH_X1 = 0.035
 const SH_Y0 = -0.095
 const SH_Y1 = 0.095
 const SH_PX_PER_M = 1600
+// Lever shadow: its own small decal inside the pivot group, so it tilts with the lever
+const LSH_HW = 0.068
+const LSH_HH = 0.02
+const LSH_DROP = 0.018 // below the lever (light from above)
 
 function roundedRect(w, h, r) {
   const s = new THREE.Shape()
@@ -100,11 +107,20 @@ function makeShadowTexture() {
   ctx.fill()
   ctx.restore()
 
-  // Softer elongated shadow on the paint under the lever arm
-  const ly = LEVER_Y - PLATE_CY - 0.018
-  const lx = -LEVER_L / 2 + NECK_R
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
+// Softer elongated shadow on the paint under the lever arm (centred on the canvas)
+function makeLeverShadowTexture() {
+  const m = (v) => v * SH_PX_PER_M
+  const c = document.createElement('canvas')
+  c.width = Math.round(m(LSH_HW * 2))
+  c.height = Math.round(m(LSH_HH * 2))
+  const ctx = c.getContext('2d')
   ctx.save()
-  ctx.translate(X(lx), Y(ly))
+  ctx.translate(c.width / 2, c.height / 2)
   ctx.scale(1, 0.22)
   const g = ctx.createRadialGradient(0, 0, 0, 0, 0, m(LEVER_L * 0.62))
   g.addColorStop(0, 'rgba(12,16,6,0.20)')
@@ -118,7 +134,7 @@ function makeShadowTexture() {
   return tex
 }
 
-export default function DoorHandle({ x, faceZ, side }) {
+export default function DoorHandle({ x, faceZ, side, leverRef }) {
   const res = useMemo(() => {
     const b = PLATE_BEVEL
     const plateRaw = new THREE.ExtrudeGeometry(roundedRect(PLATE_W - b * 2, PLATE_H - b * 2, PLATE_FILLET - b), {
@@ -144,29 +160,32 @@ export default function DoorHandle({ x, faceZ, side }) {
       screw: new THREE.CylinderGeometry(SCREW_R, SCREW_R * 0.8, 0.0006, 14).rotateX(Math.PI / 2),
       screwSlot: new THREE.BoxGeometry(SCREW_R * 1.7, 0.0004, 0.0003),
       shadow: new THREE.PlaneGeometry(SH_X1 - SH_X0, SH_Y1 - SH_Y0),
+      leverShadow: new THREE.PlaneGeometry(LSH_HW * 2, LSH_HH * 2),
     }
     const shadowTex = makeShadowTexture()
+    const leverShadowTex = makeLeverShadowTexture()
+    const decal = {
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }
     const mat = {
       metal: new THREE.MeshStandardMaterial(HANDLE_STYLE.metal),
       accent: new THREE.MeshStandardMaterial(HANDLE_STYLE.accent),
       keyhole: new THREE.MeshStandardMaterial(HANDLE_STYLE.keyhole),
-      shadow: new THREE.MeshBasicMaterial({
-        map: shadowTex,
-        transparent: true,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
-      }),
+      shadow: new THREE.MeshBasicMaterial({ map: shadowTex, ...decal }),
+      leverShadow: new THREE.MeshBasicMaterial({ map: leverShadowTex, ...decal }),
     }
-    return { geo, mat, shadowTex }
+    return { geo, mat, textures: [shadowTex, leverShadowTex] }
   }, [])
 
   useEffect(
     () => () => {
       Object.values(res.geo).forEach((g) => g.dispose())
       Object.values(res.mat).forEach((m) => m.dispose())
-      res.shadowTex.dispose()
+      res.textures.forEach((t) => t.dispose())
     },
     [res]
   )
@@ -193,9 +212,12 @@ export default function DoorHandle({ x, faceZ, side }) {
         </group>
       ))}
 
-      {/* Lever: rose collar → spindle neck → rounded elbow → rounded bar towards the hinge */}
-      <group position={[0, LEVER_Y - PLATE_CY, 0]}>
-        <mesh geometry={geo.collar} material={mat.accent} position={[0, 0, plateFront + COLLAR_L / 2]} castShadow receiveShadow />
+      {/* Static rose collar round the spindle */}
+      <mesh geometry={geo.collar} material={mat.accent} position={[0, LEVER_Y - PLATE_CY, plateFront + COLLAR_L / 2]} castShadow receiveShadow />
+
+      {/* Lever pivot: origin on the spindle axis; spindle neck → rounded elbow → rounded bar towards the hinge */}
+      <group ref={leverRef} position={[0, LEVER_Y - PLATE_CY, 0]}>
+        <mesh geometry={geo.leverShadow} material={mat.leverShadow} position={[-LEVER_L / 2 + NECK_R, -LSH_DROP, 0.0006]} />
         <mesh
           geometry={geo.neck}
           material={mat.metal}

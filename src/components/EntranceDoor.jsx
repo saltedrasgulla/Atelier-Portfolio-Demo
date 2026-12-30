@@ -26,6 +26,7 @@ import { useWorldStore } from '../store/useWorldStore'
 import DoorPortal from './DoorPortal'
 import DoorHandle from './DoorHandle'
 import { useDoorRattle, rattleOffset, blockIfLocked } from './useDoorRattle'
+import { playLatchClick } from '../utils/sfx'
 
 // Opening (same x as the balcony door)
 const OPEN_X0 = 0.137
@@ -65,21 +66,62 @@ const TIER1_W = 0.065 // 95 mm first, trimmed to Vibhu's marked outline (2026-12
 const TIER1_D = 0.028
 const FRAME_BEVEL = 0.005 // rounded 5-segment bevel on both tiers (was a 3 mm chamfer on Tier 1 only)
 const FRAME_BEVEL_SEGMENTS = 5
-const CASING_FILLET = 0.004 // rounds Tier 1's two outer top corners in the outline
 const TIER2_TUCK = 0.01 // Tier 2 runs this far back into the jamb lining, so its back bevel hides there
 const SEAM_COLOR = '#1b1e14' // dark backing in the leaf's reveal gap
 
-const LEAF_RADIUS = 0.006 // softened ("bevelled") leaf edges
-
 const DOOR_OPEN_ANGLE = THREE.MathUtils.degToRad(88)
 const DOOR_SPEED = 3.5
+
+// Handle lever (2026-12-30): press → latch click → door swings → spring return. Angles in rad,
+// positive = free tip down (both faces). Times in s from the click.
+const LEVER = {
+  press: 0.61, // ~35°
+  pressDur: 0.14, // Beat 1: crisp ease-out down
+  swingLead: 0.12, // Beat 2: the leaf starts swinging this long after the click
+  releaseAt: 0.24, // Beat 3: spring back from here
+  springZW: 16.7, // ζω (1/s): settles in ~0.24 s
+  springWd: 18.25, // damped ω (rad/s): ζ ≈ 0.67 → ~2° overshoot past horizontal
+  springEnd: 0.6, // residual < 0.1° by here
+  hover: 0.07, // ~4° tease while the pointer is on the handle
+  hoverSpeed: 14,
+}
+// Locked jiggle: 0° → 12° → 3° → 14° → 0° over 280 ms
+const JIGGLE_KEYS = [
+  [0, 0],
+  [0.06, 0.21],
+  [0.12, 0.052],
+  [0.19, 0.244],
+  [0.28, 0],
+]
+
+function leverPressAngle(t) {
+  if (t < 0 || t > LEVER.springEnd) return 0
+  if (t < LEVER.pressDur) return LEVER.press * (1 - (1 - t / LEVER.pressDur) ** 3)
+  if (t < LEVER.releaseAt) return LEVER.press
+  const u = t - LEVER.releaseAt
+  const { springZW: zw, springWd: wd } = LEVER
+  return LEVER.press * Math.exp(-zw * u) * (Math.cos(wd * u) + (zw / wd) * Math.sin(wd * u))
+}
+
+function leverJiggleAngle(t) {
+  if (t < 0 || t >= JIGGLE_KEYS[JIGGLE_KEYS.length - 1][0]) return 0
+  for (let i = 1; i < JIGGLE_KEYS.length; i++) {
+    const [t1, a1] = JIGGLE_KEYS[i]
+    if (t <= t1) {
+      const [t0, a0] = JIGGLE_KEYS[i - 1]
+      const k = (t - t0) / (t1 - t0)
+      return a0 + (a1 - a0) * k * k * (3 - 2 * k)
+    }
+  }
+  return 0
+}
 
 const DOOR_GREEN = '#aebc60' // Vibhu's measured door colour
 const FRAME_GREEN = '#a6b45c' // ~4.5 % deeper than the leaf: same paint, subtle separation (#9ba755 at ~11 % was too far)
 
 // Inverted-U outline (shape space = local x, y): outer rect minus the opening, open at the floor.
-// `fillet` rounds the two outer top corners.
-function uShape(ox0, ox1, oTop, ix0, ix1, iTop, y0, fillet = 0) {
+// Square 90° corners in the outline; the rounding comes from the extrusion bevel only.
+function uShape(ox0, ox1, oTop, ix0, ix1, iTop, y0) {
   const sh = new THREE.Shape()
   sh.moveTo(ox0, y0)
   sh.lineTo(ix0, y0)
@@ -87,15 +129,8 @@ function uShape(ox0, ox1, oTop, ix0, ix1, iTop, y0, fillet = 0) {
   sh.lineTo(ix1, iTop)
   sh.lineTo(ix1, y0)
   sh.lineTo(ox1, y0)
-  if (fillet > 0) {
-    sh.lineTo(ox1, oTop - fillet)
-    sh.quadraticCurveTo(ox1, oTop, ox1 - fillet, oTop)
-    sh.lineTo(ox0 + fillet, oTop)
-    sh.quadraticCurveTo(ox0, oTop, ox0, oTop - fillet)
-  } else {
-    sh.lineTo(ox1, oTop)
-    sh.lineTo(ox0, oTop)
-  }
+  sh.lineTo(ox1, oTop)
+  sh.lineTo(ox0, oTop)
   sh.closePath()
   return sh
 }
@@ -272,6 +307,10 @@ export default function EntranceDoor({
   const hingeRef = useRef()
   const swing = useRef(0) // damped swing angle; the locked-door rattle is added on top
   const rattleAt = useDoorRattle('entrance')
+  // Handle levers (both faces), driven together from refs in useFrame
+  const interiorLeverRef = useRef()
+  const exteriorLeverRef = useRef()
+  const lever = useRef({ time: 0, wasOpen: false, pressAt: -Infinity, clicked: true, hovering: false, hover: 0 })
 
   const plateTex = useMemo(() => makeNumberPlateTexture('EE 305'), [])
   const signTex = useMemo(() => makeSignTexture(), [])
@@ -297,7 +336,7 @@ export default function EntranceDoor({
         TIER2_D + TIER2_TUCK - b * 2
       ),
       tier1: beveledExtrude(
-        uShape(t2x0 - TIER1_W + b, t2x1 + TIER1_W - b, t2Top + TIER1_W - b, t2x0 - b, t2x1 + b, t2Top + b, b, CASING_FILLET),
+        uShape(t2x0 - TIER1_W + b, t2x1 + TIER1_W - b, t2Top + TIER1_W - b, t2x0 - b, t2x1 + b, t2Top + b, b),
         TIER1_D - b * 2
       ),
     }
@@ -315,11 +354,35 @@ export default function EntranceDoor({
   )
 
   // Negative Y rotation swings toward local +z = into the room (same as the balcony door)
-  useFrame((_, delta) => {
+  useFrame((_, rawDelta) => {
     const hinge = hingeRef.current
     if (!hinge) return
-    swing.current = THREE.MathUtils.damp(swing.current, open ? -DOOR_OPEN_ANGLE : 0, DOOR_SPEED, delta)
+    const delta = Math.min(rawDelta, 0.05)
+    const lv = lever.current
+    lv.time += delta
+    if (open && !lv.wasOpen) {
+      lv.pressAt = lv.time // opening: press the levers first
+      lv.clicked = false
+    }
+    lv.wasOpen = open
+    const sincePress = lv.time - lv.pressAt
+    if (!lv.clicked && sincePress >= LEVER.pressDur) {
+      lv.clicked = true
+      playLatchClick() // latch releases at the bottom of the press
+    }
+
+    // The leaf waits for the latch (swingLead) before it starts swinging open
+    const swingOpen = open && sincePress >= LEVER.swingLead
+    swing.current = THREE.MathUtils.damp(swing.current, swingOpen ? -DOOR_OPEN_ANGLE : 0, DOOR_SPEED, delta)
     hinge.rotation.y = swing.current + rattleOffset(rattleAt.current)
+
+    const press = leverPressAngle(sincePress)
+    const jiggle = leverJiggleAngle((performance.now() - rattleAt.current) / 1000) // locked gate
+    const busy = press !== 0 || jiggle !== 0
+    lv.hover = THREE.MathUtils.damp(lv.hover, lv.hovering && !busy ? LEVER.hover : 0, LEVER.hoverSpeed, delta)
+    const angle = press + jiggle + lv.hover
+    if (interiorLeverRef.current) interiorLeverRef.current.rotation.z = angle
+    if (exteriorLeverRef.current) exteriorLeverRef.current.rotation.z = angle
   })
 
   const T = thickness
@@ -408,20 +471,20 @@ export default function EntranceDoor({
           clearHoverHint(HOVER_HINTS.entrance)
         }}
       >
-        <RoundedBox
-          args={[DOOR_W, DOOR_H, DOOR_T]}
-          radius={LEAF_RADIUS}
-          smoothness={3}
-          position={[DOOR_W / 2, DOOR_Y0 + DOOR_H / 2, -DOOR_T / 2]}
-          castShadow
-          receiveShadow
-        >
+        {/* Sharp-cornered leaf: crisp 90° edges against the dark reveal */}
+        <mesh position={[DOOR_W / 2, DOOR_Y0 + DOOR_H / 2, -DOOR_T / 2]} castShadow receiveShadow>
+          <boxGeometry args={[DOOR_W, DOOR_H, DOOR_T]} />
           <meshStandardMaterial color={DOOR_GREEN} roughness={0.55} />
-        </RoundedBox>
+        </mesh>
 
         {/* Handle sets on both faces (DoorHandle.jsx): compact plate, short lever towards the hinge, keyhole */}
-        <DoorHandle x={hx(HANDLE_X)} faceZ={0} side={1} />
-        <DoorHandle x={hx(HANDLE_X)} faceZ={-DOOR_T} side={-1} />
+        <group
+          onPointerOver={() => (lever.current.hovering = true)}
+          onPointerOut={() => (lever.current.hovering = false)}
+        >
+          <DoorHandle x={hx(HANDLE_X)} faceZ={0} side={1} leverRef={interiorLeverRef} />
+          <DoorHandle x={hx(HANDLE_X)} faceZ={-DOOR_T} side={-1} leverRef={exteriorLeverRef} />
+        </group>
 
         {/* "EE 305" number plate (corridor side) */}
         <mesh position={[hx(OPEN_CX), 1.76, -DOOR_T - 0.002]}>

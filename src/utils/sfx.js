@@ -52,6 +52,32 @@ export function playLockedRattle() {
   tone(c, { freq: 140, glideTo: 90, start: t, dur: 0.16, gain: 0.18, type: 'triangle' })
 }
 
+// Door handle latch release (~35 ms): high-passed noise tick + a faint metallic ping
+export function playLatchClick() {
+  try {
+    const c = audio()
+    if (!c) return
+    const t = c.currentTime
+    const len = Math.floor(c.sampleRate * 0.012)
+    const buf = c.createBuffer(1, len, c.sampleRate)
+    const d = buf.getChannelData(0)
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 4
+    const src = c.createBufferSource()
+    src.buffer = buf
+    const hp = c.createBiquadFilter()
+    hp.type = 'highpass'
+    hp.frequency.value = 2600
+    const g = c.createGain()
+    g.gain.value = 0.35
+    src.connect(hp).connect(g).connect(c.destination)
+    src.start(t)
+    tone(c, { freq: 3150, start: t + 0.002, dur: 0.033, gain: 0.025 })
+    tone(c, { freq: 4870, start: t + 0.002, dur: 0.022, gain: 0.012 })
+  } catch {
+    // audio not unlocked / unavailable: stay silent
+  }
+}
+
 // Achievement chime: 'task' = two bright notes, 'gate' / 'perfect' = a rising arpeggio
 export function playChime(variant = 'task') {
   const c = audio()

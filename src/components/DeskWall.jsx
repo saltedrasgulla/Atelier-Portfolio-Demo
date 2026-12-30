@@ -1,3 +1,5 @@
+import { useEffect, useMemo } from 'react'
+import * as THREE from 'three'
 import Switchboard from './Switchboard'
 import { useElectricalStore } from '../store/useElectricalStore'
 import Monitor from './Monitor'
@@ -10,6 +12,74 @@ import { HOVER_HINTS } from '../data/dialogues'
 
 const THREE_DEG18 = (18 * Math.PI) / 180
 
+// Pinboard cloth (2026-12-30): fine, clean plain-weave linen. Tweak here.
+const PINBOARD_FABRIC = {
+  baseColor: '#67696c', // mean cloth colour: darker than the old grey #6e7075 so the board stands out (Vibhu's pick)
+  tileDensity: 14, // texture tiles per metre (24 threads per tile ≈ 3 mm thread pitch)
+  weaveContrast: 0.055, // thread-to-thread brightness variation (keep low)
+  bumpStrength: 0.12, // three.js bumpScale (screen-space in r185: 0.0018 is invisible)
+}
+
+// Procedural plain weave: one seamless tile, colour map (base colour baked in, sRGB) + height map
+function makePinboardFabric({ baseColor, weaveContrast }) {
+  const SIZE = 384
+  const THREADS = 24 // even, so the over/under checker wraps seamlessly
+  const CELL = SIZE / THREADS
+  const WIDTH = 0.84 // thread width as a share of the pitch; the rest is the gap between threads
+  let seed = 7
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1
+  const warpVar = Array.from({ length: THREADS }, rand) // per-thread slub / dye variation
+  const weftVar = Array.from({ length: THREADS }, rand)
+  const srgb = new THREE.Color(baseColor).getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace) // Color stores linear
+  const rgb = [srgb.r, srgb.g, srgb.b].map((v) => v * 255)
+  // fibre streaks: a fixed random offset per pixel row / column, so grain runs along each thread
+  const streakX = Array.from({ length: SIZE }, rand)
+  const streakY = Array.from({ length: SIZE }, rand)
+
+  const color = document.createElement('canvas')
+  const height = document.createElement('canvas')
+  color.width = color.height = height.width = height.height = SIZE
+  const cImg = color.getContext('2d').createImageData(SIZE, SIZE)
+  const hImg = height.getContext('2d').createImageData(SIZE, SIZE)
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const i = Math.floor(x / CELL)
+      const j = Math.floor(y / CELL)
+      const fx = (x % CELL + 0.5) / CELL
+      const fy = (y % CELL + 0.5) / CELL
+      const warpOver = (i + j) % 2 === 0 // warp runs vertically (column i), weft horizontally (row j)
+      const across = warpOver ? fx : fy // position across the visible thread
+      const along = warpOver ? fy : fx // position along it, between the two crossings
+      const edge = (1 - WIDTH) / 2
+      let h = 0
+      let tone = -0.9 // gap between threads: slightly darker
+      if (across > edge && across < 1 - edge) {
+        const a = (across - edge) / WIDTH
+        h = Math.sin(Math.PI * a) * (0.55 + 0.45 * Math.sin(Math.PI * along)) // round thread, rising over the crossing
+        tone = (h - 0.5) * 1.1 + 0.3 * (warpOver ? warpVar[i] : weftVar[j])
+      }
+      tone += 0.35 * (warpOver ? streakX[x] : streakY[y]) + rand() * 0.15 // fibre grain along the thread
+      const k = 1 + weaveContrast * tone
+      const o = (y * SIZE + x) * 4
+      for (let c = 0; c < 3; c++) cImg.data[o + c] = Math.max(0, Math.min(255, rgb[c] * k))
+      cImg.data[o + 3] = 255
+      const hv = Math.round(h * 255)
+      hImg.data[o] = hImg.data[o + 1] = hImg.data[o + 2] = hv
+      hImg.data[o + 3] = 255
+    }
+  }
+  color.getContext('2d').putImageData(cImg, 0, 0)
+  height.getContext('2d').putImageData(hImg, 0, 0)
+  const map = new THREE.CanvasTexture(color)
+  map.colorSpace = THREE.SRGBColorSpace
+  const bump = new THREE.CanvasTexture(height)
+  for (const t of [map, bump]) {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.anisotropy = 8
+  }
+  return { map, bump }
+}
+
 export default function DeskWall() {
   const taskLightOn = useElectricalStore((s) => s.taskLightOn)
   const openBook = useElectricalStore((s) => s.openBook)
@@ -19,7 +89,6 @@ export default function DeskWall() {
 
   const deskWood = '#cbb89d'
   //const darkWood = '#8c765c'
-  const pinboardGrey = '#6e7075'
 
   // Dimensions based on your AutoCAD drawings
   const deskDepth = 0.60         // 600mm table depth
@@ -47,6 +116,20 @@ export default function DeskWall() {
   const cupboardDepth = 0.30     // 300mm cupboard depth in sideview
   const cupboardPly = 0.02       // 20mm ply thickness
   const cupboardBottomY = deskHeight + middleSpanH + cupboardGap
+
+  // Woven cloth on the pinboard face (box +x face: u along z, v along y)
+  const fabric = useMemo(() => {
+    const tex = makePinboardFabric(PINBOARD_FABRIC)
+    for (const t of [tex.map, tex.bump]) t.repeat.set((deskWidth - 0.02) * PINBOARD_FABRIC.tileDensity, pinboardH * PINBOARD_FABRIC.tileDensity)
+    return tex
+  }, [])
+  useEffect(
+    () => () => {
+      fabric.map.dispose()
+      fabric.bump.dispose()
+    },
+    [fabric]
+  )
 
   return (
     <group position={[0, 0, 0]}>
@@ -102,10 +185,10 @@ export default function DeskWall() {
           rotation={[0, Math.PI / 2, 0]}
         />
 
-        {/* Grey Pinboard (450mm tall, zero sticky notes) */}
+        {/* Grey Pinboard (450mm tall, zero sticky notes): fine woven linen cloth */}
         <mesh position={[-(deskDepth / 2 - backPlyT - 0.006), deskHeight + switchBoxPanelH + pinboardH / 2, 0]}>
           <boxGeometry args={[0.012, pinboardH, deskWidth - 0.02]} />
-          <meshStandardMaterial color={pinboardGrey} roughness={0.9} />
+          <meshStandardMaterial map={fabric.map} bumpMap={fabric.bump} bumpScale={PINBOARD_FABRIC.bumpStrength} roughness={0.9} />
         </mesh>
 
      {/* ========================================================
