@@ -6,12 +6,13 @@
    A skeleton (AlmirahSkeleton.jsx) sits on the drawer and notices you when a door opens. */
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { useElectricalStore } from '../store/useElectricalStore'
+import { useWorldStore } from '../store/useWorldStore'
 import { HOVER_HINTS } from '../data/dialogues'
-import { ALMIRAH, BED } from './furnitureConfig'
+import { ALMIRAH, BED, almirahViewPose } from './furnitureConfig'
 import { makeWoodTexture } from './woodTexture'
 import { useAchievementStore } from '../store/useAchievementStore'
 import AlmirahSkeleton from './AlmirahSkeleton'
@@ -308,12 +309,87 @@ function AlmirahDrawer({ open, onToggle, front, posRef, doorAnglesRef, mats }) {
   )
 }
 
+// Close-up camera (ALMIRAH_FOCUS, Vibhu 2026-12-30): clicking a door of the shut almirah flies the
+// camera to the front of it first, and only then do both doors open; closing both doors (once
+// they've nearly swung shut) or clicking anything that isn't the almirah flies it back.
+const FOCUS_ARRIVED = 0.05 // m from the close-up pose: close enough, open the doors
+const FOCUS_SHUT_ANGLE = 0.25 // rad: both doors nearly shut → back to the room view
+const focusRay = new THREE.Raycaster()
+const focusNdc = new THREE.Vector2()
+const focusPos = new THREE.Vector3()
+const focusTarget = new THREE.Vector3()
+
 export default function Almirah() {
   // Both doors' open state lives here so the skeleton inside can react to either
   const [doors, setDoors] = useState({ [-1]: false, [1]: false })
   const [drawerOpen, setDrawerOpen] = useState(false)
   const drawerPosRef = useRef(0) // how far the drawer is out (m), written by the drawer each frame
   const doorAnglesRef = useRef({ [-1]: 0, [1]: 0 }) // |hinge angle| of each door, written by the doors
+  const rootRef = useRef()
+  const focus = useRef({ pending: false }) // camera flying in; the doors open when it's there
+  const doorsRef = useRef(doors)
+  useEffect(() => {
+    doorsRef.current = doors
+  }, [doors])
+  const { gl, camera, scene } = useThree()
+
+  useFrame((state) => {
+    const room = useElectricalStore.getState()
+    const focused = room.cameraMode === 'ALMIRAH_FOCUS'
+    const f = focus.current
+    if (f.pending) {
+      if (!focused) {
+        f.pending = false
+        return
+      }
+      // the camera has (nearly) arrived → now both doors open
+      almirahViewPose(state.camera, focusPos, focusTarget)
+      if (state.camera.position.distanceTo(focusPos) < FOCUS_ARRIVED) {
+        f.pending = false
+        // the ref too, now: React may not re-render before the next frame's "both shut?" check
+        doorsRef.current = { [-1]: true, [1]: true }
+        setDoors(doorsRef.current)
+      }
+      return
+    }
+    if (!focused) return
+    if (useWorldStore.getState().worldMode !== 'IN_ROOM') {
+      setDoors({ [-1]: false, [1]: false })
+      setDrawerOpen(false)
+      room.exitAlmirahFocus()
+      return
+    }
+    // both doors closed and (nearly) swung shut → back to the room view
+    const d = doorsRef.current
+    const a = doorAnglesRef.current
+    if (!d[-1] && !d[1] && Math.max(a[-1], a[1]) < FOCUS_SHUT_ANGLE) room.exitAlmirahFocus()
+  })
+
+  // Close-up: a click whose first hit isn't the almirah does nothing else — it closes the almirah
+  // and flies back. Capture phase on window, so R3F (and whatever was clicked) never sees it.
+  useEffect(() => {
+    const el = gl.domElement.parentElement ?? gl.domElement
+    const onClick = (e) => {
+      if (useElectricalStore.getState().cameraMode !== 'ALMIRAH_FOCUS' || !el.contains(e.target)) return
+      const rect = gl.domElement.getBoundingClientRect()
+      focusNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1)
+      focusRay.setFromCamera(focusNdc, camera)
+      const meshes = []
+      scene.traverseVisible((o) => {
+        if (o.isMesh && o.material?.visible !== false) meshes.push(o)
+      })
+      let o = focusRay.intersectObjects(meshes, false)[0]?.object
+      while (o && o !== rootRef.current) o = o.parent
+      if (o) return // on the almirah: its own handlers take it (a door ignores clicks while flying in)
+      e.stopPropagation()
+      focus.current.pending = false
+      setDoors({ [-1]: false, [1]: false })
+      setDrawerOpen(false)
+      useElectricalStore.getState().exitAlmirahFocus()
+    }
+    window.addEventListener('click', onClick, true)
+    return () => window.removeEventListener('click', onClick, true)
+  }, [gl, camera, scene])
   const doorTex = useMemo(() => makeWoodTexture({ vertical: true, seed: 11 }), [])
   const bodyTex = useMemo(() => makeWoodTexture({ vertical: true, seed: 29 }), [])
   const mats = useMemo(
@@ -347,7 +423,7 @@ export default function Almirah() {
   const inZ0 = z0 + BOARD
   const inZ1 = z1 - BOARD
   return (
-    <group {...PLACE}>
+    <group ref={rootRef} {...PLACE}>
       {/* ---------- Carcass ---------- */}
       <Box a={[XB, 0, z0]} b={[x1, h, inZ0]} material={mats.body} castShadow receiveShadow />
       <Box a={[XB, 0, inZ1]} b={[x1, h, z1]} material={mats.body} castShadow receiveShadow />
@@ -410,6 +486,15 @@ export default function Almirah() {
           side={side}
           open={doors[side]}
           onToggle={() => {
+            if (focus.current.pending) return // flying in: the doors open on arrival
+            if (!doors[-1] && !doors[1]) {
+              // Shut almirah: the camera flies to the close-up first, then both doors open (useFrame)
+              useElectricalStore.getState().enterAlmirahFocus()
+              if (useElectricalStore.getState().cameraMode === 'ALMIRAH_FOCUS') {
+                focus.current.pending = true
+                return
+              }
+            }
             if (doors[side]) setDrawerOpen(false) // closing a door pushes the drawer in first
             setDoors((d) => ({ ...d, [side]: !d[side] }))
           }}

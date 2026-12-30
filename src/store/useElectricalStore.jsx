@@ -34,14 +34,15 @@ export const useElectricalStore = create((set) => ({
   openDiary: () => set({ isDiaryOpen: true }),
   closeDiary: () => set({ isDiaryOpen: false }),
 
-  // Camera focus state machine: 'ROOM' | 'MONITOR_FOCUS' | 'MIRROR_FOCUS' (click the monitor /
-  // the wall mirror to glide up to it; there's no hover lean any more — it shook the whole frame).
-  // The two focus modes are mutually exclusive; CameraRig glides back to the saved room view.
+  // Camera focus state machine: 'ROOM' | 'MONITOR_FOCUS' | 'MIRROR_FOCUS' | 'ALMIRAH_FOCUS' (click
+  // the monitor / the wall mirror / a shut almirah door to glide up to it; there's no hover lean any
+  // more — it shook the whole frame). The focus modes are mutually exclusive; CameraRig glides back
+  // to the saved room view.
   cameraMode: 'ROOM',
   isTransitioningBack: false, // gliding back to the room view; OrbitControls stays off until done
   focusMonitor: () =>
     set((s) =>
-      s.cameraMode === 'MIRROR_FOCUS' ? s : { cameraMode: 'MONITOR_FOCUS', isTransitioningBack: false }
+      s.cameraMode === 'MIRROR_FOCUS' || s.cameraMode === 'ALMIRAH_FOCUS' ? s : { cameraMode: 'MONITOR_FOCUS', isTransitioningBack: false }
     ),
   exitMonitor: () =>
     set((s) =>
@@ -52,6 +53,14 @@ export const useElectricalStore = create((set) => ({
   exitMirrorFocus: () =>
     set((s) =>
       s.cameraMode === 'MIRROR_FOCUS' ? { cameraMode: 'ROOM', isTransitioningBack: true } : s
+    ),
+  // Almirah close-up (Almirah.jsx: the doors open once the camera is there; closing both doors or
+  // clicking anything else closes it up and comes back)
+  enterAlmirahFocus: () =>
+    set((s) => (s.cameraMode === 'ROOM' ? { cameraMode: 'ALMIRAH_FOCUS', isTransitioningBack: false } : s)),
+  exitAlmirahFocus: () =>
+    set((s) =>
+      s.cameraMode === 'ALMIRAH_FOCUS' ? { cameraMode: 'ROOM', isTransitioningBack: true } : s
     ),
   finishCameraTransition: () => set({ isTransitioningBack: false }),
 

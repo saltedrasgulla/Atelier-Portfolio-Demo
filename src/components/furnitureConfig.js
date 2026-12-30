@@ -39,3 +39,23 @@ export const BED = {
   z0: BED_HEAD_Z, // head against the Window Wall
   z1: BED_HEAD_Z + 2.0, // foot ~79 cm short of the almirah's doors
 }
+
+// Almirah close-up (ALMIRAH_FOCUS — Almirah.jsx starts it, CameraRig.jsx flies it): straight on from
+// the front, a little above the skeleton's head, looking down at it. Backs off on narrow screens so
+// the almirah still fits `fitW` (m) of the screen width.
+export const ALMIRAH_VIEW = {
+  target: [(ALMIRAH.x0 + ALMIRAH.x1) / 2, 1.1, 3.05], // a bit below the skeleton, mid-depth of the almirah
+  dir: [0, 0.22, -1], // from the target towards the camera (out of the doors, slightly up)
+  dist: 1.85, // m (was 1.25 — Vibhu: zoom out, show more of the almirah)
+  fitW: 1.0, // m
+}
+
+// Writes the close-up camera position + look-at for this camera's fov / aspect into outPos / outTarget
+export function almirahViewPose(camera, outPos, outTarget) {
+  const V = ALMIRAH_VIEW
+  outTarget.set(...V.target)
+  const tanHalf = Math.tan((camera.fov * Math.PI) / 360)
+  const dist = Math.max(V.dist, V.fitW / (2 * tanHalf * camera.aspect))
+  outPos.set(...V.dir).normalize().multiplyScalar(dist).add(outTarget)
+  return outPos
+}

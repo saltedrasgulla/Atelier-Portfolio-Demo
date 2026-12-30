@@ -5,6 +5,7 @@ import { useElectricalStore } from '../store/useElectricalStore'
 import { MONITOR_SCREEN_ANCHOR, MONITOR_SCREEN_SIZE } from './monitorConfig'
 import { useWorldStore, cartTelemetry } from '../store/useWorldStore'
 import { MIRROR_ANCHOR, MIRROR_FOCUS_DIST, MIRROR_FILL_W, MIRROR_OUTER_W } from './mirrorConfig'
+import { almirahViewPose } from './furnitureConfig'
 
 const FOCUS_FILL = 0.8 // screen fills ~80% of the limiting viewport dimension
 const FOCUS_SPEED = 4
@@ -49,6 +50,7 @@ function cartLookAt(out, lookAhead) {
   - MONITOR_FOCUS: glide square-on to the screen; OrbitControls disabled
   - MIRROR_FOCUS: glide to MIRROR_FOCUS_DIST straight out from the mirror glass, looking
     dead-centre at it (backs off on narrow screens so the frame still fits the width)
+  - ALMIRAH_FOCUS: glide to the fixed close-up in front of the almirah (ALMIRAH_VIEW)
   - ROOM + isTransitioningBack: glide back to the exact saved view, then hand
     control back to OrbitControls
   The screen pose is read from the world each frame, so any monitor
@@ -155,7 +157,7 @@ export default function CameraRig() {
     }
     const { cameraMode, isTransitioningBack, finishCameraTransition } = useElectricalStore.getState()
     const s = saved.current
-    const focusing = cameraMode === 'MONITOR_FOCUS' || cameraMode === 'MIRROR_FOCUS'
+    const focusing = cameraMode === 'MONITOR_FOCUS' || cameraMode === 'MIRROR_FOCUS' || cameraMode === 'ALMIRAH_FOCUS'
 
     // Entering focus: snapshot the view we came from.
     // If we're re-focusing mid-return, keep the original snapshot.
@@ -168,6 +170,15 @@ export default function CameraRig() {
       document.body.style.cursor = 'auto'
     }
     prevMode.current = cameraMode
+
+    if (cameraMode === 'ALMIRAH_FOCUS') {
+      almirahViewPose(camera, focusPos, center)
+      const t = 1 - Math.exp(-FOCUS_SPEED * delta)
+      camera.position.lerp(focusPos, t)
+      controls.target.lerp(center, t)
+      camera.lookAt(controls.target)
+      return
+    }
 
     if (focusing) {
       const isMirror = cameraMode === 'MIRROR_FOCUS'
