@@ -12,7 +12,8 @@ const SIDEBAR_W = 72
 // and the ✓ n/total counter were removed 2026-12-31 (Vibhu: achievements have their own tasks + toasts)
 const CARD_BG = 'rgba(0, 0, 0, 0.8)' // pure black, 80 % opaque (was dark plum 30, 26, 34 at 0.96)
 const TITLE_FONT = "'Amatic SC', cursive"
-const BODY_FONT = "'Nunito', 'Segoe UI', system-ui, sans-serif"
+// Line text: Dosis 500 (Vibhu's pick from a live 5-font preview, 2026-12-31; was Nunito 600 15 px)
+const BODY_FONT = "'Dosis', 'Segoe UI', system-ui, sans-serif"
 const MUTED = 'rgba(255, 255, 255, 0.5)'
 
 const KEYFRAMES = `
@@ -151,9 +152,10 @@ export default function DialogueBox() {
                   style={{
                     marginTop: '6px',
                     fontFamily: BODY_FONT,
-                    fontWeight: 600,
-                    fontSize: '15px',
+                    fontWeight: 500,
+                    fontSize: '15.5px',
                     lineHeight: 1.45,
+                    letterSpacing: '0.02em',
                     color: '#ffffff',
                   }}
                 >

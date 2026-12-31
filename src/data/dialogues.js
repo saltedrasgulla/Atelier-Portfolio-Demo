@@ -60,7 +60,7 @@ export const DIALOGUES = {
   ],
   skeleton: [
     { speaker: 'Mr. Koal', text: "Told you. Every hostel room has one. This one's still waiting for placements." },
-    { speaker: 'Leo', text: "Leave him alone, he's been in there since first-year exams." },
+    { speaker: 'Leo', text: "Leave him alone, he's been in there past 6 months." },
   ],
 }
 

@@ -11,6 +11,7 @@ const MAX_WAIT_MS = 8000
 const FACES = [
   "400 1em 'Amatic SC'",
   "700 1em 'Amatic SC'",
+  "500 1em 'Dosis'",
   "400 1em 'IBM Plex Serif'",
   "600 1em 'IBM Plex Serif'",
   "700 1em 'IBM Plex Serif'",

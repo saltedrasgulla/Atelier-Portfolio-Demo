@@ -372,6 +372,7 @@ function AlmirahDrawer({ open, onToggle, front, posRef, doorAnglesRef, mats }) {
 // they've nearly swung shut) or clicking anything that isn't the almirah flies it back.
 const FOCUS_ARRIVED = 0.05 // m from the close-up pose: close enough, open the doors
 const FOCUS_SHUT_ANGLE = 0.25 // rad: both doors nearly shut → back to the room view
+const SKELETON_LINES_DELAY_MS = 1000 // a click that opens the shut almirah → the skeleton banter this much later
 const focusRay = new THREE.Raycaster()
 const focusNdc = new THREE.Vector2()
 const focusPos = new THREE.Vector3()
@@ -385,6 +386,8 @@ export default function Almirah() {
   const doorAnglesRef = useRef({ [-1]: 0, [1]: 0 }) // |hinge angle| of each door, written by the doors
   const rootRef = useRef()
   const focus = useRef({ pending: false }) // camera flying in; the doors open when it's there
+  const linesTimer = useRef(0)
+  useEffect(() => () => clearTimeout(linesTimer.current), [])
   const doorsRef = useRef(doors)
   useEffect(() => {
     doorsRef.current = doors
@@ -560,6 +563,10 @@ export default function Almirah() {
           onToggle={() => {
             if (focus.current.pending) return // flying in: the doors open on arrival
             if (!doors[-1] && !doors[1]) {
+              // Opening the shut almirah: Mr. Koal + Leo's skeleton lines 1 s after the click
+              // (Vibhu, 2026-12-31; before, they only played when you clicked the skeleton itself)
+              clearTimeout(linesTimer.current)
+              linesTimer.current = setTimeout(() => useElectricalStore.getState().triggerDialogue('skeleton'), SKELETON_LINES_DELAY_MS)
               // Shut almirah: the camera flies to the close-up first, then both doors open (useFrame)
               useElectricalStore.getState().enterAlmirahFocus()
               if (useElectricalStore.getState().cameraMode === 'ALMIRAH_FOCUS') {
