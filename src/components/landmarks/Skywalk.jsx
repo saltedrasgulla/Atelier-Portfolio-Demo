@@ -2,7 +2,9 @@
    Block from the top on Google Maps (Vibhu's screenshot, turned square to the campus grid), scaled
    1.3× (SKYWALK in campusLayout.js has the numbers + the history):
    - A near-rectangular plaza DECK 1.5 storeys up (5.4 m, Vibhu 2026-12-31) on a grid of pillars,
-     open underneath: grey paving and the pillars (the café tables, chairs and potted plants under it
+     open underneath: light-grey striped paving and concrete pillars, both drawn by OATPlaza.jsx with
+     the deck's south edge (concrete + red railing) and the staircase in a notch beside the library,
+     2027-01-01 (the café tables, chairs and potted plants under it
      were removed 2026-12-31, Vibhu). The deck fades see-through while it hides the cart (drive in from the Upper
      East Road or the walkway). Its walls are parapets along the deck edge.
    - A west arm tapering to a narrow tip in the west, a north-east
@@ -26,18 +28,17 @@
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RigidBody, ConvexHullCollider, CuboidCollider } from '@react-three/rapier'
 import { LIBRARY, ROADS, SKYWALK, Y } from '../../data/campusLayout'
 import { useWorldStore, cartTelemetry } from '../../store/useWorldStore'
+import OATPlaza from './OATPlaza'
+import { WALL_T, PARAPET, DECK_T, NOTCH, DECK_EDGE_IN, makeOatMaterials, disposeOatMaterials } from './oatPlazaKit'
+import { TILE, S, PX, seeded, canvas2d, toTexture, slab, grain, makeCladding } from './stoneCladding'
 
 const { h: H, landingL, westArm: WA, plaza: PZ, eastArm: EA } = SKYWALK
 const G = Y.ground
-const WALL_T = 0.32
-const PARAPET = 1.0 // parapet height above the paving
 const TOP = H + PARAPET
 const COPE = { t: 0.07, w: 0.44 } // coping slab thickness / width (overhangs the wall)
-const DECK_T = 0.6 // plaza deck slab thickness
 const UNDER = H - DECK_T // deck soffit height (open seating area below)
 // Stations along X. West arm, from its tip: short ramp XW0 → XW1, landing XW1 → XW2, long ramp
 // XW2 → X_PW (the plaza seam). North-east arm: long ramp X_PE → XE2, landing XE2 → XE1, short
@@ -51,8 +52,7 @@ const [XE2, XE1] = EA.ramps
 // Landing heights: an arm's two ramps share one slope
 const HW = (H * (XW1 - XW0)) / (XW1 - XW0 + (X_PW - XW2))
 const HE = (H * (XE0 - XE1)) / (XE0 - XE1 + (XE2 - X_PE))
-// Where the library takes over from the plaza walls: its corner on the south face / the east face
-const LIB_X0 = Math.min(...LIBRARY.footprint.filter(([, z]) => z === PZ.z1).map(([x]) => x))
+// Where the library takes over from the plaza's east wall: its corner on the east face
 const LIB_Z0 = Math.min(...LIBRARY.footprint.filter(([x]) => x === PZ.x1).map(([, z]) => z))
 // Slanted edges (outer face z at x) and the matching inner faces (WALL_T in, measured square to
 // the slanted wall)
@@ -67,7 +67,6 @@ const eastSouthIn = (x) => eastSouth(x) - WALL_T * slant(eastSouth)
 const SOUTH_IN = PZ.z1 - WALL_T // west arm + plaza south wall, inner face
 const SOUTH_IN_F = () => SOUTH_IN
 const PLAZA_NORTH_IN = PZ.z0 + WALL_T
-const TILE = 8 // metres covered by one texture
 // Triangular skylights [x, z] (long and thin, like the photos) in the plaza along its north wall,
 // each with a low clad rim: base 0.6 m off the wall, apex `depth` m south of the base line
 const skylight = (x0, x1, apexX, depth) => [
@@ -77,15 +76,6 @@ const skylight = (x0, x1, apexX, depth) => [
 ]
 const SKYLIGHTS = [skylight(PZ.x0 + 6, PZ.x0 + 20, PZ.x0 + 12.5, 3.6), skylight(PZ.x0 + 30, PZ.x0 + 44, PZ.x0 + 36.5, 3.2)]
 const RIM = { h: 0.5, t: 0.22 }
-function seeded(seed) {
-  let a = seed >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
 
 // Campus map only (MapCapture): the ramps' paving tinted a little warmer so they read apart from
 // the flat plaza (Vibhu, 2026-12-29)
@@ -94,60 +84,6 @@ const RAMP_MAP = { mapTint: '#ffd8a6' }
 // ---------------------------------------------------------------------------
 // Textures (canvas, seeded)
 // ---------------------------------------------------------------------------
-
-const S = 1024 // canvas px
-const PX = S / TILE // px per metre
-
-function canvas2d() {
-  const c = document.createElement('canvas')
-  c.width = S
-  c.height = S
-  return [c, c.getContext('2d')]
-}
-
-function toTexture(c) {
-  const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
-  t.wrapS = THREE.RepeatWrapping
-  t.wrapT = THREE.RepeatWrapping
-  t.anisotropy = 8
-  return t
-}
-
-// One stone slab: base colour, soft light falloff along its length, a few faint streaks
-function slab(g, rand, x, y, w, h, hue, sat, light) {
-  g.fillStyle = `hsl(${hue}, ${sat}%, ${light}%)`
-  g.fillRect(x, y, w, h)
-  const grad = w > h ? g.createLinearGradient(x, y, x + w, y) : g.createLinearGradient(x, y, x, y + h)
-  grad.addColorStop(0, `hsla(${hue}, ${sat}%, ${light + 4}%, 0.35)`)
-  grad.addColorStop(1, `hsla(${hue}, ${sat}%, ${light - 4}%, 0.35)`)
-  g.fillStyle = grad
-  g.fillRect(x, y, w, h)
-  const streaks = Math.floor(rand() * 3)
-  for (let i = 0; i < streaks; i++) {
-    g.strokeStyle = `hsla(${hue + 4}, ${sat + 4}%, ${light + (rand() < 0.5 ? -7 : 7)}%, 0.12)`
-    g.lineWidth = 1 + rand() * 3
-    g.beginPath()
-    if (h > w) {
-      const sx = x + rand() * w
-      g.moveTo(sx, y)
-      g.bezierCurveTo(sx + (rand() - 0.5) * w, y + h * 0.3, sx + (rand() - 0.5) * w, y + h * 0.7, sx, y + h)
-    } else {
-      const sy = y + rand() * h
-      g.moveTo(x, sy)
-      g.bezierCurveTo(x + w * 0.3, sy + (rand() - 0.5) * h, x + w * 0.7, sy + (rand() - 0.5) * h, x + w, sy)
-    }
-    g.stroke()
-  }
-}
-
-// Fine grain over the whole sheet
-function grain(g, rand, n, alpha) {
-  for (let i = 0; i < n; i++) {
-    g.fillStyle = rand() < 0.5 ? `rgba(60, 25, 20, ${alpha})` : `rgba(255, 225, 210, ${alpha})`
-    g.fillRect(rand() * S, rand() * S, 1 + rand() * 2, 1 + rand() * 2)
-  }
-}
 
 // Paving: planks ~0.42 m wide × 1.0–2.1 m long, long side across the ramp (world Z = canvas
 // vertical), each column of planks shifted (running bond). Wraps seamlessly.
@@ -171,31 +107,6 @@ function makePaving() {
     }
   }
   grain(g, rand, 9000, 0.08)
-  return toTexture(c)
-}
-
-// Wall cladding: panels 0.62 m tall × 0.9–1.5 m wide in running courses (world X/Z = canvas
-// horizontal, Y = vertical)
-function makeCladding() {
-  const rand = seeded(2026)
-  const [c, g] = canvas2d()
-  g.fillStyle = 'hsl(11, 22%, 45%)'
-  g.fillRect(0, 0, S, S)
-  const rows = 13
-  const rh = S / rows
-  for (let r = 0; r < rows; r++) {
-    const x0 = rand() * S
-    let x = x0
-    while (x < x0 + S - 1) {
-      const len = Math.min(x0 + S - x, (0.9 + rand() * 0.6) * PX)
-      const hue = 10 + rand() * 4
-      const sat = 24 + rand() * 5
-      const light = 55 + rand() * 5
-      for (const off of [0, -S]) slab(g, seeded(Math.floor(x * 3 + r * 977)), x + off + 1, r * rh + 1, len - 1.5, rh - 1.5, hue, sat, light)
-      x += len
-    }
-  }
-  grain(g, rand, 7000, 0.07)
   return toTexture(c)
 }
 
@@ -229,24 +140,6 @@ function makeLanding() {
   }
   g.restore()
   grain(g, rand, 4000, 0.08)
-  return toTexture(c)
-}
-
-// Floor under the deck: grey concrete pavers (~0.6 m), a little darker (it's in the shade)
-function makeUndercroft() {
-  const rand = seeded(88)
-  const [c, g] = canvas2d()
-  g.fillStyle = 'hsl(30, 4%, 34%)'
-  g.fillRect(0, 0, S, S)
-  const n = 13
-  const q = S / n
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < n; j++) {
-      g.fillStyle = `hsl(${24 + rand() * 12}, ${4 + rand() * 4}%, ${50 + rand() * 7}%)`
-      g.fillRect(i * q + 1.5, j * q + 1.5, q - 3, q - 3)
-    }
-  }
-  grain(g, rand, 6000, 0.06)
   return toTexture(c)
 }
 
@@ -378,8 +271,7 @@ const RUNS = [
   // West arm, north side (slanted) + south side, solid from the ground
   { a: [XW0, westNorth(XW0)], b: [X_PW, westNorth(X_PW)], inside: 1, profile: upWest(X_PW) },
   { a: [XW0, PZ.z1], b: [X_PW, PZ.z1], inside: -1, profile: upWest(X_PW) },
-  // Plaza south parapet, to the library (flat)
-  { a: [X_PW, PZ.z1], b: [LIB_X0, PZ.z1], inside: -1, deck: true, bottom: UNDER, profile: [[X_PW, TOP], [LIB_X0, TOP]] },
+  // (the plaza's south edge = concrete fascia + red railing, OATPlaza.jsx)
   // Plaza north parapet
   { a: [PZ.x0, PZ.z0], b: [PZ.x1, PZ.z0], inside: 1, deck: true, bottom: UNDER, profile: [[PZ.x0, TOP], [PZ.x1, TOP]] },
   // North-east arm, north side slanting down to its tip + south side, solid from the ground
@@ -399,13 +291,14 @@ const Z_WALLS = [
 // landings (solid arm bodies below) + the plaza deck (a slab DECK_T thick)
 const FLATS = [
   { y: HW, bottom: G, quad: [[XW1, westNorthIn(XW1)], [XW2, westNorthIn(XW2)], [XW2, SOUTH_IN], [XW1, SOUTH_IN]] }, // west landing
-  { y: H, bottom: UNDER, deck: true, quad: [[X_PW, PLAZA_NORTH_IN], [X_PE, PLAZA_NORTH_IN], [X_PE, SOUTH_IN], [X_PW, SOUTH_IN]] }, // plaza deck
+  { y: H, bottom: UNDER, deck: true, quad: [[X_PW, PLAZA_NORTH_IN], [X_PE, PLAZA_NORTH_IN], [X_PE, NOTCH.z0], [X_PW, NOTCH.z0]] }, // plaza deck, north of the notch
+  { y: H, bottom: UNDER, deck: true, quad: [[X_PW, NOTCH.z0], [NOTCH.x0, NOTCH.z0], [NOTCH.x0, SOUTH_IN], [X_PW, SOUTH_IN]] }, // …and west of it
   { y: HE, bottom: G, quad: [[XE2, eastNorthIn(XE2)], [XE1, eastNorthIn(XE1)], [XE1, eastSouthIn(XE1)], [XE2, eastSouthIn(XE2)]] }, // NE landing
 ]
 
-// The deck's outline [x, z]: the plaza inside its parapets, minus the library's corner
+// The deck's outline [x, z]: the plaza inside its parapets, minus the library's corner and the notch
 const LF = LIBRARY.footprint // [[LIB_X0, z1], [LIB_X0, ·], [·, ·], [x1, LIB_Z0], [x1, z1]]
-const DECK_POLY = [[X_PW, PLAZA_NORTH_IN], [X_PE, PLAZA_NORTH_IN], [X_PE, LIB_Z0], LF[2], LF[1], [LIB_X0, SOUTH_IN], [X_PW, SOUTH_IN]]
+const DECK_POLY = [[X_PW, PLAZA_NORTH_IN], [X_PE, PLAZA_NORTH_IN], [X_PE, LIB_Z0], LF[2], ...DECK_EDGE_IN]
 // …and the paved floor under it, out to the plaza's outer faces
 const UNDER_POLY = [[PZ.x0, PZ.z0], [PZ.x1, PZ.z0], [PZ.x1, LIB_Z0], LF[2], LF[1], LF[0], [PZ.x0, PZ.z1]]
 
@@ -481,23 +374,6 @@ function flatGeometry(poly, y, down = false) {
   return worldUV(geo)
 }
 
-// Copies of one part at [x, y, z, yaw] places, merged into one geometry (optional per-copy colour)
-function placed(part, places, colours) {
-  const m = new THREE.Matrix4()
-  const geos = places.map(([x, y, z, yaw = 0], i) => {
-    const g = part.clone().applyMatrix4(m.makeRotationY(yaw).setPosition(x, y, z))
-    if (colours) {
-      const c = colours[i]
-      g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [c.r, c.g, c.b]).flat(), 3))
-    }
-    return g
-  })
-  part.dispose()
-  const merged = mergeGeometries(geos)
-  geos.forEach((g) => g.dispose())
-  return merged
-}
-
 // See-through deck: while the slab stands between the follow camera and the cart (the cart under
 // the deck, or on the ground just north / west of it) the deck fades. Only the slab counts (up to
 // the paving): with the parapets in, the cart on the deck beside one would fade it too.
@@ -521,7 +397,13 @@ function deckHides(a, b) {
       if (t0 > t1) return false
     }
   }
-  return true
+  // Straight through the notch: nothing in the way there
+  const inNotch = (t) => {
+    const x = a.x + (b.x - a.x) * t
+    const z = a.z + (b.z - a.z) * t
+    return x > NOTCH.x0 && x < NOTCH.x1 && z > NOTCH.z0
+  }
+  return !(inNotch(t0) && inNotch(t1))
 }
 const cartPoint = new THREE.Vector3()
 const MAP_SOLID = { mapSolid: true } // the campus map capture draws the deck fully opaque
@@ -540,15 +422,13 @@ const RIM_HULLS = SKYLIGHTS.map((tri) => hull(tri.flatMap(([x, z]) => [[x, H, z]
 const PILLAR_ARGS = [PILLAR.w / 2, (UNDER - G) / 2, PILLAR.w / 2]
 
 export default function Skywalk() {
-  const tex = useMemo(() => ({ paving: makePaving(), cladding: makeCladding(), landing: makeLanding(), undercroft: makeUndercroft() }), [])
+  const tex = useMemo(() => ({ paving: makePaving(), cladding: makeCladding(), landing: makeLanding() }), [])
   const mats = useMemo(
     () => ({
       paving: new THREE.MeshStandardMaterial({ map: tex.paving, roughness: 0.9 }),
       cladding: new THREE.MeshStandardMaterial({ map: tex.cladding, roughness: 0.92 }),
       coping: new THREE.MeshStandardMaterial({ map: tex.cladding, color: '#f6e4df', roughness: 0.85 }),
       landing: new THREE.MeshStandardMaterial({ map: tex.landing, roughness: 0.55 }),
-      undercroft: new THREE.MeshStandardMaterial({ map: tex.undercroft, roughness: 0.9 }),
-      pillar: new THREE.MeshStandardMaterial({ map: tex.cladding, color: '#efe4e0', roughness: 0.9 }),
     }),
     [tex]
   )
@@ -564,6 +444,8 @@ export default function Skywalk() {
       opening: m({ color: '#1d1517', roughness: 0.35, metalness: 0.2 }),
     }
   }, [tex])
+  const oatMats = useMemo(() => makeOatMaterials(), [])
+  useEffect(() => () => disposeOatMaterials(oatMats), [oatMats])
   const opacity = useRef(1)
   useFrame((state, dt) => {
     const outside = useWorldStore.getState().worldMode !== 'IN_ROOM'
@@ -573,7 +455,7 @@ export default function Skywalk() {
     const next = Math.abs(o - target) < 0.002 ? target : o
     if (next === opacity.current) return
     opacity.current = next
-    for (const mat of Object.values(deckMats)) {
+    for (const mat of [...Object.values(deckMats), ...Object.values(oatMats.fade)]) {
       mat.opacity = next
       mat.depthWrite = next > 0.98
     }
@@ -603,8 +485,6 @@ export default function Skywalk() {
       deckCopings: [...deck.map((r) => copingGeometry(r, r.lift ?? 0)), ...Z_WALLS.filter((w) => w.deck).map(zCoping)],
       rims: SKYLIGHTS.map(rimGeometry),
       openings: SKYLIGHTS.map(openingGeometry),
-      floor: flatGeometry(UNDER_POLY, Y.paving),
-      pillars: placed(worldUV(new THREE.BoxGeometry(PILLAR.w, UNDER - G, PILLAR.w)), PILLARS.map(([x, z]) => [x, G + (UNDER - G) / 2, z])),
     }
   }, [])
   useEffect(
@@ -654,9 +534,8 @@ export default function Skywalk() {
         ))}
       </group>
 
-      {/* ---- Under the deck: paving, pillars ---- */}
-      <mesh geometry={geo.floor} material={mats.undercroft} />
-      <mesh geometry={geo.pillars} material={mats.pillar} />
+      {/* ---- Under + in front of the deck: paving, pillars, south edge, staircase ---- */}
+      <OATPlaza mats={oatMats} underPoly={UNDER_POLY} pillars={PILLARS} pillarW={PILLAR.w} />
 
       {/* ---- Fixed colliders ---- */}
       <RigidBody type="fixed" colliders={false}>

@@ -1,14 +1,18 @@
 /* Thapar campus golf cart (MULTIVERSE_PLAN.md Phase 2) — drivable outside the room.
 
    Split so the look can later be swapped for a .glb:
-   - Physics: one dynamic Rapier body (box collider, frictionless — the driving model below
-     owns all grip), only yaw rotation enabled so it can never tip over.
+   - Physics: one dynamic Rapier body (chamfered chassis hull, frictionless — the driving model
+     below owns all grip) standing on four independent wheels: each tyre is cast down on its own
+     and pushes its corner up through a stiff spring + damper (SPRING), so the cart pitches, rolls
+     and bumps tyre by tyre over steps (since 2027-01-01; before: a ball under the middle).
    - Visuals: <CartBody> (low-poly, flat-shaded) inside a chassis group that rolls / pitches,
-     wheels that steer + spin, and pooled dust puffs in world space.
+     wheels that steer, spin + ride up / down on their springs, and pooled dust puffs in world space.
 
    Arcade driving (every frame, frame-rate independent):
    forward speed from throttle / brake / coast, lateral (sideways) velocity damped away for
    grip (less while drifting), yaw rate from speed-sensitive steering (inverted in reverse).
+   Automatic gearbox (GEARS): pull per gear, a short cut at each shift, first gear only on steep
+   slopes (stairs), where it also holds the cart back.
    Keys only work in OUTSIDE_ROOM and never while a modal / input has focus:
    W/↑ drive · S/↓ brake + reverse · A/D ←/→ steer · Space handbrake drift · Shift boost ·
    R back to the parking pad.
@@ -17,7 +21,7 @@
 
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { RigidBody, CuboidCollider, BallCollider, useRapier, useBeforePhysicsStep } from '@react-three/rapier'
+import { RigidBody, ConvexHullCollider, useRapier, useBeforePhysicsStep } from '@react-three/rapier'
 import * as THREE from 'three'
 import { useWorldStore, cartTelemetry, CART_SPAWN } from '../store/useWorldStore'
 import { useElectricalStore } from '../store/useElectricalStore'
@@ -42,11 +46,40 @@ const WHEEL_R = 0.27
 const WHEEL_X = 0.6
 const WHEEL_Z = 0.82
 const MAX_STEER_ANGLE = 0.45 // visual front-wheel angle (rad)
-// Colliders: a ball under the middle touches the ground (bottom = body origin), so the cart
-// rides up ramps on its centre; the box (sides / walls) is raised clear of a 17° slope
-// (half-length 1.28 × tan 17° ≈ 0.39 < 0.45)
-const BALL_R = 0.45
-const BOX = { half: [0.66, 0.2, 1.28], y: 0.65 }
+
+// Springs, one per wheel. Everything per unit of cart mass (the body weighs ~1.7 kg in Rapier).
+const SPRING = {
+  k: 110, // stiffness (1/s²): 4 × 110 = 440 → the body bounces at ~3.3 Hz, sags 4 cm
+  bump: 3.2, // damping while the wheel is pushed up (1/s)…
+  rebound: 4.2, // …and while it drops back
+  up: 0.3, // wheel travel above its rest place…
+  stop: 0.13, // …with the bump stop from here on
+  stopK: 420,
+  droop: 0.16, // travel below it
+  dropSpeed: 2.6, // m/s a hanging tyre falls at: off a step it drops, then lands
+  maxVel: 3.5, // spring speed the damper sees at most (sharp edges)
+  pitchR2: 0.5, // radius of gyration² (m²): pitch, roll
+  rollR2: 0.32,
+}
+const TYRE_HALF_W = 0.07 // cast width, a little inside the chassis hull so walls never count as ground
+const GRAVITY = 18 // the exterior world's (App.jsx), applied by the driving model: the body's own gravityScale is 0
+const MAX_TILT = { pitch: 0.75, roll: 0.45 } // rad; pushed back beyond these (the cart never tips over)
+const CART_MASS = 1.73
+
+// Automatic gearbox: up to `max` m/s in each gear, `pull` × the accel above, `drag` × the coast
+const GEARS = [
+  { max: 3, pull: 1.35, drag: 1.7 },
+  { max: 6, pull: 1.1, drag: 1.2 },
+  { max: 9.5, pull: 0.85, drag: 1 },
+  { max: Infinity, pull: 0.75, drag: 0.8 },
+]
+const SHIFT = { time: 0.14, down: 0.72 } // pull cut while shifting; back down below this share of the lower gear's max
+const LOW = { slope: 0.27, speed: 2.3, hold: 9 } // steeper than this (sin): first gear, held to `speed` m/s
+
+// Chassis hull [half width, y, half length]: short at the bottom so its ends clear stair noses
+const HULL = new Float32Array(
+  [[0.7, 0.42, 0.75], [0.7, 0.66, 1.28], [0.7, 0.88, 1.28]].flatMap(([x, y, z]) => [x, y, z, -x, y, z, x, y, -z, -x, y, -z])
+)
 
 const DRIVE_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight',
@@ -63,13 +96,23 @@ const vel = new THREE.Vector3()
 const lat = new THREE.Vector3()
 const tmp = new THREE.Vector3()
 const side = new THREE.Vector3()
-const nrm = new THREE.Vector3()
+const up = new THREE.Vector3()
 const dir = new THREE.Vector3()
 const out = new THREE.Vector3()
-const RAY_UP = 0.6 // ground probe starts this far above the body origin…
-const RAY_LEN = 1.6 // …and looks this far down
-const GROUND_SNAP = 0.15 // surface within this below the origin = grounded
-const STICK = 0.5 // m/s pushed into the surface while grounded (stays glued over small bumps)
+const spin = new THREE.Vector3()
+const point = new THREE.Vector3()
+const castQ = new THREE.Quaternion()
+const AXLE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2) // Rapier cylinders stand on Y; wheels turn on X
+const WHEELS = [[WHEEL_X, WHEEL_Z], [-WHEEL_X, WHEEL_Z], [WHEEL_X, -WHEEL_Z], [-WHEEL_X, -WHEEL_Z]]
+const resetSprings = (s) => {
+  s.comp.fill(0)
+  s.down.fill(true)
+  s.fs = 0
+  s.steer = 0
+  s.gear = 0
+  s.shift = 0
+  s.slope = 0
+}
 const UP = new THREE.Vector3(0, 1, 0)
 const spawnQuat = new THREE.Quaternion()
 const moveToward = (v, target, maxStep) => (Math.abs(target - v) <= maxStep ? target : v + Math.sign(target - v) * maxStep)
@@ -181,8 +224,8 @@ function Wheel({ m, spinRef }) {
 export default function GolfCart({ blocked }) {
   const body = useRef()
   const chassis = useRef()
-  const tilt = useRef() // follows the ground's slope (ramps)
-  const ray = useRef(null)
+  const tyre = useRef(null) // the cast shape
+  const wheels = [useRef(), useRef(), useRef(), useRef()] // ride height
   const { rapier } = useRapier()
   const steerL = useRef()
   const steerR = useRef()
@@ -191,9 +234,10 @@ export default function GolfCart({ blocked }) {
   const keys = useRef(new Set())
   // Shared between the physics step (writes) and the visual frame (reads)
   const st = useRef({
-    steer: 0, spin: 0, roll: 0, pitch: 0, slopePitch: 0, slopeRoll: 0,
+    steer: 0, spin: 0, roll: 0, pitch: 0,
     fs: 0, yawRate: 0, braking: false, accelerating: false, hb: false, boost: false, latSpeed: 0,
-    grounded: true, normal: new THREE.Vector3(0, 1, 0),
+    comp: [0, 0, 0, 0], down: [true, true, true, true], ride: [0, 0, 0, 0], // springs: compression (m, + = pushed up), tyre on the ground, drawn height
+    gear: 0, shift: 0, slope: 0, landed: 0,
   })
   const blockedRef = useRef(blocked)
   useEffect(() => {
@@ -273,8 +317,7 @@ export default function GolfCart({ blocked }) {
     rb.setLinvel({ x: 0, y: 0, z: 0 }, true)
     rb.setAngvel({ x: 0, y: 0, z: 0 }, true)
     keys.current.clear()
-    st.current.steer = 0
-    st.current.fs = 0
+    resetSprings(st.current)
     cartTelemetry.position.set(x, y, z)
     cartTelemetry.velocity.set(0, 0, 0)
     cartTelemetry.speed = 0
@@ -294,8 +337,7 @@ export default function GolfCart({ blocked }) {
     rb.setLinvel({ x: 0, y: 0, z: 0 }, true)
     rb.setAngvel({ x: 0, y: 0, z: 0 }, true)
     keys.current.clear()
-    st.current.steer = 0
-    st.current.fs = 0
+    resetSprings(st.current)
     cartTelemetry.position.set(target.x, y, target.z)
     cartTelemetry.velocity.set(0, 0, 0)
     cartTelemetry.speed = 0
@@ -308,9 +350,10 @@ export default function GolfCart({ blocked }) {
   }, [travelSeq])
 
   /* ---- Driving model: runs inside Rapier's fixed physics step (frame-rate independent) ----
-     Grounded (probe hits the surface just below): velocity lives in the surface's plane —
-     forward speed along the slope, sideways slide damped, a small push into the surface keeps
-     it glued — so ramps don't drag the cart back. Airborne: horizontal control + gravity. */
+     Each tyre is cast down from the top of its travel; its spring pushes the body up at that
+     corner (heave + pitch + roll). Along the body's own forward / side axes the arcade model owns
+     the speed and gravity only acts along its up axis, so ramps don't drag the cart back. All four tyres in the
+     air: horizontal control + gravity. */
   useBeforePhysicsStep((w) => {
     const rb = body.current
     if (!rb) return
@@ -329,35 +372,61 @@ export default function GolfCart({ blocked }) {
     if (fwdKey || backKey) store.markDriven()
 
     const lv = rb.linvel()
+    const av = rb.angvel()
     const r = rb.rotation()
     const p = rb.translation()
     q.set(r.x, r.y, r.z, r.w)
-    fwd.set(0, 0, 1).applyQuaternion(q)
-    fwd.y = 0
-    fwd.normalize()
+    dir.set(0, 0, 1).applyQuaternion(q) // the body's own axes: forward, left, up
+    side.set(1, 0, 0).applyQuaternion(q)
+    up.set(0, 1, 0).applyQuaternion(q)
+    fwd.set(dir.x, 0, dir.z).normalize() // heading
 
-    // Ground probe: fixed geometry only — not the cart, not sensor boxes (the parking / kiosk pad
-    // sensors are 1.2 m tall, so the probe used to start inside them and get a zero normal), not
-    // loose bollards
-    if (!ray.current) ray.current = new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
-    ray.current.origin = { x: p.x, y: p.y + RAY_UP, z: p.z }
-    const probeFlags = rapier.QueryFilterFlags.EXCLUDE_SENSORS | rapier.QueryFilterFlags.EXCLUDE_DYNAMIC
-    const hit = w.castRayAndGetNormal(ray.current, RAY_LEN, true, probeFlags, undefined, undefined, rb)
-    const toi = hit ? (hit.timeOfImpact ?? hit.toi) : Infinity
-    const grounded = toi < RAY_UP + GROUND_SNAP
-    if (hit) s.normal.set(hit.normal.x, hit.normal.y, hit.normal.z)
-    else s.normal.set(0, 1, 0)
-    s.grounded = !!hit && toi < RAY_UP + 0.6 // for the visual tilt (a bit more forgiving)
+    // Springs: fixed geometry only — not the cart, not sensor boxes, not loose bollards
+    if (!tyre.current) tyre.current = new rapier.Cylinder(TYRE_HALF_W, WHEEL_R)
+    const flags = rapier.QueryFilterFlags.EXCLUDE_SENSORS | rapier.QueryFilterFlags.EXCLUDE_DYNAMIC
+    castQ.copy(q).multiply(AXLE)
+    const down = { x: -up.x, y: -up.y, z: -up.z }
+    let lift = 0
+    let pitchAcc = 0
+    let rollAcc = 0
+    let touching = 0
+    for (let i = 0; i < 4; i++) {
+      const [x, z] = WHEELS[i]
+      point.set(x, WHEEL_R + SPRING.up, z).applyQuaternion(q)
+      point.set(p.x + point.x, p.y + point.y, p.z + point.z)
+      const hit = w.castShape(point, castQ, down, tyre.current, 0, SPRING.up + SPRING.droop, true, flags, undefined, undefined, rb)
+      const toi = hit ? (hit.time_of_impact ?? hit.toi) : null
+      const was = s.comp[i]
+      // (toi 0 = the tyre started inside something: keep the last height)
+      const ground = toi === null ? -SPRING.droop : toi <= 0 ? was : SPRING.up - toi
+      const hang = was - SPRING.dropSpeed * dt
+      const c = Math.max(ground, hang)
+      const onGround = toi !== null && ground >= hang
+      s.comp[i] = c
+      if (onGround && !s.down[i]) s.landed = 0.12
+      s.down[i] = onGround
+      if (!onGround) continue
+      touching++
+      const cv = THREE.MathUtils.clamp((c - was) / dt, -SPRING.maxVel, SPRING.maxVel)
+      const f = Math.max(0, GRAVITY / 4 + SPRING.k * c + SPRING.stopK * Math.max(0, c - SPRING.stop) + (cv > 0 ? SPRING.bump : SPRING.rebound) * cv)
+      lift += f
+      pitchAcc -= (z * f) / SPRING.pitchR2
+      rollAcc += (x * f) / SPRING.rollR2
+    }
+    const grounded = touching > 0
+    s.slope = THREE.MathUtils.damp(s.slope, grounded ? dir.y : 0, 8, dt)
+    const steep = Math.abs(s.slope) > LOW.slope
 
-    // Motion split into forward / sideways in the driving plane
+    // Motion split into forward / sideways (/ up) in the driving plane
+    vel.set(lv.x, lv.y, lv.z)
+    let rise = 0
     if (grounded) {
-      nrm.copy(s.normal)
-      dir.copy(fwd).addScaledVector(nrm, -fwd.dot(nrm)).normalize() // forward along the slope
-      vel.set(lv.x, lv.y, lv.z)
-      vel.addScaledVector(nrm, -vel.dot(nrm)) // tangent part only
+      rise = vel.dot(up)
+      vel.addScaledVector(up, -rise)
+      rise += (lift - GRAVITY * up.y) * dt
     } else {
       dir.copy(fwd)
-      vel.set(lv.x, 0, lv.z)
+      vel.y = 0
     }
     let fs = vel.dot(dir) // forward speed (negative = reversing)
     lat.copy(vel).addScaledVector(dir, -fs) // sideways slide
@@ -368,10 +437,23 @@ export default function GolfCart({ blocked }) {
     // step — gravity on an uphill ramp, or any slope / ramp edge / loose prop it rests against —
     // the next step's speed came back slightly negative, so W braked to 0 forever and the cart
     // never moved: "forward doesn't work, back up first". Same trap for S facing downhill.)
+    // Gearbox: one gear at a time, no pull during the shift; steep = first gear
+    const top = steep ? 0 : GEARS.length - 1
+    s.shift = Math.max(0, s.shift - dt)
+    const speedNow = Math.abs(fs)
+    if (s.gear > top) s.gear = top
+    else if (s.shift === 0) {
+      if (s.gear < top && speedNow > GEARS[s.gear].max) {
+        s.gear++
+        s.shift = SHIFT.time
+      } else if (s.gear > 0 && speedNow < GEARS[s.gear - 1].max * SHIFT.down) s.gear--
+    }
+    const gear = GEARS[s.gear]
+    const pull = s.shift > 0 ? 0 : gear.pull
     let braking = false
     if (fwdKey && !backKey) {
       const max = boost ? T.boostMax : T.maxSpeed
-      const acc = boost ? T.boostAccel : T.accel
+      const acc = (boost ? T.boostAccel : T.accel) * pull
       if (fs < 0) {
         fs += T.brake * dt
         if (fs > 0) fs = Math.min(fs, acc * dt)
@@ -383,7 +465,8 @@ export default function GolfCart({ blocked }) {
         if (fs < 0) fs = Math.max(fs, -T.reverseAccel * dt)
         braking = fs > 0
       } else fs = Math.max(-T.reverseMax, fs - T.reverseAccel * dt)
-    } else fs = moveToward(fs, 0, T.coast * dt)
+    } else fs = moveToward(fs, 0, T.coast * gear.drag * dt)
+    if (steep && Math.abs(fs) > LOW.speed) fs = moveToward(fs, Math.sign(fs) * LOW.speed, LOW.hold * dt) // engine braking
     if (hb) {
       fs = moveToward(fs, 0, T.handbrake * dt)
       braking = braking || Math.abs(fs) > 0.5
@@ -404,14 +487,25 @@ export default function GolfCart({ blocked }) {
     const authority = THREE.MathUtils.clamp(speedAbs / T.steerFullAt, 0, 1) * (1 - 0.35 * THREE.MathUtils.clamp(speedAbs / T.boostMax, 0, 1))
     const yawRate = s.steer * T.steerRate * authority * Math.sign(fs) * (hb ? 1.45 : 1)
 
-    if (grounded) {
-      out.copy(dir).multiplyScalar(fs).add(lat).addScaledVector(nrm, -STICK)
-    } else {
-      out.copy(dir).multiplyScalar(fs).add(lat)
-      out.y = lv.y // airborne: gravity owns the vertical
-    }
+    out.copy(dir).multiplyScalar(fs).add(lat)
+    if (grounded) out.addScaledVector(up, rise)
+    else out.y = lv.y - GRAVITY * dt // airborne: gravity owns the vertical
     rb.setLinvel(out, true)
-    rb.setAngvel({ x: 0, y: yawRate, z: 0 }, true)
+
+    // Pitch / roll from the springs (their own dampers settle them), pushed back past MAX_TILT and
+    // eased level in the air; yaw from the steering, about the body's own up
+    dir.set(0, 0, 1).applyQuaternion(q)
+    spin.set(av.x, av.y, av.z)
+    const pitch = -Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1)) // + = nose down
+    const roll = Math.asin(THREE.MathUtils.clamp(side.y, -1, 1)) // + = left side up
+    const over = (v, max) => Math.sign(v) * Math.max(0, Math.abs(v) - max)
+    const level = grounded ? 0 : 14
+    const ease = Math.exp(-(grounded ? 1.5 : 3) * dt)
+    const pitchRate = (spin.dot(side) + (pitchAcc - level * pitch - 160 * over(pitch, MAX_TILT.pitch)) * dt) * ease
+    const rollRate = (spin.dot(dir) + (rollAcc - level * roll - 160 * over(roll, MAX_TILT.roll)) * dt) * ease
+    spin.copy(side).multiplyScalar(THREE.MathUtils.clamp(pitchRate, -5, 5))
+    spin.addScaledVector(dir, THREE.MathUtils.clamp(rollRate, -5, 5)).addScaledVector(up, yawRate)
+    rb.setAngvel(spin, true)
 
     // Hand-off to the visuals + the follow camera (plain objects, no React state)
     s.fs = fs
@@ -421,6 +515,7 @@ export default function GolfCart({ blocked }) {
     s.hb = hb
     s.boost = boost
     s.latSpeed = lat.length()
+    cartTelemetry.gear = fs < -0.2 ? 'R' : speedAbs < 0.2 && !fwdKey ? 'N' : String(s.gear + 1)
     cartTelemetry.position.set(p.x, p.y, p.z)
     cartTelemetry.velocity.copy(out)
     cartTelemetry.speed = speedAbs
@@ -445,22 +540,15 @@ export default function GolfCart({ blocked }) {
     const speedAbs = Math.abs(fs)
     const { braking, accelerating, hb, boost, yawRate } = s
 
-    // Tilt with the ground (ramps): nose up when the surface rises ahead, lean with side slope
-    let slopePitch = 0
-    let slopeRoll = 0
-    if (s.grounded) {
-      const n = s.normal
-      side.set(1, 0, 0).applyQuaternion(q) // the cart's left (local +X)
-      slopePitch = Math.atan2(n.x * fwd.x + n.z * fwd.z, n.y)
-      slopeRoll = -Math.atan2(n.x * side.x + n.z * side.z, n.y)
-    }
-    s.slopePitch = THREE.MathUtils.damp(s.slopePitch, slopePitch, s.grounded ? 10 : 3, dt)
-    s.slopeRoll = THREE.MathUtils.damp(s.slopeRoll, slopeRoll, s.grounded ? 10 : 3, dt)
-    if (tilt.current) tilt.current.rotation.set(s.slopePitch, 0, s.slopeRoll)
+    // Wheels ride up / down on their springs
+    wheels.forEach((ref, i) => {
+      s.ride[i] = THREE.MathUtils.damp(s.ride[i], s.comp[i], 45, dt)
+      if (ref.current) ref.current.position.y = WHEEL_R + s.ride[i]
+    })
 
     // Secondary motion
     const targetRoll = THREE.MathUtils.clamp(yawRate * speedAbs * 0.012, -0.08, 0.08) // lean out of the turn
-    const targetPitch = braking ? 0.045 : accelerating ? (boost ? -0.05 : -0.03) : 0 // squat / dive
+    const targetPitch = braking ? 0.045 : s.shift > 0 ? 0.02 : accelerating ? (boost ? -0.05 : -0.03) : 0 // squat / dive
     s.roll = THREE.MathUtils.damp(s.roll, targetRoll, 6, dt)
     s.pitch = THREE.MathUtils.damp(s.pitch, targetPitch, 6, dt)
     if (chassis.current) chassis.current.rotation.set(s.pitch, 0, s.roll)
@@ -473,7 +561,8 @@ export default function GolfCart({ blocked }) {
 
     // ---- Dust behind the rear wheels (hard acceleration / drifting) ----
     const drifting = (hb && speedAbs > 3) || s.latSpeed > 1.2
-    const kicking = (accelerating && speedAbs < 6) || drifting || (boost && accelerating)
+    const kicking = (accelerating && speedAbs < 6) || drifting || (boost && accelerating) || s.landed > 0
+    s.landed = Math.max(0, s.landed - dt)
     if (!dustSim.current) dustSim.current = makeDustSim()
     const dust = dustSim.current
     const dustInst = dustMesh.current
@@ -518,32 +607,26 @@ export default function GolfCart({ blocked }) {
         colliders={false}
         position={CART_SPAWN.position}
         rotation={[0, CART_SPAWN.yaw, 0]}
-        enabledRotations={[false, true, false]}
+        gravityScale={0}
         linearDamping={0.1}
-        angularDamping={2}
+        angularDamping={0}
         canSleep={false}
         name="golfCart"
       >
         {/* Frictionless (Min combine rule = 1): the driving model above owns all the grip */}
-        <BallCollider args={[BALL_R]} position={[0, BALL_R, 0]} friction={0} frictionCombineRule={1} restitution={0} />
-        <CuboidCollider args={BOX.half} position={[0, BOX.y, 0]} friction={0} frictionCombineRule={1} restitution={0} />
+        <ConvexHullCollider args={[HULL]} mass={CART_MASS} friction={0} frictionCombineRule={1} restitution={0} />
 
-        {/* ---- Visuals (tilt = ground slope; chassis = roll / pitch from driving) ---- */}
-        <group ref={tilt}>
+        {/* ---- Visuals (chassis = extra roll / pitch from driving) ---- */}
         <group ref={chassis}>
           <CartBody m={m} tailRef={tailRef} />
         </group>
-        {[
-          [WHEEL_X, WHEEL_Z, steerL, 0],
-          [-WHEEL_X, WHEEL_Z, steerR, 1],
-          [WHEEL_X, -WHEEL_Z, null, 2],
-          [-WHEEL_X, -WHEEL_Z, null, 3],
-        ].map(([x, z, steerRef, i]) => (
-          <group key={i} position={[x, WHEEL_R, z]} ref={steerRef ?? undefined}>
-            <Wheel m={m} spinRef={spins[i]} />
+        {WHEELS.map(([x, z], i) => (
+          <group key={i} position={[x, WHEEL_R, z]} ref={wheels[i]}>
+            <group ref={i === 0 ? steerL : i === 1 ? steerR : undefined}>
+              <Wheel m={m} spinRef={spins[i]} />
+            </group>
           </group>
         ))}
-        </group>
       </RigidBody>
       <primitive ref={dustMesh} object={dustObj} name="cartDust" />
     </>
