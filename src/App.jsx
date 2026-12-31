@@ -37,6 +37,7 @@ import GateCodeModal from './components/GateCodeModal'
 import LockedGateBanner from './components/LockedGateBanner'
 import { SHOW_SWIVEL_RECORDER, useSwivelStore } from './components/swivelConfig'
 import SwivelPlayer from './components/SwivelPlayer'
+import BuildingScaleGroup from './components/BuildingScaleGroup'
 
 // Dev-only campus-map capture tool (MapCapture.jsx) — never part of the production bundle
 const MapCapture = import.meta.env.DEV ? lazy(() => import('./components/MapCapture')) : null
@@ -217,15 +218,20 @@ export default function App() {
         {/* Ambient + studio fill: brighter with the main light on (room only) */}
         <RoomLighting inRoom={!showWorld} />
 
-        {/* Loads the Room geometry (clicks on non-monitor meshes exit monitor focus) */}
-        <group onClick={exitIfFocused}>
-          <Room />
-        </group>
+        {/* Loads the Room geometry (clicks on non-monitor meshes exit monitor focus). 1:1 inside;
+            outside, the building (room walls + shell) is drawn 1.3× (buildingScale.js) */}
+        <BuildingScaleGroup>
+          <group onClick={exitIfFocused}>
+            <Room />
+          </group>
+        </BuildingScaleGroup>
 
         {/* Outside world (MULTIVERSE_PLAN.md): stays mounted (cart state, no remount cost) but
             hidden while you're inside the room, so the room sits in the black void */}
         <group name="exteriorWorld" visible={showWorld}>
-          <RoomExteriorShell />
+          <BuildingScaleGroup>
+            <RoomExteriorShell />
+          </BuildingScaleGroup>
           {/* Exterior Rapier world (ground / pod / buildings / Skywalk colliders, pad sensor, golf
               cart, bollards, SALTED RASGULLA letters) — the only Rapier world since the room's
               letters moved outside (2026-12-29); paused while you're inside the room */}

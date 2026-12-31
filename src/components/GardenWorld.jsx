@@ -10,6 +10,7 @@ import COSMarket from './landmarks/COSMarket'
 import OpenAirTheatre from './landmarks/OpenAirTheatre'
 import Skywalk from './landmarks/Skywalk'
 import NavaNalandaLibrary from './landmarks/NavaNalandaLibrary'
+import { BUILDING_SCALE, scaleAboutPivot } from './buildingScale'
 import BasketballCourt from './landmarks/BasketballCourt'
 import BadmintonHall from './landmarks/BadmintonHall'
 
@@ -37,8 +38,20 @@ const PAD_LINE = '#f4efe4'
 const GW = GROUND.x1 - GROUND.x0
 const GD = GROUND.z1 - GROUND.z0
 const GC = { x: (GROUND.x0 + GROUND.x1) / 2, z: (GROUND.z0 + GROUND.z1) / 2 }
-// Hostel pod outer footprint (RoomExteriorShell skins + plinths, Entrance-Wall architrave)
-const POD = { x0: -0.075, x1: 2.825, z0: -0.1, z1: 3.63, h: 3.3 }
+// Hostel pod outer footprint (RoomExteriorShell skins + plinths, Entrance-Wall architrave), at the
+// building's outside scale (buildingScale.js: 1.3× about the footprint's centre since 2026-12-31)
+const POD_1X = { x0: -0.075, x1: 2.825, z0: -0.1, z1: 3.63, h: 3.3 }
+const POD = {
+  x0: scaleAboutPivot(POD_1X.x0, 'x'),
+  x1: scaleAboutPivot(POD_1X.x1, 'x'),
+  z0: scaleAboutPivot(POD_1X.z0, 'z'),
+  z1: scaleAboutPivot(POD_1X.z1, 'z'),
+  h: POD_1X.h * BUILDING_SCALE,
+}
+// Both doorways' centre line and the paths' ends against the (scaled) building
+const PATH_X = scaleAboutPivot(DOOR_X, 'x')
+const ENTRANCE_PATH_Z = scaleAboutPivot(3.62, 'z')
+const BALCONY_PATH_Z = scaleAboutPivot(-0.1, 'z')
 // The campus shadow catcher leaves the hostel's footprint (+2 cm) alone
 const SHADOW_HOLE = { x0: POD.x0 - 0.02, x1: POD.x1 + 0.02, z0: POD.z0 - 0.02, z1: POD.z1 + 0.02 }
 const WALL_INSET = 1 // perimeter walls this far inside the ground's edge
@@ -84,7 +97,7 @@ export default function GardenWorld() {
   const pad = PARKING_PAD
   const line = 0.08
   const half = pad.size / 2
-  const pathW = 0.9
+  const pathW = 0.9 * BUILDING_SCALE // as wide as the (scaled) doorways need
   const turnZ = pad.z // the entrance path turns east toward the pad here
   const isCart = (e) => e.other.rigidBodyObject?.name === 'golfCart' // (not a knocked bollard)
 
@@ -103,9 +116,9 @@ export default function GardenWorld() {
       ))}
 
       {/* Paths: EE 305 entrance (+Z) south, then east to the parking pad; balcony (-Z) north */}
-      <Rect x0={DOOR_X - pathW / 2} x1={DOOR_X + pathW / 2} z0={3.62} z1={turnZ + pathW / 2} y={Y.paving} color={PATH} />
-      <Rect x0={DOOR_X + pathW / 2} x1={pad.x - half} z0={turnZ - pathW / 2} z1={turnZ + pathW / 2} y={Y.paving} color={PATH} />
-      <Rect x0={DOOR_X - pathW / 2} x1={DOOR_X + pathW / 2} z0={-6.1} z1={-0.1} y={Y.paving} color={PATH} />
+      <Rect x0={PATH_X - pathW / 2} x1={PATH_X + pathW / 2} z0={ENTRANCE_PATH_Z} z1={turnZ + pathW / 2} y={Y.paving} color={PATH} />
+      <Rect x0={PATH_X + pathW / 2} x1={pad.x - half} z0={turnZ - pathW / 2} z1={turnZ + pathW / 2} y={Y.paving} color={PATH} />
+      <Rect x0={PATH_X - pathW / 2} x1={PATH_X + pathW / 2} z0={-6.1} z1={BALCONY_PATH_Z} y={Y.paving} color={PATH} />
       {/* (the driveway apron pad → main N–S road is tarmac, drawn by CampusRoad since 2026-12-28) */}
 
       {/* Roads + Red Road strip, foliage, bollards, title letters, landmarks (traffic cones

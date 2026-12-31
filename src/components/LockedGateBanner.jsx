@@ -61,8 +61,14 @@ export default function LockedGateBanner() {
         userSelect: 'none',
       }}
     >
-      <span style={{ fontSize: '24px', letterSpacing: '3px', whiteSpace: 'nowrap' }}>
-        🔒 GATE LOCKED · COMPLETE {left} MORE {left === 1 ? 'TASK' : 'TASKS'} ({completedCount}/{GATE_UNLOCK_THRESHOLD})
+      <span style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '24px', letterSpacing: '3px', whiteSpace: 'nowrap' }}>
+        {/* Hand-drawn padlock (public/lock icon.jpg, Vibhu 2026-12-31; was the 🔒 emoji). Its black
+            background melts into the banner's black. */}
+        <img src="/lock%20icon.jpg" alt="" draggable={false} style={{ height: '24px', width: 'auto', display: 'block' }} />
+        GATE LOCKED ·
+        <span style={{ color: GREY }}>
+          COMPLETE {left} MORE {left === 1 ? 'TASK' : 'TASKS'} ({completedCount}/{GATE_UNLOCK_THRESHOLD})
+        </span>
       </span>
       <span style={{ display: 'flex', gap: '8px' }}>
         <button
@@ -71,7 +77,7 @@ export default function LockedGateBanner() {
             hide()
             useAchievementStore.getState().openAchievements()
           }}
-          style={pill}
+          style={{ ...pill, color: '#ffffff' }}
         >
           VIEW TASKS
         </button>
@@ -90,12 +96,16 @@ export default function LockedGateBanner() {
   )
 }
 
+// Whitish grey for the task count and ENTER CODE; GATE LOCKED and VIEW TASKS stay white (Vibhu)
+const GREY = '#bdbab4'
+
+// Outlined buttons with slightly rounded corners (Vibhu 2026-12-31; were white pills)
 const pill = {
   padding: '3px 14px',
-  borderRadius: '999px',
-  border: '1px solid rgba(255, 255, 255, 0.55)',
+  borderRadius: '4px',
+  border: '1px solid rgba(255, 255, 255, 0.4)',
   background: 'transparent',
-  color: '#ffffff',
+  color: GREY,
   fontFamily: FONT,
   fontWeight: 700,
   fontSize: '19px',

@@ -51,26 +51,18 @@ const NavButton = ({ icon, label, onClick, active, ariaLabel }) => (
   </button>
 )
 
-// Campus-map icon: a folded map with a pin, in a white circle like the other icons. To swap in an
-// illustrated one later, drop public/map.jpg in and set MAP_ICON_SRC = '/map.jpg'.
-const MAP_ICON_SRC = null
+// Campus-map icon: Vibhu's hand-drawn red pin (public/guide.png, transparent) on the same cream
+// circle as the heart icon (2026-12-31; was an SVG folded map with a pin)
 function MapIcon() {
-  if (MAP_ICON_SRC) {
-    return <img src={MAP_ICON_SRC} alt="" style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} />
-  }
   return (
-    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden style={{ display: 'block' }}>
-      <circle cx="20" cy="20" r="20" fill="#ffffff" />
-      {/* three folded panels */}
-      <path d="M9 13.5 L16 11 L16 28.5 L9 31 Z" fill="#a8e06c" stroke="#2b2f36" strokeWidth="1.3" strokeLinejoin="round" />
-      <path d="M16 11 L24 13.5 L24 31 L16 28.5 Z" fill="#7fc95a" stroke="#2b2f36" strokeWidth="1.3" strokeLinejoin="round" />
-      <path d="M24 13.5 L31 11 L31 28.5 L24 31 Z" fill="#a8e06c" stroke="#2b2f36" strokeWidth="1.3" strokeLinejoin="round" />
-      {/* a road across it */}
-      <path d="M10 25 C14 23, 18 24, 22 21 S28 17, 30 17.5" fill="none" stroke="#d65a62" strokeWidth="1.6" strokeLinecap="round" />
-      {/* pin */}
-      <path d="M22.5 6.5 a4.6 4.6 0 0 1 4.6 4.6 c0 3.4 -4.6 8.4 -4.6 8.4 s-4.6 -5 -4.6 -8.4 a4.6 4.6 0 0 1 4.6 -4.6 Z" fill="#e0453a" stroke="#2b2f36" strokeWidth="1.2" />
-      <circle cx="22.5" cy="11.1" r="1.7" fill="#ffffff" />
-    </svg>
+    <span
+      style={{
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        width: '40px', height: '40px', borderRadius: '50%', background: '#f6efe4', overflow: 'hidden',
+      }}
+    >
+      <img src="/guide.png" alt="" draggable={false} style={{ height: '36px', width: 'auto', display: 'block' }} />
+    </span>
   )
 }
 
