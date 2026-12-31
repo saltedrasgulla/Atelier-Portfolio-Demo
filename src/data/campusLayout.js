@@ -38,26 +38,31 @@ export const GROUND = { x0: -55, x1: 180, z0: -98, z1: 45 }
 //   with an open seating area under it; was 3 m) · landingL = pale stone landing past
 //   each tip · westArm / plaza / eastArm = outer footprints (walls included) · ramps = [short ramp
 //   ends, long ramp starts] along X (each arm's short ramp is at its tip).
+// Shorter, steeper ramps (Vibhu, 2026-12-31, on the map): both tips cut back (the old short ramp at
+// each tip is gone; the slanted edges stay on their old lines, so tip widths come from those lines)
+// and each landing moved up to where he marked it, so an arm is now ramp · landing · ramp of about
+// equal ramps (landing at half height, ~11° instead of ~8°). Old base numbers: west tip 0, ramps
+// [11.8, 20.0]; east tip 115, ramps [92.8, 99.9].
 // (Was: west ramp + flat arm, 41 × 35 m plaza, north-east arm + east ramp, 2026-12-29; one straight
 // ramp-plateau-ramp, 2026-12-28.)
 const SKYWALK_SCALE = 1.3
-const SKYWALK_AT = { x: 18, z: -18.95 } // west tip / south edge: stays put, the rest scales away from it
+const SKYWALK_AT = { x: 18, z: -18.95 } // the old west tip / south edge: the 1.3× anchor (the tip itself is now 15 m east of it)
 const swX = (dx) => SKYWALK_AT.x + dx * SKYWALK_SCALE
 const swZ = (dz) => SKYWALK_AT.z + dz * SKYWALK_SCALE
 export const SKYWALK = {
   h: 5.4,
   scale: SKYWALK_SCALE,
   landingL: 2.5 * SKYWALK_SCALE,
-  westArm: { x0: swX(0), x1: swX(37.2), northTipZ: swZ(-3.0), z0: swZ(-9.5), z1: swZ(0), ramps: [swX(11.8), swX(20.0)] },
+  westArm: { x0: swX(11.5), x1: swX(37.2), northTipZ: swZ(-5.01), z0: swZ(-9.5), z1: swZ(0), ramps: [swX(22.0), swX(26.6)] },
   plaza: { x0: swX(37.2), x1: swX(77.5), z0: swZ(-40.8), z1: swZ(0) },
   eastArm: {
     x0: swX(77.5),
-    x1: swX(115),
+    x1: swX(105.6),
     z0: swZ(-40.8), // north edge at the plaza (= the plaza's north face)
-    northTipZ: swZ(-31.5),
+    northTipZ: swZ(-33.83),
     z1: swZ(-26.6), // south edge at the plaza
-    southTipZ: swZ(-27.6),
-    ramps: [swX(92.8), swX(99.9)], // long ramp ends, short ramp starts
+    southTipZ: swZ(-27.35),
+    ramps: [swX(89.2), swX(95.2)], // plaza-side ramp ends, tip-side ramp starts
   },
 }
 // Nava Nalanda Central Library (landmarks/NavaNalandaLibrary.jsx), rough massing 2026-12-29 until
@@ -121,20 +126,24 @@ export const BASKETBALL_GRASS = {
 // The bed is 1.7 m, about half the Red Road's 3.45 m (was 0.6 m): the Red Road moved 1.1 m south
 // to make room, the walkway stayed put (Vibhu 2026-12-28). Then the walkway doubled to 4.9 m by
 // moving only its north edge into the grass below the Skywalk (z -15.25 → -17.7; ~1.2 m of grass
-// left before the Skywalk's south wall)
+// left before the Skywalk's south wall). 2026-12-31 (Vibhu, on a screenshot): all three moved
+// south together by RED_STRIP_SHIFT, so the grass in front of the Skywalk / library grew from
+// ~1.25 m to the old bed + walkway width (6.6 m); the bottom-right lawn moved with them.
+const RED_STRIP_SHIFT = 5.35
+const shiftZ = (r) => ({ ...r, z0: r.z0 + RED_STRIP_SHIFT, z1: r.z1 + RED_STRIP_SHIFT })
 export const RED_STRIP = {
   x0: 18.2,
-  redRoad: { x1: GROUND.x1, z0: -11.1, z1: -7.65 },
-  verge: { x1: GROUND.x1, z0: -12.8, z1: -11.1 },
-  walkway: { x1: GROUND.x1, z0: -17.7, z1: -12.8 },
+  redRoad: shiftZ({ x1: GROUND.x1, z0: -11.1, z1: -7.65 }),
+  verge: shiftZ({ x1: GROUND.x1, z0: -12.8, z1: -11.1 }),
+  walkway: shiftZ({ x1: GROUND.x1, z0: -17.7, z1: -12.8 }),
 }
 // 5 knockable bollards between the asphalt and the Red Road
-export const BOLLARDS = { x: 17.6, z0: -15.25, z1: -8.75, count: 5, r: 0.13, h: 0.85 }
+export const BOLLARDS = { x: 17.6, z0: -15.25, z1: -8.75, count: 5 } // size + look: BOLLARD_CONFIG in Bollards.jsx
 
 // Deep-green lawn blocks
 export const LAWNS = [
   { x0: GROUND.x0, x1: -14.5, z0: -6.75, z1: GROUND.z1 }, // bottom-left, west of the secondary road
-  { x0: 15.5, x1: GROUND.x1, z0: -6.75, z1: GROUND.z1 }, // bottom-right, south of the Red Road
+  { x0: 15.5, x1: GROUND.x1, z0: -6.75 + RED_STRIP_SHIFT, z1: GROUND.z1 }, // bottom-right, south of the Red Road (0.9 m gap kept)
   { x0: 15.5, x1: GROUND.x1, z0: GROUND.z0, z1: -41 }, // top-right, north of the Upper East Road
 ]
 

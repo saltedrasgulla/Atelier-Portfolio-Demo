@@ -2,13 +2,13 @@
    Block from the top on Google Maps (Vibhu's screenshot, turned square to the campus grid), scaled
    1.3× (SKYWALK in campusLayout.js has the numbers + the history):
    - A near-rectangular plaza DECK 1.5 storeys up (5.4 m, Vibhu 2026-12-31) on a grid of pillars,
-     open underneath: grey paving, café tables + chairs and potted plants (like his screenshots of
-     the real one). The deck fades see-through while it hides the cart (drive in from the Upper
+     open underneath: grey paving and the pillars (the café tables, chairs and potted plants under it
+     were removed 2026-12-31, Vibhu). The deck fades see-through while it hides the cart (drive in from the Upper
      East Road or the walkway). Its walls are parapets along the deck edge.
    - A west arm tapering to a narrow tip in the west, a north-east
-     arm tapering to a tip in the east. Each arm, from its tip: a short ramp up, a flat landing, a
-     long ramp up to the plaza (Vibhu marked the ramps); both ramps share one slope (~4.5°), so
-     the landing is part-way up. Everything else is flat. Walls are runs between any two points,
+     arm tapering to a tip in the east. Each arm, from its tip: a ramp up, a flat landing, a ramp
+     up to the plaza (since 2026-12-31 shorter + steeper, ~11°, the two ramps about equal); both
+     ramps share one slope, so the landing is part-way up. Everything else is flat. Walls are runs between any two points,
      so the slanted edges are just runs.
    - Paving: long sandstone planks (running bond, colour varies per plank).
    - Arms: solid walls from the ground clad in sandstone panels, rising 1 m above the paving as parapets
@@ -20,14 +20,14 @@
      plaza walls stop where its walls take over.
    Textures are drawn on canvases (seeded, so the same every visit) and mapped in world metres.
    Drivable end to end, open at both tips. Fixed colliders: ramps + landings (convex hulls), the
-   deck slab, walls + parapets, skylight rims, pillars, tables, plant pots. Layout:
+   deck slab, walls + parapets, skylight rims, pillars. Layout:
    src/data/campusLayout.js (SKYWALK, LIBRARY). */
 
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { RigidBody, ConvexHullCollider, CuboidCollider, CylinderCollider } from '@react-three/rapier'
+import { RigidBody, ConvexHullCollider, CuboidCollider } from '@react-three/rapier'
 import { LIBRARY, ROADS, SKYWALK, Y } from '../../data/campusLayout'
 import { useWorldStore, cartTelemetry } from '../../store/useWorldStore'
 
@@ -409,11 +409,8 @@ const DECK_POLY = [[X_PW, PLAZA_NORTH_IN], [X_PE, PLAZA_NORTH_IN], [X_PE, LIB_Z0
 // …and the paved floor under it, out to the plaza's outer faces
 const UNDER_POLY = [[PZ.x0, PZ.z0], [PZ.x1, PZ.z0], [PZ.x1, LIB_Z0], LF[2], LF[1], LF[0], [PZ.x0, PZ.z1]]
 
-// ---- Under the deck: pillars on a grid (~8 m), one café table + 4 chairs in the middle of each
-// bay (lanes stay open either side), a potted plant beside each pillar
+// ---- Under the deck: pillars on a grid (~8 m)
 const PILLAR = { w: 0.55, edge: 1.6, maxSpan: 9 } // square pillar, first row this far in from the deck edge
-const TABLE = { r: 0.5, top: 0.74, chairR: 0.85, clusterR: 1.1, jitter: 0.4 } // top radius / height, chair ring, collider
-const POT = { r: 0.32, h: 0.55, leaf: 0.55, off: 0.75 }
 // Inside the library footprint grown by d? (signed distance to each edge, outward normal (dz, -dx))
 const nearLibrary = (x, z, d) =>
   LF.every(([ax, az], i) => {
@@ -425,35 +422,12 @@ const gridLine = (a, b) => {
   return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n)
 }
 // The Upper East Road runs straight in under the deck: the pillar rows either side of it stay 1 m
-// clear of its edges, and its bay gets no tables
+// clear of its edges
 const ROAD_MID = (ROADS.upperEast.z0 + ROADS.upperEast.z1) / 2
 const AISLE_HALF = (ROADS.upperEast.z1 - ROADS.upperEast.z0) / 2 + 1
 const PX_LINE = gridLine(X_PW + PILLAR.edge, X_PE - PILLAR.edge)
 const PZ_LINE = [...gridLine(PLAZA_NORTH_IN + PILLAR.edge, ROAD_MID - AISLE_HALF), ...gridLine(ROAD_MID + AISLE_HALF, SOUTH_IN - PILLAR.edge)]
 const PILLARS = PX_LINE.flatMap((x) => PZ_LINE.map((z) => [x, z])).filter(([x, z]) => !nearLibrary(x, z, 1.0))
-const TABLES = (() => {
-  const rand = seeded(55)
-  const out = []
-  for (let i = 0; i < PX_LINE.length - 1; i++) {
-    for (let j = 0; j < PZ_LINE.length - 1; j++) {
-      if (PZ_LINE[j] < ROAD_MID && PZ_LINE[j + 1] > ROAD_MID) continue // the road's bay
-      const x = (PX_LINE[i] + PX_LINE[i + 1]) / 2 + (rand() - 0.5) * 2 * TABLE.jitter
-      const z = (PZ_LINE[j] + PZ_LINE[j + 1]) / 2 + (rand() - 0.5) * 2 * TABLE.jitter
-      const yaw = rand() * Math.PI
-      if (nearLibrary(x, z, 2.5)) continue
-      out.push([x, z, yaw])
-    }
-  }
-  return out
-})()
-const POTS = (() => {
-  const rand = seeded(7)
-  return PILLARS.map(([x, z]) => {
-    const a = Math.floor(rand() * 4) * (Math.PI / 2) + Math.PI / 4 // a diagonal side of the pillar
-    return [x + Math.cos(a) * POT.off, z + Math.sin(a) * POT.off, rand()]
-  })
-})()
-
 // Ramps: low end x + height, high end x + height, north / south inner faces (functions of x).
 // Ramps that start on the ground start at the paving layer (visual) so they never fight it.
 const RAMPS = [
@@ -524,45 +498,6 @@ function placed(part, places, colours) {
   return merged
 }
 
-// Café furniture under the deck: round table (top, post, foot) + 4 chairs (seat, back, post)
-function furnitureGeometry() {
-  const chairs = TABLES.flatMap(([x, z, yaw]) =>
-    [0, 1, 2, 3].map((k) => {
-      const a = yaw + (k * Math.PI) / 2
-      return [x + Math.sin(a) * TABLE.chairR, z + Math.cos(a) * TABLE.chairR, a]
-    })
-  )
-  // Chair parts in chair space: +z points away from the table
-  const seat = new THREE.BoxGeometry(0.44, 0.05, 0.42)
-  const back = new THREE.BoxGeometry(0.44, 0.42, 0.04).translate(0, 0.24, 0.2)
-  const chairWood = mergeGeometries([seat, back])
-  seat.dispose()
-  back.dispose()
-  const post = new THREE.CylinderGeometry(0.025, 0.025, 0.45, 6)
-  const foot = new THREE.CylinderGeometry(0.2, 0.22, 0.03, 12)
-  return {
-    tableTops: placed(new THREE.CylinderGeometry(TABLE.r, TABLE.r, 0.04, 20), TABLES.map(([x, z]) => [x, G + TABLE.top, z])),
-    tableFrames: mergeGeometries([
-      placed(new THREE.CylinderGeometry(0.04, 0.04, TABLE.top, 8), TABLES.map(([x, z]) => [x, G + TABLE.top / 2, z])),
-      placed(foot.clone(), TABLES.map(([x, z]) => [x, G + 0.015, z])),
-      placed(post, chairs.map(([x, z]) => [x, G + 0.225, z])),
-      placed(foot, chairs.map(([x, z]) => [x, G + 0.015, z])),
-    ]),
-    chairs: placed(chairWood, chairs.map(([x, z, a]) => [x, G + 0.47, z, a])),
-  }
-}
-
-// Potted plants beside the pillars: tapered pot + a low-poly leafy ball (greens vary)
-function plantGeometry() {
-  const rand = seeded(12)
-  const leaves = POTS.map(([x, z, r]) => [x, G + POT.h + POT.leaf * (0.55 + r * 0.25), z, r * 6])
-  const colours = POTS.map(() => new THREE.Color().setHSL(0.27 + rand() * 0.07, 0.35 + rand() * 0.15, 0.27 + rand() * 0.08))
-  return {
-    pots: placed(new THREE.CylinderGeometry(POT.r, POT.r * 0.75, POT.h, 12), POTS.map(([x, z]) => [x, G + POT.h / 2, z])),
-    leaves: placed(new THREE.IcosahedronGeometry(POT.leaf, 0), leaves, colours),
-  }
-}
-
 // See-through deck: while the slab stands between the follow camera and the cart (the cart under
 // the deck, or on the ground just north / west of it) the deck fades. Only the slab counts (up to
 // the paving): with the parapets in, the cart on the deck beside one would fade it too.
@@ -603,8 +538,6 @@ const WALL_HULLS = RUNS.map(wallHull)
 const Z_WALL_HULLS = Z_WALLS.map(({ x0, x1, z0, z1, y0, y1 }) => hull([x0, x1].flatMap((x) => [z0, z1].flatMap((z) => [[x, y0, z], [x, y1, z]]))))
 const RIM_HULLS = SKYLIGHTS.map((tri) => hull(tri.flatMap(([x, z]) => [[x, H, z], [x, H + RIM.h, z]])))
 const PILLAR_ARGS = [PILLAR.w / 2, (UNDER - G) / 2, PILLAR.w / 2]
-const TABLE_ARGS = [0.45, TABLE.clusterR]
-const POT_ARGS = [POT.h / 2 + 0.25, POT.r]
 
 export default function Skywalk() {
   const tex = useMemo(() => ({ paving: makePaving(), cladding: makeCladding(), landing: makeLanding(), undercroft: makeUndercroft() }), [])
@@ -616,11 +549,6 @@ export default function Skywalk() {
       landing: new THREE.MeshStandardMaterial({ map: tex.landing, roughness: 0.55 }),
       undercroft: new THREE.MeshStandardMaterial({ map: tex.undercroft, roughness: 0.9 }),
       pillar: new THREE.MeshStandardMaterial({ map: tex.cladding, color: '#efe4e0', roughness: 0.9 }),
-      tableTop: new THREE.MeshStandardMaterial({ color: '#ece7de', roughness: 0.5 }),
-      metal: new THREE.MeshStandardMaterial({ color: '#3a3c40', roughness: 0.45, metalness: 0.5 }),
-      chair: new THREE.MeshStandardMaterial({ color: '#b07a50', roughness: 0.75 }),
-      pot: new THREE.MeshStandardMaterial({ color: '#9b948d', roughness: 0.85 }),
-      leaves: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true }),
     }),
     [tex]
   )
@@ -677,8 +605,6 @@ export default function Skywalk() {
       openings: SKYLIGHTS.map(openingGeometry),
       floor: flatGeometry(UNDER_POLY, Y.paving),
       pillars: placed(worldUV(new THREE.BoxGeometry(PILLAR.w, UNDER - G, PILLAR.w)), PILLARS.map(([x, z]) => [x, G + (UNDER - G) / 2, z])),
-      ...furnitureGeometry(),
-      ...plantGeometry(),
     }
   }, [])
   useEffect(
@@ -728,14 +654,9 @@ export default function Skywalk() {
         ))}
       </group>
 
-      {/* ---- Under the deck: paving, pillars, café tables, plants ---- */}
+      {/* ---- Under the deck: paving, pillars ---- */}
       <mesh geometry={geo.floor} material={mats.undercroft} />
       <mesh geometry={geo.pillars} material={mats.pillar} />
-      <mesh geometry={geo.tableTops} material={mats.tableTop} />
-      <mesh geometry={geo.tableFrames} material={mats.metal} />
-      <mesh geometry={geo.chairs} material={mats.chair} />
-      <mesh geometry={geo.pots} material={mats.pot} />
-      <mesh geometry={geo.leaves} material={mats.leaves} />
 
       {/* ---- Fixed colliders ---- */}
       <RigidBody type="fixed" colliders={false}>
@@ -754,15 +675,9 @@ export default function Skywalk() {
         {RIM_HULLS.map((pts, i) => (
           <ConvexHullCollider key={`sk${i}`} args={[pts]} />
         ))}
-        {/* Under the deck: pillars, table + chairs clusters, plant pots */}
+        {/* Under the deck: pillars */}
         {PILLARS.map(([x, z], i) => (
           <CuboidCollider key={`pi${i}`} args={PILLAR_ARGS} position={[x, G + PILLAR_ARGS[1], z]} />
-        ))}
-        {TABLES.map(([x, z], i) => (
-          <CylinderCollider key={`t${i}`} args={TABLE_ARGS} position={[x, G + TABLE_ARGS[0], z]} />
-        ))}
-        {POTS.map(([x, z], i) => (
-          <CylinderCollider key={`po${i}`} args={POT_ARGS} position={[x, G + POT_ARGS[0], z]} />
         ))}
       </RigidBody>
     </group>

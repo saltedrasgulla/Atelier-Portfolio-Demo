@@ -4,36 +4,58 @@
      south and east walls are flush with the plaza's outer faces and go down to the ground.
    - Four storeys of 3.6 m (LIBRARY.storeys, Vibhu 2026-12-31), counted from the ground: the Skywalk
      plaza deck meets it 1.5 storeys up, over the open seating area under the deck.
-   - Walls: deep terracotta-red panels with vertical perforations, a lighter slab band per storey
-     (canvas texture, seeded, mapped in world metres: one storey × one 7.2 m bay per tile).
-   - Glazed ground floor with vertical mullions all round (like Vibhu's screenshot of the library)
-     + a dark glazed band at plaza-deck level on the three walls that face the plaza.
+   - Facade (2026-12-31, Vibhu's brief + photo; LIBRARY_FACADE_CONFIG): Skywalk-sandstone a shade
+     darker. Ground floor = a colonnade: dense piers (groundPierCount along the 26 m south face,
+     the other walls in proportion) in front of dark glass set back PIER.d. Above it a plain fascia
+     strip with LIBRARY (white caps, grey outline) on the south face, then upperLouverTiers bands of
+     dense vertical louvers with plain spandrels between (one canvas + bump map over the whole wall
+     height). No protruding box windows (his photo's blue boxes are left out on purpose).
+   - A dark glazed band at plaza-deck level on the three walls that face the plaza.
    - Flat grey roof behind a low parapet, a pale skylight strip and two rooftop plant boxes.
    - Fades to see-through while it stands between the follow camera and the cart (the camera
      sits high to the south-east, the library in the plaza's south-east corner, so it would hide
      the cart over much of the plaza): a segment-vs-prism test per frame, opacity damped.
    One fixed convex-hull collider (the footprint is convex). */
 
-import { useEffect, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
+import { Text } from '@react-three/drei'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RigidBody, ConvexHullCollider } from '@react-three/rapier'
 import { LIBRARY, SKYWALK, Y } from '../../data/campusLayout'
 import { useWorldStore, cartTelemetry } from '../../store/useWorldStore'
+
+const LIBRARY_FACADE_CONFIG = {
+  // Skywalk.jsx cladding ≈ hsl(12, 26%, 57%) = #AE8075; a little darker (measured on screen in the
+  // same light: Skywalk wall #5F4038, the first try #A26F62 came out #4E2B23 — too dark)
+  wallBaseColor: '#A47669',
+  wallBandAccent: '#9E6D61', // spandrels / fascia edge lines, a touch darker
+  louverRecessColor: '#2B1F1D', // warm shaded backing behind the vertical louvers
+  glassColor: '#23323F',
+  glassMullionColor: '#1A242D',
+  signTextColor: '#FFFFFF',
+  signBorderColor: '#8B9198',
+  groundPierCount: 28, // along the 26 m south face; the other walls in proportion
+  upperLouverTiers: 3,
+}
+const FONT = '/fonts/YanoneKaffeesatz-Bold.ttf'
 
 const F = LIBRARY.footprint // [x, z], counter-clockwise
 const G = Y.ground
 const H = SKYWALK.h // plaza level
 const ROOF = LIBRARY.roofY
 const PARAPET = { h: 0.9, t: 0.3 }
-const FLOOR = LIBRARY.storeyH // facade tile: one storey tall…
-const BAY = 7.2 // …and one bay wide
-// Glazed bands (edge i = F[i] → F[i + 1]): the ground floor all round, the plaza-deck level on
-// the three walls that face the plaza
-const GLAZE = [
-  { edges: [0, 1, 2, 3, 4], y0: G + 0.15, y1: FLOOR - 0.35, inset: 1.2, out: 0.03, mullion: 1.2 },
-  { edges: [0, 1, 2], y0: H + 0.15, y1: H + 2.9, inset: 1.2, out: 0.03, mullion: 1.5 },
-]
+// Vertical layout of the facade (world y): colonnade G → COLONNADE_TOP, fascia up to FASCIA_TOP,
+// then the louver tiers (spandrel + louvers each) up to the roof
+const COLONNADE_TOP = 3.3
+const FASCIA_TOP = 4.5
+const TIER = { h: (ROOF - FASCIA_TOP) / LIBRARY_FACADE_CONFIG.upperLouverTiers, spandrel: 0.7 }
+const FACADE_U = 3.6 // metres of wall per texture tile, horizontally
+const PIER = { w: 0.32, d: 0.4 } // colonnade pier width, glass set-back
+const MAIN_EDGE = 4 // the south face (along the walkway): the LIBRARY sign
+// Dark glazed band at plaza-deck level on the three walls that face the plaza (edge i = F[i] → F[i + 1])
+const GLAZE = [{ edges: [0, 1, 2], y0: H + 0.15, y1: H + 2.9, inset: 1.2, out: 0.03, mullion: 1.5 }]
 // Roof details, as offsets from the plaza's south-east corner (the library moves with it when the
 // Skywalk changes size, 2026-12-31)
 const fromCorner = (b) => ({ ...b, x0: SKYWALK.plaza.x1 + b.x0, x1: SKYWALK.plaza.x1 + b.x1, z0: SKYWALK.plaza.z1 + b.z0, z1: SKYWALK.plaza.z1 + b.z1 })
@@ -53,69 +75,123 @@ function seeded(seed) {
   }
 }
 
-function canvasTexture(w, h, draw) {
+function canvasTexture(w, h, draw, srgb = true) {
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
   draw(c.getContext('2d'), w, h)
   const t = new THREE.CanvasTexture(c)
-  t.colorSpace = THREE.SRGBColorSpace
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace
   t.wrapS = THREE.RepeatWrapping
   t.wrapT = THREE.RepeatWrapping
   t.anisotropy = 8
   return t
 }
 
-// One storey × one bay: red panels 1.2 m wide, rows of vertical slits (some panels left solid,
-// like the photo's irregular perforation), slab band at the bottom (v = 0 = floor level)
+// Upper wall, COLONNADE_TOP → ROOF in one tile (v 0 = bottom), FACADE_U wide: plain fascia,
+// then per tier a plain spandrel and a band of dense vertical louvers (fins 0.2 m every 0.3 m)
+// over a dark recess. Colour + bump map from one layout.
 function makeFacade() {
-  return canvasTexture(1024, 512, (g, W, Hc) => {
-    const rand = seeded(1956)
-    const pxm = W / BAY
-    g.fillStyle = 'hsl(354, 40%, 44%)'
+  const C = LIBRARY_FACADE_CONFIG
+  const pxm = 100
+  const W = Math.round(FACADE_U * pxm)
+  const Hc = Math.round((ROOF - COLONNADE_TOP) * pxm)
+  const yPx = (y) => Hc - (y - COLONNADE_TOP) * pxm // world height → canvas row (canvas y down)
+  const rand = seeded(1956)
+  const draw = (g, bump) => {
+    g.fillStyle = bump ? '#808080' : C.wallBaseColor
     g.fillRect(0, 0, W, Hc)
-    const band = 0.4 * pxm
-    const panel = 1.2 * pxm
-    const rows = 4
-    const rowH = (Hc - band) / rows
-    for (let r = 0; r < rows; r++) {
-      for (let p = 0; p < Math.round(W / panel); p++) {
-        if (rand() < 0.22) continue
-        const keep = 0.45 + rand() * 0.55
-        for (let s = 0; s < 6; s++) {
-          if (rand() > keep) continue
-          g.fillStyle = `hsl(350, 30%, ${17 + rand() * 6}%)`
-          g.fillRect(p * panel + ((s + 0.5) * panel) / 6 - 3, r * rowH + rowH * 0.18, 6, rowH * 0.64)
+    // fascia: thin darker lines top + bottom
+    if (!bump) {
+      g.fillStyle = C.wallBandAccent
+      g.fillRect(0, yPx(FASCIA_TOP) - 3, W, 3)
+      g.fillRect(0, yPx(COLONNADE_TOP) - 4, W, 4)
+    }
+    const fin = 0.3 * pxm
+    for (let t = 0; t < C.upperLouverTiers; t++) {
+      const y0 = FASCIA_TOP + t * TIER.h
+      const sTop = yPx(y0 + TIER.spandrel)
+      if (!bump) {
+        g.fillStyle = C.wallBandAccent
+        g.fillRect(0, sTop, W, yPx(y0) - sTop)
+      }
+      const lTop = yPx(y0 + TIER.h)
+      g.fillStyle = bump ? '#000000' : C.louverRecessColor
+      g.fillRect(0, lTop, W, sTop - lTop)
+      for (let x = 0; x < W; x += fin) {
+        const fw = 0.2 * pxm
+        if (bump) {
+          g.fillStyle = '#ffffff'
+          g.fillRect(x, lTop, fw, sTop - lTop)
+        } else {
+          const grad = g.createLinearGradient(x, 0, x + fw, 0)
+          grad.addColorStop(0, C.wallBaseColor)
+          grad.addColorStop(1, C.wallBandAccent)
+          g.fillStyle = grad
+          g.fillRect(x, lTop, fw, sTop - lTop)
+          g.fillStyle = 'rgba(0, 0, 0, 0.25)' // fin's shadow on the recess
+          g.fillRect(x + fw, lTop, 4, sTop - lTop)
         }
       }
+      if (!bump) {
+        g.fillStyle = 'rgba(0, 0, 0, 0.3)' // shadow under the spandrel's lip
+        g.fillRect(0, lTop, W, 5)
+      }
     }
-    for (let p = 0; p <= Math.round(W / panel); p++) {
-      g.fillStyle = 'hsla(354, 40%, 28%, 0.55)'
-      g.fillRect(p * panel - 1, 0, 2, Hc - band)
+    if (!bump) {
+      for (let i = 0; i < 5000; i++) {
+        g.fillStyle = rand() < 0.5 ? 'rgba(60, 25, 20, 0.06)' : 'rgba(255, 225, 210, 0.06)'
+        g.fillRect(rand() * W, rand() * Hc, 1 + rand() * 2, 1 + rand() * 2)
+      }
     }
-    g.fillStyle = 'hsl(354, 32%, 52%)'
-    g.fillRect(0, Hc - band, W, band)
-    g.fillStyle = 'hsla(354, 40%, 30%, 0.6)'
-    g.fillRect(0, Hc - band, W, 2)
-    for (let i = 0; i < 6000; i++) {
-      g.fillStyle = rand() < 0.5 ? 'rgba(60, 20, 25, 0.07)' : 'rgba(255, 220, 220, 0.06)'
-      g.fillRect(rand() * W, rand() * Hc, 1 + rand() * 2, 1 + rand() * 2)
-    }
-  })
+  }
+  return {
+    map: canvasTexture(W, Hc, (g) => draw(g, false)),
+    bump: canvasTexture(W, Hc, (g) => draw(g, true), false),
+  }
 }
 
-// Glass: one mullion bay wide, full band height; dark blue-grey with a soft sky sheen
+// Glass: one mullion bay wide, full band height; dark slate-blue with a soft sky sheen at the top
 function makeGlass() {
+  const C = LIBRARY_FACADE_CONFIG
   return canvasTexture(128, 256, (g, W, Hc) => {
     const grad = g.createLinearGradient(0, 0, 0, Hc)
-    grad.addColorStop(0, '#5d7180')
-    grad.addColorStop(1, '#2c3740')
+    grad.addColorStop(0, '#41566a')
+    grad.addColorStop(0.45, C.glassColor)
+    grad.addColorStop(1, C.glassColor)
     g.fillStyle = grad
     g.fillRect(0, 0, W, Hc)
-    g.fillStyle = '#1f2326'
+    g.fillStyle = C.glassMullionColor
     g.fillRect(0, 0, 6, Hc)
     g.fillRect(0, Hc * 0.3, W, 4)
   })
+}
+
+// Colonnade piers: per edge, n boxes from the wall plane PIER.d inward, the end ones flush with
+// the corners (so the corners read solid); n scales with the edge length
+function pierGeometry() {
+  const boxes = []
+  F.forEach(([ax, az], i) => {
+    const [bx, bz] = F[(i + 1) % F.length]
+    const len = Math.hypot(bx - ax, bz - az)
+    const n = Math.max(2, Math.round((LIBRARY_FACADE_CONFIG.groundPierCount * len) / 26))
+    const ang = Math.atan2(-(bz - az), bx - ax)
+    for (let k = 0; k < n; k++) {
+      const s = PIER.w / 2 + (k * (len - PIER.w)) / (n - 1)
+      const dx = (bx - ax) / len
+      const dz = (bz - az) / len
+      // inward = -outward normal (outward = (dz, -dx))
+      const cx = ax + dx * s - dz * (PIER.d / 2)
+      const cz = az + dz * s + dx * (PIER.d / 2)
+      const b = new THREE.BoxGeometry(PIER.w, COLONNADE_TOP - G, PIER.d)
+      b.rotateY(ang)
+      b.translate(cx, (G + COLONNADE_TOP) / 2, cz)
+      boxes.push(b)
+    }
+  })
+  const merged = mergeGeometries(boxes)
+  boxes.forEach((b) => b.dispose())
+  return merged
 }
 
 // Wall quads (one per footprint edge, or a strip of one) with outward normals and UVs:
@@ -221,17 +297,34 @@ function blocksView(a, b) {
   return t0 <= t1
 }
 const cartPoint = new THREE.Vector3()
+// LIBRARY sign: middle of the fascia on the main face, just proud of the wall, facing out
+const SIGN = (() => {
+  const [ax, az] = F[MAIN_EDGE]
+  const [bx, bz] = F[(MAIN_EDGE + 1) % F.length]
+  const len = Math.hypot(bx - ax, bz - az)
+  const nx = (bz - az) / len
+  const nz = -(bx - ax) / len
+  return {
+    position: [(ax + bx) / 2 + nx * 0.02, (COLONNADE_TOP + FASCIA_TOP) / 2, (az + bz) / 2 + nz * 0.02],
+    rotY: Math.atan2(nx, nz),
+  }
+})()
 const MAP_SOLID = { mapSolid: true } // the campus map capture draws it fully opaque, faded or not
 
 export default function NavaNalandaLibrary() {
-  const tex = useMemo(() => ({ facade: makeFacade(), glass: makeGlass() }), [])
+  const tex = useMemo(() => {
+    const facade = makeFacade()
+    return { facade: facade.map, facadeBump: facade.bump, glass: makeGlass() }
+  }, [])
+  const signRef = useRef()
   // Always `transparent` (opacity 1 when not faded), so fading never swaps shader programs
   const mats = useMemo(() => {
     const m = (props) => new THREE.MeshStandardMaterial({ ...props, transparent: true })
     return {
-      facade: m({ map: tex.facade, roughness: 0.88 }),
+      facade: m({ map: tex.facade, bumpMap: tex.facadeBump, bumpScale: 0.04, roughness: 0.88 }),
       glass: m({ map: tex.glass, roughness: 0.25, metalness: 0.25 }),
-      parapet: m({ color: '#a14f57', roughness: 0.85 }),
+      pier: m({ color: LIBRARY_FACADE_CONFIG.wallBaseColor, roughness: 0.88 }),
+      parapet: m({ color: LIBRARY_FACADE_CONFIG.wallBaseColor, roughness: 0.85 }),
       roof: m({ color: '#aaa59d', roughness: 0.95 }),
       skylight: m({ color: '#e9e6df', roughness: 0.6 }),
       plant: m({ color: '#8e8a84', roughness: 0.8 }),
@@ -250,6 +343,11 @@ export default function NavaNalandaLibrary() {
       mat.opacity = next
       mat.depthWrite = next > 0.98
     }
+    const sign = signRef.current // troika text: its own material, faded through its props (applied at render, no re-layout)
+    if (sign) {
+      sign.fillOpacity = next
+      sign.outlineOpacity = next
+    }
   })
   const geo = useMemo(() => {
     const roof = new THREE.ShapeGeometry(shapeXZ(F))
@@ -259,8 +357,13 @@ export default function NavaNalandaLibrary() {
     parapet.rotateX(-Math.PI / 2)
     parapet.translate(0, ROOF, 0)
     return {
-      walls: edgeQuads(F.map((_, i) => i), { y0: G, y1: ROOF, uTile: BAY, v0: G, vTile: FLOOR }),
-      glass: GLAZE.map((b) => edgeQuads(b.edges, { y0: b.y0, y1: b.y1, inset: b.inset, out: b.out, uTile: b.mullion, v0: b.y0, vTile: b.y1 - b.y0 })),
+      walls: edgeQuads(F.map((_, i) => i), { y0: COLONNADE_TOP, y1: ROOF, uTile: FACADE_U, v0: COLONNADE_TOP, vTile: ROOF - COLONNADE_TOP }),
+      glass: [
+        // colonnade glass, set back behind the piers
+        edgeQuads(F.map((_, i) => i), { y0: G, y1: COLONNADE_TOP, inset: PIER.w, out: -PIER.d, uTile: 1.0, v0: G, vTile: COLONNADE_TOP - G }),
+        ...GLAZE.map((b) => edgeQuads(b.edges, { y0: b.y0, y1: b.y1, inset: b.inset, out: b.out, uTile: b.mullion, v0: b.y0, vTile: b.y1 - b.y0 })),
+      ],
+      piers: pierGeometry(),
       roof,
       parapet,
       skylight: boxGeo(SKY_STRIP, ROOF),
@@ -279,6 +382,24 @@ export default function NavaNalandaLibrary() {
   return (
     <group name="navaNalandaLibrary" userData={MAP_SOLID}>
       <mesh geometry={geo.walls} material={mats.facade} />
+      <mesh geometry={geo.piers} material={mats.pier} />
+      <Suspense fallback={null}>
+        <Text
+          ref={signRef}
+          font={FONT}
+          position={SIGN.position}
+          rotation={[0, SIGN.rotY, 0]}
+          fontSize={0.78}
+          letterSpacing={0.18}
+          anchorX="center"
+          anchorY="middle"
+          color={LIBRARY_FACADE_CONFIG.signTextColor}
+          outlineWidth={0.035}
+          outlineColor={LIBRARY_FACADE_CONFIG.signBorderColor}
+        >
+          LIBRARY
+        </Text>
+      </Suspense>
       {geo.glass.map((g, i) => (
         <mesh key={`g${i}`} geometry={g} material={mats.glass} />
       ))}
