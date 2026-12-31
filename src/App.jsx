@@ -35,9 +35,20 @@ import AchievementsModal from './components/AchievementsModal'
 import AchievementToast from './components/AchievementToast'
 import GateCodeModal from './components/GateCodeModal'
 import LockedGateBanner from './components/LockedGateBanner'
+import { SHOW_SWIVEL_RECORDER, useSwivelStore } from './components/swivelConfig'
+import SwivelPlayer from './components/SwivelPlayer'
 
 // Dev-only campus-map capture tool (MapCapture.jsx) — never part of the production bundle
 const MapCapture = import.meta.env.DEV ? lazy(() => import('./components/MapCapture')) : null
+// Dev-only Screen 4 swivel waypoint recorder panel (swivelConfig.js; hidden while the flag is false)
+const SwivelRecorderHud =
+  import.meta.env.DEV && SHOW_SWIVEL_RECORDER ? lazy(() => import('./components/SwivelRecorderHud')) : null
+
+// Room HUD wrapper: hidden (still mounted, so the dialogue doesn't restart) while the swivel plays.
+// display: contents keeps the children positioned exactly as if the wrapper weren't there.
+function SwivelHideable({ hidden, children }) {
+  return <div style={{ display: 'contents', visibility: hidden ? 'hidden' : undefined }}>{children}</div>
+}
 
 // Render quality: 100 % = the screen's pixel ratio capped at 1.5×. RenderQuality keeps it there
 // while the camera rests (every PC) and drops to 70 % while it moves only on slow PCs.
@@ -92,7 +103,10 @@ export default function App() {
   // OrbitControls (room orbit) only inside, and off while focused on / gliding back from the
   // monitor or the wall mirror
   const roomCamFree = useElectricalStore((s) => s.cameraMode === 'ROOM' && !s.isTransitioningBack)
-  const controlsEnabled = roomCamFree && !showWorld
+  // Screen 4 swivel (right after START, or the dev recorder's preview) drives the camera itself
+  const swivelPlaying = useSwivelStore((s) => s.playing)
+  const hideHudForSwivel = useSwivelStore((s) => s.playing && s.hideHud)
+  const controlsEnabled = roomCamFree && !showWorld && !swivelPlaying
   const achievementsUiOpen = useAchievementStore((s) => s.isAchievementsOpen || s.isGateCodeModalOpen)
   const anyModalOpen =
     isInfoOpen || isDeskOpen || isContactOpen || isSpotifyOpen || isControlsOpen || isLoveOpen || achievementsUiOpen
@@ -110,20 +124,22 @@ export default function App() {
   return (
     <div style={{ width: '100vw', height: '100vh', background: '#0a0a0c', position: 'relative' }}>
       {/* Sidebar with modal triggers */}
-      <Sidebar
-        onOpenInfo={() => setIsInfoOpen(true)}
-        onOpenDesk={() => {
-          setIsDeskOpen(true)
-          record('about_info', 'desk')
-        }}
-        onOpenContact={() => setIsContactOpen(true)}
-        onOpenSpotify={() => {
-          setIsSpotifyOpen(true)
-          record('music_vibe', 'spotify')
-        }}
-        onOpenControls={() => setIsControlsOpen(true)}
-        onOpenLove={() => setIsLoveOpen(true)}
-      />
+      <SwivelHideable hidden={hideHudForSwivel}>
+        <Sidebar
+          onOpenInfo={() => setIsInfoOpen(true)}
+          onOpenDesk={() => {
+            setIsDeskOpen(true)
+            record('about_info', 'desk')
+          }}
+          onOpenContact={() => setIsContactOpen(true)}
+          onOpenSpotify={() => {
+            setIsSpotifyOpen(true)
+            record('music_vibe', 'spotify')
+          }}
+          onOpenControls={() => setIsControlsOpen(true)}
+          onOpenLove={() => setIsLoveOpen(true)}
+        />
+      </SwivelHideable>
 
       {/* Modals */}
       <InfoModal isOpen={isInfoOpen} onClose={() => setIsInfoOpen(false)} {...ROOM_TWIN} />
@@ -145,7 +161,9 @@ export default function App() {
       <AchievementsModal />
       <GateCodeModal />
       <LockedGateBanner />
-      <AchievementToast />
+      <SwivelHideable hidden={hideHudForSwivel}>
+        <AchievementToast />
+      </SwivelHideable>
 
       {/* "← Back to Room" while zoomed into the monitor */}
       <MonitorExitHud />
@@ -153,12 +171,20 @@ export default function App() {
       <MirrorHud />
 
       {/* Leo / Mr. Koal banter + hover hints */}
-      <DialogueBox />
+      <SwivelHideable hidden={hideHudForSwivel}>
+        <DialogueBox />
+      </SwivelHideable>
 
       {/* Room music (hidden YouTube player, "Daydream") + top-left speaker keycap (M to toggle) */}
       <RoomBGM />
-      <MusicToggle />
-
+      <SwivelHideable hidden={hideHudForSwivel}>
+        <MusicToggle />
+      </SwivelHideable>
+      {SwivelRecorderHud && (
+        <Suspense fallback={null}>
+          <SwivelRecorderHud anyModalOpen={anyModalOpen} />
+        </Suspense>
+      )}
 
       {/* Leave / enter the room: Enter + Esc keys, ENTER ROOM / RETURN TO ROOM while outside */}
       <WorldControls anyModalOpen={anyModalOpen} onOpenCampusZone={openCampusZone} />
@@ -240,6 +266,8 @@ export default function App() {
 
         {/* Hover lean-in / monitor focus / return glide */}
         <CameraRig />
+        {/* Screen 4: camera swivel into the room right after START (swivelConfig.js) */}
+        <SwivelPlayer />
       </Canvas>
     </div>
   )

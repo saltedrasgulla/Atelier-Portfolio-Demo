@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { useWorldStore } from '../store/useWorldStore'
 import { SPEAKERS } from '../data/dialogues'
+import { useSwivelStore } from './swivelConfig'
 
 const TYPE_MS = 22 // typewriter speed per character
 const AUTO_ADVANCE_MS = 3500 // pause after a line finishes before the next one
@@ -49,13 +50,19 @@ export default function DialogueBox() {
 
   const accent = line ? (SPEAKERS[line.speaker]?.color ?? '#ffffff') : MUTED
 
-  // Intro banter once, shortly after the visitor presses START on the boot screen
+  // Intro banter once, shortly after the visitor presses START on the boot screen — after the
+  // Screen 4 camera swivel has finished (this box is hidden while it plays)
   const started = useWorldStore((s) => s.bootStage === 'STARTED')
+  const swivelPlaying = useSwivelStore((s) => s.playing)
+  const introFired = useRef(false)
   useEffect(() => {
-    if (!started) return
-    const t = setTimeout(() => triggerDialogue('intro'), INTRO_DELAY_MS)
+    if (!started || swivelPlaying || introFired.current) return
+    const t = setTimeout(() => {
+      introFired.current = true
+      triggerDialogue('intro')
+    }, INTRO_DELAY_MS)
     return () => clearTimeout(t)
-  }, [started, triggerDialogue])
+  }, [started, swivelPlaying, triggerDialogue])
 
   // Type the current line
   useEffect(() => {
