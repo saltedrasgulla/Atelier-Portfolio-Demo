@@ -149,7 +149,8 @@ export default function SpotifyModal({ isOpen, onClose }) {
     }} onClick={onClose}>
       
       <div style={{
-        position: 'relative', width: '820px', maxWidth: '92vw', minHeight: '480px',
+        // 740 px (was 820, Vibhu 2026-12-31): the song tiles on the left (flex: 1) take the cut, ~380 → 300 px
+        position: 'relative', width: '740px', maxWidth: '92vw', minHeight: '480px',
         background: '#121212', border: '1px solid rgba(255, 255, 255, 0.12)', 
         borderRadius: '16px', padding: '36px 40px', color: '#ffffff', 
         boxShadow: '0 24px 48px rgba(0,0,0,0.6)',

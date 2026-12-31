@@ -51,6 +51,15 @@ export const DIALOGUES = {
     { speaker: 'Mr. Koal', text: 'Finally. Even his computer needed a nap.' },
     { speaker: 'Leo', text: 'It boots right back up — just click the screen.' },
   ],
+  // Achievements panel opened (AchievementsModal): gate still locked / already open (2026-12-31)
+  achievements: [
+    { speaker: 'Mr. Koal', text: "Ah, his little to-do list. Nobody leaves this room until it's done." },
+    { speaker: 'Leo', text: 'Any 7 tasks and the outside world unlocks. The campus is worth it, promise.' },
+  ],
+  achievementsDone: [
+    { speaker: 'Mr. Koal', text: 'Gate is open. Go on, before he finds you more chores.' },
+    { speaker: 'Leo', text: "Open either door and step outside. The golf cart's waiting." },
+  ],
   balcony: [
     {
       speaker: 'Mr. Koal',

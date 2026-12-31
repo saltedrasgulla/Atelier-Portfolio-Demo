@@ -71,7 +71,8 @@ export const useAchievementStore = create(
         const toasts = []
         let hasEarnedGateCode = s.hasEarnedGateCode
         if (nextSteps.length >= task.target) {
-          toasts.push(toast({ variant: 'task', title: task.title, subtitle: 'Achievement unlocked', countText: `${d.completedCount}/${total}` }))
+          // No subtitle on task toasts (the "Achievement unlocked" line was removed 2026-12-31, Vibhu)
+          toasts.push(toast({ variant: 'task', title: task.title, countText: `${d.completedCount}/${total}` }))
           if (!hasEarnedGateCode && d.completedCount >= GATE_UNLOCK_THRESHOLD) {
             hasEarnedGateCode = true
             toasts.push(toast({ variant: 'gate', title: 'Main gate unlocked!', subtitle: `Passcode: ${GATE_PASSCODE} (save for next time)`, countText: `${d.completedCount}/${total}` }))

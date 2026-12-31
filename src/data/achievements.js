@@ -31,10 +31,11 @@ export const TASKS = [
 ]
 export const TASK_BY_ID = Object.fromEntries(TASKS.map((t) => [t.id, t]))
 
-// Reward tiles in the modal (unlocked at `at` completed tasks)
+// Reward tiles in the modal (unlocked at `at` completed tasks). Light pastels since 2026-12-31 (Vibhu);
+// were orange #f3b35a→#b4561f, blue #7d93c9→#3a4a78, lime→gold, dark purple #2a1f4d→#120d26
 export const REWARDS = [
-  { at: 2, name: 'Room Newbie', bg: 'linear-gradient(145deg, #f3b35a 0%, #b4561f 100%)' },
-  { at: 4, name: 'Curious Mind', bg: 'linear-gradient(145deg, #7d93c9 0%, #3a4a78 100%)' },
-  { at: GATE_UNLOCK_THRESHOLD, name: 'Campus Gate Key', bg: 'linear-gradient(145deg, #e3f7a6 0%, #9cc94a 55%, #d8b24a 100%)', gate: true },
-  { at: TASKS.length, name: 'EE 305 Master', bg: 'linear-gradient(145deg, #2a1f4d 0%, #120d26 100%)', star: true },
+  { at: 2, name: 'Room Newbie', bg: 'linear-gradient(145deg, #f9d9bb 0%, #ebb995 100%)' }, // peach
+  { at: 4, name: 'Curious Mind', bg: 'linear-gradient(145deg, #d3dcf3 0%, #aebce3 100%)' }, // periwinkle
+  { at: GATE_UNLOCK_THRESHOLD, name: 'Campus Gate Key', bg: 'linear-gradient(145deg, #e2f1d2 0%, #c3dfa9 100%)', gate: true }, // sage green
+  { at: TASKS.length, name: 'EE 305 Master', bg: 'linear-gradient(145deg, #e3d8f3 0%, #c4b3e3 100%)', star: true }, // lavender
 ]

@@ -38,6 +38,8 @@ const RIB_H = 0.004
 const RIB_YS = [0.014, 0.024, BOOK_H - 0.028, BOOK_H - 0.018]
 const TITLE_Y0 = 0.05
 const TITLE_H = 0.105
+// Canvas y (0 = top of the title patch) of the book's mid-height: titles are centred on the spine
+const TITLE_MID = (TITLE_Y0 + TITLE_H - BOOK_H / 2) / TITLE_H
 
 const HOVER_PULL = 0.045 // hover slides the book this far out toward the room (was 0.015, too subtle)
 
@@ -51,12 +53,20 @@ const UPRIGHT_OFFSET = [0, 0, 0]
 
 const GOLD = '#d8be85'
 const DEFAULT_TITLE_COLOR = '#e8d8b0'
-const DEFAULT_BAND_COLOR = '#9c7650' // raised spine bands, when books.js gives no bandColor
+// Printed paperback spines (bookSpines.js, 2026-12-30) are off since 2026-12-31: Vibhu went back to
+// the plain cloth books (bands + cloth title). Set true to bring the printed spine art back.
+const PRINTED_SPINES = false
 const TITLE_EM = 0.026 // font size on the spine, in meters
 // Self-hosted Amatic SC Bold, registered under its own name so the canvas
 // never silently falls back to Arial
 const TITLE_FONT_FAMILY = 'ShelfBookAmaticSC'
 const TITLE_FONT_URL = '/fonts/AmaticSC-Bold.ttf'
+// Per-book spine title font (`titleFont` in books.js): web fonts from src/fonts.css, drawn once loaded.
+// No titleFont = Amatic SC Bold above.
+const WEB_TITLE_FONTS = {
+  // Khand Bold: the font of the "2026" on the desk diary, bold (all three books since 2026-12-31)
+  khand: { css: '"Khand", "Arial Narrow", sans-serif', weight: 700, load: '700 64px "Khand"' },
+}
 
 /* ---------------------------- geometry ---------------------------- */
 
@@ -152,7 +162,7 @@ function makePaperTexture(alongU) {
 const TITLE_R = SPINE_R + 0.0003
 const TITLE_ARC = TITLE_R * SPINE_ANGLE * 2
 
-function makeTitleTexture(text, color) {
+function makeTitleTexture(text, color, fontCss = `"${TITLE_FONT_FAMILY}", cursive`, weight = 700) {
   const canvas = document.createElement('canvas')
   canvas.height = 1024
   canvas.width = Math.round((canvas.height * TITLE_ARC) / TITLE_H) // keep true aspect
@@ -168,25 +178,29 @@ function makeTitleTexture(text, color) {
 
     const pxPerMeter = h / TITLE_H
     let size = Math.round(TITLE_EM * pxPerMeter)
-    ctx.font = `700 ${size}px "${TITLE_FONT_FAMILY}", cursive`
+    ctx.font = `${weight} ${size}px ${fontCss}`
     const maxLen = h * 0.92
     const measured = ctx.measureText(text).width
     if (measured > maxLen) {
       size = Math.floor((size * maxLen) / measured)
-      ctx.font = `700 ${size}px "${TITLE_FONT_FAMILY}", cursive`
+      ctx.font = `${weight} ${size}px ${fontCss}`
     }
 
     ctx.save()
-    // Slightly above centre; rotate so it reads top â†’ bottom like a library spine
-    ctx.translate(w / 2, h * 0.46)
+    // Centred on the spine (2026-12-31; was a little above the middle); rotated so it reads top → bottom
+    ctx.translate(w / 2, h * TITLE_MID)
     ctx.rotate(Math.PI / 2)
     ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
+    ctx.textBaseline = 'alphabetic'
+    // Centre the letters' ink, not the font box (Khand's box sits off-centre)
+    const m = ctx.measureText(text)
+    const dx = (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2
+    const dy = (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2
     ctx.shadowColor = 'rgba(0, 0, 0, 0.45)'
     ctx.shadowBlur = 3
     ctx.shadowOffsetY = 2
     ctx.fillStyle = color
-    ctx.fillText(text, 0, 0)
+    ctx.fillText(text, dx, dy)
     ctx.restore()
 
     tex.needsUpdate = true
@@ -201,12 +215,13 @@ function makeTitleTexture(text, color) {
 // `book` comes from src/data/books.js (cloth colours + spine title)
 export default function ShelfBook({ book, onOpen, onHoverChange, ...props }) {
   const { cloth, clothDark, clothGlow, spineTitle } = book
-  const bandColor = book.bandColor ?? DEFAULT_BAND_COLOR
+  const bandColor = book.bandColor ?? null // null = bands in the cloth, like the spine
   const customTitle = Boolean(book.titleColor)
   const titleColor = book.titleColor ?? DEFAULT_TITLE_COLOR
   const flat = Boolean(book.lieFlat)
+  const webFont = WEB_TITLE_FONTS[book.titleFont] ?? null
   // Printed full-height spine art (bookSpines.js) replaces the bands + cloth title when present
-  const spineArt = BOOK_SPINES[book.id] ?? null
+  const spineArt = PRINTED_SPINES ? (BOOK_SPINES[book.id] ?? null) : null
   const slideRef = useRef()
   const hovered = useRef(false)
 
@@ -221,7 +236,7 @@ export default function ShelfBook({ book, onOpen, onHoverChange, ...props }) {
     const paperCap = makePaperTexture(false)
     const paperEdge = makePaperTexture(true)
 
-    const title = makeTitleTexture(spineTitle, titleColor)
+    const title = makeTitleTexture(spineTitle, titleColor, webFont?.css, webFont?.weight)
     const print = spineArt ? makeSpineTexture(spineArt, TITLE_ARC / BOOK_H) : null
 
     const clothProps = (tex) => ({
@@ -238,12 +253,12 @@ export default function ShelfBook({ book, onOpen, onHoverChange, ...props }) {
     const materials = {
       cover: new THREE.MeshStandardMaterial(clothProps(coverCloth)),
       spine: new THREE.MeshStandardMaterial(clothProps(spineCloth)),
-      // Raised spine bands in their own colour (not the cloth's) so they read from across the room
-      band: new THREE.MeshStandardMaterial({
-        ...clothProps(spineCloth),
-        color: bandColor,
-        emissive: new THREE.Color(bandColor).multiplyScalar(0.06),
-      }),
+      // Raised spine bands: the spine's own cloth, or a bandColor from books.js (none set since 2026-12-31)
+      band: new THREE.MeshStandardMaterial(
+        bandColor
+          ? { ...clothProps(spineCloth), color: bandColor, emissive: new THREE.Color(bandColor).multiplyScalar(0.06) }
+          : clothProps(spineCloth)
+      ),
       groove: new THREE.MeshStandardMaterial({ color: clothDark, roughness: 0.85 }),
       gold: new THREE.MeshStandardMaterial({
         color: GOLD,
@@ -306,7 +321,7 @@ export default function ShelfBook({ book, onOpen, onHoverChange, ...props }) {
     const textures = [coverCloth, spineCloth, paperCap, paperEdge, title.tex]
     if (print) textures.push(print.tex)
     return { materials, geometries, textures, redrawTitle: title.draw, drawPrint: print?.draw }
-  }, [cloth, clothDark, clothGlow, bandColor, spineTitle, titleColor, customTitle, spineArt])
+  }, [cloth, clothDark, clothGlow, bandColor, spineTitle, titleColor, customTitle, spineArt, webFont])
 
   // Letter the printed spine once its web fonts have loaded (background only until then)
   useEffect(() => {
@@ -320,11 +335,19 @@ export default function ShelfBook({ book, onOpen, onHoverChange, ...props }) {
     }
   }, [assets])
 
-  // Redraw the title once Amatic SC has actually loaded (avoids Arial fallback)
+  // Redraw the title once its font has actually loaded (avoids Arial fallback)
   useEffect(() => {
     let cancelled = false
     if (spineArt) return
-    if (typeof FontFace !== 'undefined' && document.fonts) {
+    if (webFont) {
+      if (!document.fonts) return
+      document.fonts
+        .load(webFont.load)
+        .then(() => {
+          if (!cancelled) assets.redrawTitle()
+        })
+        .catch((err) => console.warn('ShelfBook: spine font failed to load', err))
+    } else if (typeof FontFace !== 'undefined' && document.fonts) {
       const face = new FontFace(TITLE_FONT_FAMILY, `url(${TITLE_FONT_URL})`, { weight: '700' })
       face
         .load()
@@ -340,7 +363,7 @@ export default function ShelfBook({ book, onOpen, onHoverChange, ...props }) {
     return () => {
       cancelled = true
     }
-  }, [assets, spineArt])
+  }, [assets, spineArt, webFont])
 
   // Dispose generated GPU resources on unmount
   useEffect(() => {

@@ -31,6 +31,14 @@
   src: url('/fonts/dosis-500-latin-v34.woff2') format('woff2');
 }
 @font-face {
+  /* Achievements panel gate badge (2026-12-31) */
+  font-family: 'Dosis';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/dosis-700-latin-v34.woff2') format('woff2');
+}
+@font-face {
   font-family: 'IBM Plex Serif';
   font-style: normal;
   font-weight: 400;
