@@ -12,7 +12,7 @@
      so the slanted edges are just runs.
    - Paving: long sandstone planks (running bond, colour varies per plank).
    - Arms: solid walls from the ground clad in sandstone panels, rising 1 m above the paving as parapets
-     with a flat stone coping; the south parapet dips once at the top of the west arm's long ramp.
+     with a flat stone coping (the dip in the south parapet was removed 2026-12-31, Vibhu: plain edge).
    - Two long triangular skylights cut into the plaza paving along its north wall (like the photos),
      with low clad rims.
    - Pale marbled stone landing at each tip.
@@ -67,8 +67,6 @@ const eastSouthIn = (x) => eastSouth(x) - WALL_T * slant(eastSouth)
 const SOUTH_IN = PZ.z1 - WALL_T // west arm + plaza south wall, inner face
 const SOUTH_IN_F = () => SOUTH_IN
 const PLAZA_NORTH_IN = PZ.z0 + WALL_T
-// South parapet dip at the top of the west arm's long ramp (like the photo)
-const NOTCH = { x0: X_PW + 0.6, x1: X_PW + 3.8, drop: 0.45, slope: 0.45 }
 const TILE = 8 // metres covered by one texture
 // Triangular skylights [x, z] (long and thin, like the photos) in the plaza along its north wall,
 // each with a low clad rim: base 0.6 m off the wall, apex `depth` m south of the base line
@@ -338,7 +336,7 @@ function copingGeometry(run, lift = 0) {
   return worldUV(geo)
 }
 
-// Collider points for a run: its profile (no parapet dip) on both faces + the two bottom corners
+// Collider points for a run: its profile (or colliderProfile) on both faces + the two bottom corners
 function wallHull(run) {
   const { len, X, Z } = runBasis(run)
   const s = alongRun(run, len)
@@ -357,14 +355,13 @@ function wallHull(run) {
   return hull(pts)
 }
 
-// Parapet profiles (top of the wall along X): up the west arm's two ramps then flat (+ the dip) ·
+// Parapet profiles (top of the wall along X): up the west arm's two ramps then flat ·
 // flat then down the north-east arm's two ramps
-const upWest = (x1, notch = false) => [
+const upWest = (x1) => [
   [XW0, G + PARAPET],
   [XW1, HW + PARAPET],
   [XW2, HW + PARAPET],
   [X_PW, TOP],
-  ...(notch ? [[NOTCH.x0, TOP], [NOTCH.x0 + NOTCH.slope, TOP - NOTCH.drop], [NOTCH.x1 - NOTCH.slope, TOP - NOTCH.drop], [NOTCH.x1, TOP]] : []),
   ...(x1 > X_PW ? [[x1, TOP]] : []),
 ]
 const downEast = (x0) => [
@@ -377,13 +374,12 @@ const downEast = (x0) => [
 // Wall runs. Corners: the north wall owns the plaza's north-west corner; the arm walls run on
 // past the plaza faces into the inside corners so no gap opens there. `deck` runs are parapets on
 // the deck edge (from the soffit up; they fade with the deck).
-const NOTCH_PROFILE = [[NOTCH.x0, TOP], [NOTCH.x0 + NOTCH.slope, TOP - NOTCH.drop], [NOTCH.x1 - NOTCH.slope, TOP - NOTCH.drop], [NOTCH.x1, TOP]]
 const RUNS = [
   // West arm, north side (slanted) + south side, solid from the ground
   { a: [XW0, westNorth(XW0)], b: [X_PW, westNorth(X_PW)], inside: 1, profile: upWest(X_PW) },
   { a: [XW0, PZ.z1], b: [X_PW, PZ.z1], inside: -1, profile: upWest(X_PW) },
-  // Plaza south parapet, to the library (dips once just past the top of the west ramp)
-  { a: [X_PW, PZ.z1], b: [LIB_X0, PZ.z1], inside: -1, deck: true, bottom: UNDER, profile: [[X_PW, TOP], ...NOTCH_PROFILE, [LIB_X0, TOP]], colliderProfile: [[X_PW, TOP], [LIB_X0, TOP]] },
+  // Plaza south parapet, to the library (flat)
+  { a: [X_PW, PZ.z1], b: [LIB_X0, PZ.z1], inside: -1, deck: true, bottom: UNDER, profile: [[X_PW, TOP], [LIB_X0, TOP]] },
   // Plaza north parapet
   { a: [PZ.x0, PZ.z0], b: [PZ.x1, PZ.z0], inside: 1, deck: true, bottom: UNDER, profile: [[PZ.x0, TOP], [PZ.x1, TOP]] },
   // North-east arm, north side slanting down to its tip + south side, solid from the ground
@@ -747,7 +743,7 @@ export default function Skywalk() {
         {[...RAMP_HULLS, ...FLAT_HULLS].map((pts, i) => (
           <ConvexHullCollider key={`s${i}`} args={[pts]} />
         ))}
-        {/* Walls: one hull per run (its profile, without the parapet dip) + the flat Z walls */}
+        {/* Walls: one hull per run (its profile) + the flat Z walls */}
         {WALL_HULLS.map((pts, i) => (
           <ConvexHullCollider key={`w${i}`} args={[pts]} />
         ))}

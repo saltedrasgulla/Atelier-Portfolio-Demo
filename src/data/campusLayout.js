@@ -84,7 +84,7 @@ export const ROADS = {
   mainNS: { x0: 6.5, x1: 13.5, z0: GROUND.z0, z1: GROUND.z1 }, // main vertical, east of the hostel
   mainEW: { x0: GROUND.x0, x1: 17.0, z0: -15.25, z1: -8.75 }, // main horizontal, north of the hostel (east stub ends at the bollards)
   westNS: { x0: -12.5, x1: -7.5, z0: -8.75, z1: GROUND.z1 }, // secondary vertical, west of the hostel plot
-  cosSpur: { x0: -8.0, x1: -3.5, z0: -21.6, z1: -15.25 }, // dead-end stub north into the COS plaza
+  cosSpur: { x0: -8.0, x1: -3.5, z0: -21.6, z1: -15.25 }, // the tiled walkway from the main E–W road north into the COS plaza (asphalt until 2026-12-31)
   upperEast: { x0: 13.5, x1: SKYWALK.plaza.x0, z0: -39, z1: -33 }, // east off the main road; dead-ends at the Skywalk plaza's west face (2026-12-29)
 }
 export const CURB_W = 0.25

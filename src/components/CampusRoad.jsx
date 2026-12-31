@@ -11,7 +11,7 @@
 
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { Y, ROADS, COS, PARKING_PAD_POS } from '../data/campusLayout'
+import { Y, ROADS, PARKING_PAD_POS } from '../data/campusLayout'
 import { makeTarmacTextures, makeCurbTexture, makePaintTexture, makeGutterTexture, flatQuads, curbGeometry } from './campusRoadKit'
 import RedRoadStrip from './RedRoadStrip'
 
@@ -49,8 +49,6 @@ const DRIVE = [PAD.z - PAD.size / 2, PAD.z + PAD.size / 2] // driveway mouth on 
 const span = (r, axis) => (axis === 'x' ? [r.x0, r.x1] : [r.z0, r.z1])
 const grow = ([a, b], d = CURB.w) => [a - d, b + d]
 const mid = ([a, b]) => (a + b) / 2
-// Where the COS plaza's paving starts along the line x (the spur runs north into it)
-const plazaZ = (x) => COS.centre.z + Math.sqrt(COS.plazaR ** 2 - (x - COS.centre.x) ** 2)
 
 // [a, b] minus the break intervals → the open stretches
 function openStretches(a, b, breaks = []) {
@@ -75,14 +73,13 @@ const SIDES = [
   { axis: 'z', at: NS.x1, dir: -1, a: NS.z0, b: NS.z1, lineBreaks: [span(UE, 'z'), span(EW, 'z')], curbBreaks: [grow(span(UE, 'z')), grow(span(EW, 'z'))] },
   // Main E–W (west end at the world edge; the east end stays open to the bollards / Red Road,
   // lines stop 1 m short of it)
-  { axis: 'x', at: EW.z0, dir: 1, a: EW.x0, b: EW.x1, lineB: EW.x1 - 1, lineBreaks: [span(SPUR, 'x'), span(NS, 'x')], curbBreaks: [grow(span(SPUR, 'x')), span(NS, 'x')] },
+  { axis: 'x', at: EW.z0, dir: 1, a: EW.x0, b: EW.x1, lineB: EW.x1 - 1, lineBreaks: [span(SPUR, 'x'), span(NS, 'x')], curbBreaks: [span(SPUR, 'x'), span(NS, 'x')] }, // SPUR = mouth of the tiled COS walkway
   { axis: 'x', at: EW.z1, dir: -1, a: EW.x0, b: EW.x1, lineB: EW.x1 - 1, lineBreaks: [span(WNS, 'x'), span(NS, 'x')], curbBreaks: [grow(span(WNS, 'x')), span(NS, 'x')] },
   // West N–S (from the main E–W road south to the world edge)
   { axis: 'z', at: WNS.x0, dir: 1, a: WNS.z0, b: WNS.z1 },
   { axis: 'z', at: WNS.x1, dir: -1, a: WNS.z0, b: WNS.z1 },
-  // COS spur: curbs end flush with the plaza paving (open into the plaza), lines 0.5 m short of it
-  { axis: 'z', at: SPUR.x0, dir: 1, a: plazaZ(SPUR.x0 - CURB.w / 2), b: SPUR.z1, lineA: plazaZ(SPUR.x0) + 0.5 },
-  { axis: 'z', at: SPUR.x1, dir: -1, a: plazaZ(SPUR.x1 + CURB.w / 2), b: SPUR.z1, lineA: plazaZ(SPUR.x1) + 0.5 },
+  // (The asphalt COS spur became a tiled walkway, 2026-12-31: COSMarket.jsx draws it; only its
+  // mouth in the main E–W road's north curb is left here.)
   // Upper East (from the main N–S road east to a dead end against the Skywalk plaza's west face,
   // 2026-12-29; lines stop 1 m short of the wall)
   { axis: 'x', at: UE.z0, dir: 1, a: UE.x0, b: UE.x1, lineB: UE.x1 - 1 },
@@ -121,12 +118,11 @@ const EDGE_STRIPS = SIDES.flatMap((s) =>
 
 // Dashed centre lines, one arm per stretch between junctions (pattern centred in each arm)
 const CLEAR = CENTRE.clear
-const WEST_JUNCTIONS = [WNS.x0, SPUR.x1] // the west N–S and COS spur T-junctions overlap along x
+const WEST_JUNCTIONS = [WNS.x0, WNS.x1] // the west N–S T-junction
 const ARMS = [
   { axis: 'z', at: mid(span(NS, 'x')), a: NS.z0, b: NS.z1, breaks: [grow(span(UE, 'z'), CLEAR), grow(span(EW, 'z'), CLEAR)] },
   { axis: 'x', at: mid(span(EW, 'z')), a: EW.x0, b: EW.x1 - CLEAR, breaks: [grow(WEST_JUNCTIONS, CLEAR), grow(span(NS, 'x'), CLEAR)] },
   { axis: 'z', at: mid(span(WNS, 'x')), a: WNS.z0 + CLEAR, b: WNS.z1 },
-  { axis: 'z', at: mid(span(SPUR, 'x')), a: plazaZ(mid(span(SPUR, 'x'))) + 0.5, b: SPUR.z1 - CLEAR },
   { axis: 'x', at: mid(span(UE, 'z')), a: UE.x0 + CLEAR, b: UE.x1 - CLEAR },
 ]
 const period = CENTRE.dash + CENTRE.gap
@@ -152,7 +148,6 @@ const TARMAC_PIECES = [
   { ...EW, x1: NS.x0, along: 'x' },
   { ...EW, x0: NS.x1, along: 'x' },
   { ...WNS, along: 'z' },
-  { ...SPUR, along: 'z' },
   { ...UE, along: 'x' },
   // Parking-pad driveway apron (pad → main N–S road); a 6 m tile so its grain matches the roads
   { x0: PAD.x + PAD.size / 2, x1: NS.x0, z0: DRIVE[0], z1: DRIVE[1], along: 'x', tile: 6 },
