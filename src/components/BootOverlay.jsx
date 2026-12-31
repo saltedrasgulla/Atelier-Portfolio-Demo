@@ -36,6 +36,9 @@ const FADE_OUT_MS = 800
 // the "S · SKIP" hint was removed from both screens 2026-12-30 (Vibhu).
 const SKIP_ENABLED = import.meta.env.DEV
 const FORCE_READY_MS = 15000 // safety net: never stuck on the loader if one asset never reports
+// START click sound (Vibhu's file, 2026-12-31): loaded with the boot screen, played on click / Enter
+const START_SOUND_URL = '/sounds/startbutton.mp3'
+const START_SOUND_VOLUME = 0.3
 
 const BG = '#060608'
 const MONO = "'JetBrains Mono', ui-monospace, Consolas, monospace"
@@ -68,10 +71,15 @@ export default function BootOverlay() {
   const [leaving, setLeaving] = useState(false)
   const [gone, setGone] = useState(false)
   const barRef = useRef(null)
+  const startSound = useRef(null)
 
   // Hand-off from the static #pre-boot screen in index.html
   useEffect(() => {
     document.getElementById('pre-boot')?.remove()
+    const sound = new Audio(START_SOUND_URL)
+    sound.preload = 'auto'
+    sound.volume = START_SOUND_VOLUME
+    startSound.current = sound
     loadWebFonts() // every web font, START button's included; the loader waits ≤ 8 s for them
     // Screen 1's own font (preloaded in index.html): show the lines once it's in, or after FONT_WAIT_MS
     let fontDone = false
@@ -147,6 +155,7 @@ export default function BootOverlay() {
   const start = useCallback(() => {
     if (useWorldStore.getState().bootStage !== 'READY') return
     track('start_room')
+    startSound.current?.play().catch(() => {}) // a blocked / missing sound never stops START
     setLeaving(true) // pointer-events off immediately
     setBootStage('STARTED')
     setTimeout(() => setGone(true), FADE_OUT_MS)

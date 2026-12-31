@@ -5,7 +5,10 @@ import { useElectricalStore } from '../store/useElectricalStore'
    found by `itunesQuery` through the iTunes Search API, so there are no song files of our own
    (the old /music/*.mp3 paths never existed, so nothing played before).
    - photo:         your own picture for the big cover on the right; drop it in public/images/playlist/.
-                    Until that file exists, `fallbackPhoto` shows.
+                    Until that file exists, `fallbackPhoto` shows. Since 2026-12-31 all four are Vibhu's
+                    photos (from public/music modal pics/, cropped square to 480 px WebP): Daydream =
+                    evening sky, Sunroof = his selfie in the car, Teenage Dream = late-evening walk,
+                    No Sleep = the hostel lit up at night.
    - caption:       optional line under the artist, e.g. "Hostel balcony · 1:40 AM".
    - itunesQuery:   what to search; the original by the lead artist is picked (no remixes). */
 const PLAYLIST_TRACKS = [
@@ -374,8 +377,9 @@ export default function SpotifyModal({ isOpen, onClose }) {
               track={currentTrack}
               style={{ 
                 width: '210px', height: '210px', objectFit: 'cover', 
-                borderRadius: '6px', boxShadow: '0 8px 24px rgba(0,0,0,0.5)' 
-              }} 
+                borderRadius: '6px', boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
+                filter: 'saturate(0.9) contrast(1.06)', // light film look, keeps the photos' own mood
+              }}
             />
 
             {/* Song Name in Amatic SC & Artist in Normal Font */}
