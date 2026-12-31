@@ -13,14 +13,15 @@ import NavaNalandaLibrary from './landmarks/NavaNalandaLibrary'
 import { BUILDING_SCALE, scaleAboutPivot } from './buildingScale'
 import BasketballCourt from './landmarks/BasketballCourt'
 import BadmintonHall from './landmarks/BadmintonHall'
+import RunningTrack from './landmarks/RunningTrack'
 
 /* The Thapar campus around the room (MULTIVERSE_PLAN.md; coordinates in
-   src/data/campusLayout.js, from Vibhu's top-down map): a 200 × 120 m light-green ground,
+   src/data/campusLayout.js, from Vibhu's top-down map): a 267 × 166 m light-green ground,
    deep-green lawn blocks, the tarmac road grid with curbs + markings and the Red Road strip
    (CampusRoad, which also draws the pad's driveway apron), five
    knockable bollards, the giant SALTED RASGULLA letters (CampusTitleLetters) with the campus
    sun's shadows around them (CampusShadows), COS Market (NW) and the Skywalk plaza with the Nava
-   Nalanda library (NE). The hostel room sits in its plot
+   Nalanda library (NE), the running track + football field (SW). The hostel room sits in its plot
    south of the main E–W road; a path runs from the EE 305 entrance to the golf-cart parking
    pad beside the main N–S road. Always rendered; lives inside the exterior <Physics> (App.jsx),
    which is paused while you're in the room.
@@ -135,6 +136,7 @@ export default function GardenWorld() {
       <NavaNalandaLibrary />
       <BasketballCourt />
       <BadmintonHall />
+      <RunningTrack />
 
       {/* Golf-cart parking pad */}
       <group

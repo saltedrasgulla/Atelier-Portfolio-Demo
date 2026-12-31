@@ -10,7 +10,7 @@
    - North of the centre: a pale floor between two long white side walls (an entrance gap in each,
      the east one met by a path from the main road), a stage with a curved front (dark top, salmon
      front steps), stepped white wing blocks, a beige backdrop with the black OPEN AIR THEATRE
-     board, and a dark-roofed backstage block that runs to the ground's north edge (so the cart
+     board, and a dark-roofed backstage block 8.8 m deep behind it (so the cart
      can't get hidden behind the backdrop).
    - Fixed colliders: the seats are one convex hull per slice, solid from the first riser up (the
      cart drives in through the side-wall gaps, not up the seats or onto the stage).
@@ -83,8 +83,7 @@ const STAGE_OUTLINE = [
 ]
 const FRONT_STEPS = { w: 2.6, d: 0.35, n: 2 }
 const BACKDROP = { x0: C.x - 7.2, x1: C.x + 7.2, z0: STAGE_BACK - 0.6, z1: STAGE_BACK, h: 5 }
-// (z0 = the old ground north edge + 1.1: the ground grew north to -98 later the same day)
-const BACKSTAGE = { x0: C.x - 6.5, x1: C.x + 6.5, z0: -73.9, z1: BACKDROP.z0, h: 4.2 }
+const BACKSTAGE = { x0: C.x - 6.5, x1: C.x + 6.5, z0: BACKDROP.z0 - 8.8, z1: BACKDROP.z0, h: 4.2 }
 // Side walls: inner face FW from the axis, an entrance gap (GAP) in each; south end tucked into the end wall
 const SIDE = { t: 0.3, z0: BACKDROP.z0, z1: C.z + 7.8, hNorth: 3, hSouth: 2 }
 const GAP = { z0: C.z + 1, z1: C.z + 5 }

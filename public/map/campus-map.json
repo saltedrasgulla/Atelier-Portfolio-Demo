@@ -1,10 +1,10 @@
 {
-  "minX": -66.75,
-  "maxX": 191.75,
-  "minZ": -109.7426,
-  "maxZ": 56.7426,
+  "minX": -100.35,
+  "maxX": 193.35,
+  "minZ": -111.3703,
+  "maxZ": 81.3703,
   "width": 2048,
-  "height": 1319,
-  "metresPerPixel": 0.12622,
-  "capturedAt": "2026-12-31T19:35:52.800Z"
+  "height": 1344,
+  "metresPerPixel": 0.14341,
+  "capturedAt": "2026-12-31T20:27:16.785Z"
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { RigidBody, CylinderCollider } from '@react-three/rapier'
 import * as THREE from 'three'
-import { Y } from '../data/campusLayout'
+import { NW_SHIFT, Y } from '../data/campusLayout'
 
 /* Campus streetlamps (Phase 3): 5 minimal lamps along the main crossroads & COS plaza edge (warm
    emissive bulbs), each with a thin fixed Rapier collider.
@@ -12,11 +12,11 @@ import { Y } from '../data/campusLayout'
 
 // 5 minimal streetlamps along the main crossroads & COS edge: [x, z, yaw (arm points toward road)]
 const STREETLAMPS = [
-  [14.5, -16.2, -Math.PI * 0.75],
-  [5.5, -7.8, Math.PI * 0.25],
-  [-6.6, -7.8, Math.PI * 0.75],
-  [-2.6, -16.2, -Math.PI * 0.25],
-  [-1.5, -22.2, Math.PI],
+  [14.5, -16.2 + NW_SHIFT.z, -Math.PI * 0.75],
+  [5.5, -7.8 + NW_SHIFT.z, Math.PI * 0.25],
+  [-6.6, -7.8 + NW_SHIFT.z, Math.PI * 0.75],
+  [-2.6 + NW_SHIFT.x, -16.2 + NW_SHIFT.z, -Math.PI * 0.25],
+  [-1.5 + NW_SHIFT.x, -22.2 + NW_SHIFT.z, Math.PI],
 ]
 
 export default function CampusFoliage() {

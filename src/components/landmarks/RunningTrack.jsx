@@ -1,0 +1,269 @@
+/* Thapar athletics track + centre football field on the bottom-left lawn (Vibhu's brief, map sketch and
+   stadium picture, 2027-01-01). Phase 1: only the ground, lane lines, field and two goals; the racing
+   (laps, checkpoints, leaderboard) comes later and reads RUNNING_TRACK_CONFIG.
+   - Stadium oval, long axis north–south: two straights along Z + two half circles. Every edge is the
+     same shape at another radius `r`: x = ±r on the straights, r from the bend centres on the bends.
+     From the inside out: mown field · pale apron · lanes · pale apron.
+   - Flat on the campus height layers (Y), no lips: the ground collider carries the cart. The only
+     colliders are the goals (posts, sides, back net); you can drive into a goal from the front.
+   - Surfaces glow faintly in their own colour (GLOW), or the dim campus light turns them muddy. */
+
+import { useEffect, useMemo } from 'react'
+import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { RigidBody, CuboidCollider } from '@react-three/rapier'
+import { LAWNS, Y } from '../../data/campusLayout'
+import { seeded } from './stoneCladding'
+
+const PLOT = LAWNS[0] // bottom-left lawn: west of the west road, south of the main E–W road
+const MARGIN = 3 // green left north + south of the oval
+const WIDTH = 55 // whole oval across, aprons included (Vibhu's sketch)
+const LANES = { count: 6, width: 0.95 }
+const APRON = 0.45
+const TRACK_INNER = WIDTH / 2 - APRON - LANES.count * LANES.width
+
+// One object for the track, the campus map's marker and the coming race (world metres)
+// eslint-disable-next-line react-refresh/only-export-components
+export const RUNNING_TRACK_CONFIG = {
+  center: [(PLOT.x0 + PLOT.x1) / 2, (PLOT.z0 + PLOT.z1) / 2], // [x, z]
+  straightLength: PLOT.z1 - PLOT.z0 - 2 * MARGIN - WIDTH, // along Z
+  infieldHalfWidth: TRACK_INNER, // radius of lane 1's inner line; lane i's middle = this + (i - 0.5) × laneWidth
+  laneCount: LANES.count,
+  laneWidth: LANES.width,
+  trackOuterRadius: TRACK_INNER + LANES.count * LANES.width,
+  apronWidth: APRON,
+
+  trackBase: '#C7686B',
+  trackGrainVariation: 0.03,
+  laneLineColor: '#F2F4F0',
+  curbColor: '#E4E3DD',
+  infieldGrassLight: '#76AC64',
+  infieldGrassDark: '#6B9F5A',
+  goalPostColor: '#F4F5F2',
+  goalNetColor: '#E8ECEA',
+}
+const T = RUNNING_TRACK_CONFIG
+const [CX, CZ] = T.center
+const HALF_S = T.straightLength / 2
+const GLOW = 0.4
+const LINE_W = 0.09
+const TRACK_TILE = 4 // m per texture repeat
+const MOW = 4.5 // width of one mown band
+const GOAL = { w: 5.5, h: 2.2, depth: 1.7, topDepth: 0.7, post: 0.065, inset: 8 } // inset = goal line, in from the field's end
+
+/* ---------------- Geometry ---------------- */
+
+// The oval at radius r, counter-clockwise from the east straight's south end: [x, z] points
+const BEND_SEGS = 56
+function oval(r) {
+  const pts = []
+  for (const [cz, a0] of [[CZ - HALF_S, 0], [CZ + HALF_S, Math.PI]]) {
+    for (let i = 0; i <= BEND_SEGS; i++) {
+      const a = a0 - (Math.PI * i) / BEND_SEGS // north bend east → west, then south bend west → east
+      pts.push([CX + r * Math.cos(a), cz + r * Math.sin(a)])
+    }
+  }
+  return pts
+}
+
+function flatGeometry(positions, index, tileX, tileZ) {
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions.flat(), 3))
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(positions.flatMap(() => [0, 1, 0]), 3))
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(positions.flatMap(([x, , z]) => [(x - CX) / tileX, (z - CZ) / tileZ]), 2))
+  geo.setIndex(index)
+  return geo
+}
+
+// Closed flat band between two radii, facing up
+function ring(r0, r1, y) {
+  const a = oval(r0)
+  const b = oval(r1)
+  const n = a.length
+  const pos = [...a, ...b].map(([x, z]) => [x, y, z])
+  const idx = []
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n
+    idx.push(i, n + i, j, j, n + i, n + j)
+  }
+  return flatGeometry(pos, idx, TRACK_TILE, TRACK_TILE)
+}
+
+// The filled oval (convex: a fan from the centre)
+function field(r, y) {
+  const pts = oval(r)
+  const idx = pts.flatMap((_, i) => [0, i + 1, ((i + 1) % pts.length) + 1])
+  return flatGeometry([[CX, y, CZ], ...pts.map(([x, z]) => [x, y, z])], idx, 2 * MOW, 2 * MOW)
+}
+
+function merge(parts) {
+  const merged = mergeGeometries(parts)
+  parts.forEach((g) => g.dispose())
+  return merged
+}
+
+// A goal in its own space: goal line on z = 0, mouth facing +z, net behind it (-z)
+function goalGeometry() {
+  const { w, h, depth, topDepth, post } = GOAL
+  const x = w / 2
+  const bar = (a, b, r = post) => {
+    const from = new THREE.Vector3(...a)
+    const dir = new THREE.Vector3(...b).sub(from)
+    const g = new THREE.CylinderGeometry(r, r, dir.length(), 10)
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize()))
+    return g.translate(...from.addScaledVector(dir, 0.5).toArray())
+  }
+  const thin = 0.035
+  const frame = [bar([-x - post, h, 0], [x + post, h, 0]), bar([-x, 0.06, -depth], [x, 0.06, -depth], thin), bar([-x, h, -topDepth], [x, h, -topDepth], thin)]
+  for (const s of [-x, x]) {
+    frame.push(bar([s, 0, 0], [s, h, 0]), bar([s, 0.06, 0], [s, 0.06, -depth], thin), bar([s, h, 0], [s, h, -topDepth], thin), bar([s, h, -topDepth], [s, 0.06, -depth], thin))
+  }
+  // Net panels as quads, UVs in metres (one texture tile = 1 m)
+  const panel = (pts, uvs) => {
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs.flat(), 2))
+    g.setIndex([0, 1, 2, 0, 2, 3])
+    g.computeVertexNormals()
+    return g
+  }
+  const slope = Math.hypot(h, depth - topDepth)
+  const net = [
+    panel([[-x, 0, -depth], [x, 0, -depth], [x, h, -topDepth], [-x, h, -topDepth]], [[0, 0], [w, 0], [w, slope], [0, slope]]),
+    panel([[-x, h, -topDepth], [x, h, -topDepth], [x, h, 0], [-x, h, 0]], [[0, 0], [w, 0], [w, topDepth], [0, topDepth]]),
+    ...[-x, x].map((s) => panel([[s, 0, 0], [s, 0, -depth], [s, h, -topDepth], [s, h, 0]], [[0, 0], [depth, 0], [topDepth, h], [0, h]])),
+  ]
+  return { frame: merge(frame), net: merge(net) }
+}
+
+/* ---------------- Textures ---------------- */
+
+function canvasTexture(size, draw) {
+  const c = document.createElement('canvas')
+  c.width = size
+  c.height = size
+  draw(c.getContext('2d'), size)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.wrapS = THREE.RepeatWrapping
+  t.wrapT = THREE.RepeatWrapping
+  t.anisotropy = 16
+  return t
+}
+
+// Fine polyurethane speckle, ± trackGrainVariation
+function makeTrackTexture() {
+  const rand = seeded(400)
+  return canvasTexture(512, (g, S) => {
+    g.fillStyle = T.trackBase
+    g.fillRect(0, 0, S, S)
+    for (let i = 0; i < 26000; i++) {
+      const a = rand() * T.trackGrainVariation * 3
+      g.fillStyle = rand() < 0.5 ? `rgba(70, 20, 24, ${a})` : `rgba(255, 235, 230, ${a})`
+      g.fillRect(rand() * S, rand() * S, 1 + rand() * 1.5, 1 + rand() * 1.5)
+    }
+  })
+}
+
+// Two mown bands (across the field, along X), short blades
+function makeFieldTexture() {
+  const rand = seeded(90)
+  return canvasTexture(1024, (g, S) => {
+    g.fillStyle = T.infieldGrassLight
+    g.fillRect(0, 0, S, S / 2)
+    g.fillStyle = T.infieldGrassDark
+    g.fillRect(0, S / 2, S, S / 2)
+    for (let i = 0; i < 22000; i++) {
+      g.fillStyle = rand() < 0.5 ? 'rgba(45, 90, 35, 0.12)' : 'rgba(190, 225, 160, 0.12)'
+      g.fillRect(rand() * S, rand() * S, 1.5, 2 + rand() * 5)
+    }
+  })
+}
+
+// 1 m of net: 12.5 cm mesh, see-through between the cords
+function makeNetTexture() {
+  return canvasTexture(256, (g, S) => {
+    g.strokeStyle = T.goalNetColor
+    g.lineWidth = 5
+    for (let i = 0; i <= 8; i++) {
+      const p = (i * S) / 8
+      g.beginPath()
+      g.moveTo(p, 0)
+      g.lineTo(p, S)
+      g.moveTo(0, p)
+      g.lineTo(S, p)
+      g.stroke()
+    }
+  })
+}
+
+/* ---------------- Goals: places + colliders ---------------- */
+
+const FIELD_R = T.infieldHalfWidth - APRON
+const GOAL_Z = HALF_S + FIELD_R - GOAL.inset // goal lines, from the centre
+const GOALS = [
+  { position: [CX, Y.paving, CZ - GOAL_Z], yaw: 0 }, // north goal, facing south
+  { position: [CX, Y.paving, CZ + GOAL_Z], yaw: Math.PI },
+]
+const GOAL_BOXES = [
+  { args: [GOAL.w / 2, GOAL.h / 2, 0.1], position: [0, GOAL.h / 2, -GOAL.depth + 0.1] }, // back net
+  ...[-1, 1].map((s) => ({ args: [0.07, GOAL.h / 2, GOAL.depth / 2], position: [(s * GOAL.w) / 2, GOAL.h / 2, -GOAL.depth / 2] })), // post + side net
+]
+
+export default function RunningTrack() {
+  const p = useMemo(() => {
+    const inner = T.infieldHalfWidth
+    const outer = T.trackOuterRadius
+    const tex = { track: makeTrackTexture(), field: makeFieldTexture(), net: makeNetTexture() }
+    const mapped = (map) => ({ color: '#ffffff', map, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: GLOW })
+    const plain = (hex) => ({ color: hex, emissive: hex, emissiveIntensity: GLOW })
+    const std = (props) => new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, ...props })
+    const goal = goalGeometry()
+    return {
+      tex,
+      geo: {
+        field: field(FIELD_R, Y.paving),
+        aprons: merge([ring(FIELD_R, inner, Y.paving), ring(outer, outer + APRON, Y.paving)]),
+        track: ring(inner, outer, Y.paving),
+        // lines on both edges + between the lanes
+        lines: merge(
+          Array.from({ length: T.laneCount + 1 }, (_, i) => {
+            const r = inner + i * T.laneWidth
+            // (the two edge lines lap 3 cm over the aprons: no sliver of track beside them)
+            const from = i === 0 ? r - 0.03 : i === T.laneCount ? r + 0.03 - LINE_W : r - LINE_W / 2
+            return ring(from, from + LINE_W, Y.road)
+          })
+        ),
+        frame: goal.frame,
+        net: goal.net,
+      },
+      mat: {
+        field: std(mapped(tex.field)),
+        apron: std(plain(T.curbColor)),
+        track: std(mapped(tex.track)),
+        line: std(plain(T.laneLineColor)),
+        post: std({ ...plain(T.goalPostColor), roughness: 0.5 }),
+        net: std({ ...mapped(tex.net), transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }),
+      },
+    }
+  }, [])
+  useEffect(() => () => [p.geo, p.mat, p.tex].flatMap((o) => Object.values(o)).forEach((x) => x.dispose()), [p])
+
+  return (
+    <group name="runningTrack">
+      <mesh geometry={p.geo.field} material={p.mat.field} />
+      <mesh geometry={p.geo.aprons} material={p.mat.apron} />
+      <mesh geometry={p.geo.track} material={p.mat.track} />
+      <mesh geometry={p.geo.lines} material={p.mat.line} />
+      {GOALS.map(({ position, yaw }) => (
+        <RigidBody key={yaw} type="fixed" colliders={false} position={position} rotation={[0, yaw, 0]}>
+          <mesh geometry={p.geo.frame} material={p.mat.post} />
+          <mesh geometry={p.geo.net} material={p.mat.net} />
+          {GOAL_BOXES.map((b, i) => (
+            <CuboidCollider key={i} {...b} />
+          ))}
+        </RigidBody>
+      ))}
+    </group>
+  )
+}

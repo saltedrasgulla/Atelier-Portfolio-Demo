@@ -15,12 +15,13 @@ export const Y = {
   line: 0.01, // painted lines
 }
 
-// 200 × 120 m ground; invisible perimeter walls 1 m inside its edge. East edge moved from x 65 to
+// 267 × 166 m ground; invisible perimeter walls 1 m inside its edge. East edge moved from x 65 to
 // 90 (2026-12-28) for the Skywalk's east ramp, then to 145 (2026-12-29) for the Skywalk's
 // north-east arm + east ramp + room to turn; every road / lawn / strip that ends at the edge
 // follows GROUND.x1. North edge moved from z -75 to -98 (2026-12-29) for the basketball court and
 // badminton hall Vibhu drew past it. East edge 145 → 180 (2026-12-31): the Skywalk grew 1.3× east
-export const GROUND = { x0: -55, x1: 180, z0: -98, z1: 45 }
+// (2027-01-01: west edge -55 → -87, south edge 45 → 68, for the big bottom-left lawn Vibhu drew on the map)
+export const GROUND = { x0: -87, x1: 180, z0: -98, z1: 68 }
 
 // Thapar Skywalk + plaza (landmarks/Skywalk.jsx). Outline since 2026-12-31 = the real Main Block
 // as seen from the top on Google Maps (Vibhu's screenshot), turned 7.3° so its south side runs
@@ -84,12 +85,19 @@ export const LIBRARY = {
   roofY: 4 * 3.6,
 }
 
+// The north-west block (COS Market + the Open Air Theatre behind it + the main E–W road below them)
+// moved together 8.2 m north, COS + theatre also 5.6 m west (Vibhu's edited map, 2027-01-01), for a
+// bigger green patch north of the hostel. The E–W road ends at the main road now: its east stub to
+// the bollards is gone (they stand on the grass).
+export const NW_SHIFT = { x: -5.6, z: -8.2 }
+const EW = { z0: -15.25 + NW_SHIFT.z, z1: -8.75 + NW_SHIFT.z }
+
 // Dark asphalt roads (rectangles; intersections simply overlap)
 export const ROADS = {
   mainNS: { x0: 6.5, x1: 13.5, z0: GROUND.z0, z1: GROUND.z1 }, // main vertical, east of the hostel
-  mainEW: { x0: GROUND.x0, x1: 17.0, z0: -15.25, z1: -8.75 }, // main horizontal, north of the hostel (east stub ends at the bollards)
-  westNS: { x0: -12.5, x1: -7.5, z0: -8.75, z1: GROUND.z1 }, // secondary vertical, west of the hostel plot
-  cosSpur: { x0: -8.0, x1: -3.5, z0: -21.6, z1: -15.25 }, // the tiled walkway from the main E–W road north into the COS plaza (asphalt until 2026-12-31)
+  mainEW: { x0: GROUND.x0, x1: 6.5, ...EW }, // main horizontal, north of the hostel (T-junction with the main vertical)
+  westNS: { x0: -12.5, x1: -7.5, z0: EW.z1, z1: GROUND.z1 }, // secondary vertical, west of the hostel plot
+  cosSpur: { x0: -8.0 + NW_SHIFT.x, x1: -3.5 + NW_SHIFT.x, z0: -21.6 + NW_SHIFT.z, z1: EW.z0 }, // the tiled walkway from the main E–W road north into the COS plaza (asphalt until 2026-12-31)
   upperEast: { x0: 13.5, x1: SKYWALK.plaza.x0, z0: -39, z1: -33 }, // east off the main road; dead-ends at the Skywalk plaza's west face (2026-12-29)
 }
 export const CURB_W = 0.25
@@ -137,12 +145,12 @@ export const RED_STRIP = {
   verge: shiftZ({ x1: GROUND.x1, z0: -12.8, z1: -11.1 }),
   walkway: shiftZ({ x1: GROUND.x1, z0: -17.7, z1: -12.8 }),
 }
-// 5 knockable bollards between the asphalt and the Red Road
+// 5 knockable bollards on the grass between the main road and the Red Road
 export const BOLLARDS = { x: 17.6, z0: -15.25, z1: -8.75, count: 5 } // size + look: BOLLARD_CONFIG in Bollards.jsx
 
 // Deep-green lawn blocks
 export const LAWNS = [
-  { x0: GROUND.x0, x1: -14.5, z0: -6.75, z1: GROUND.z1 }, // bottom-left, west of the secondary road
+  { x0: GROUND.x0, x1: -14.5, z0: EW.z1 + 2, z1: GROUND.z1 }, // bottom-left, west of the secondary road
   { x0: 15.5, x1: GROUND.x1, z0: -6.75 + RED_STRIP_SHIFT, z1: GROUND.z1 }, // bottom-right, south of the Red Road (0.9 m gap kept)
   { x0: 15.5, x1: GROUND.x1, z0: GROUND.z0, z1: -41 }, // top-right, north of the Upper East Road
 ]
@@ -170,7 +178,7 @@ export const TITLE_LETTERS = {
 // COS Market (landmarks/COSMarket.jsx): a red-brick arcade on a ring around a centre to the
 // North-West, its curved face looking South / South-East over a tiled plaza
 export const COS = {
-  centre: { x: -16, z: -58 },
+  centre: { x: -16 + NW_SHIFT.x, z: -58 + NW_SHIFT.z },
   r: 32, // shop-front line — a long, gentle curve that bends north at its east end
   a0: (58 * Math.PI) / 180, // east end (angle from +X toward +Z)
   a1: (125 * Math.PI) / 180, // west end

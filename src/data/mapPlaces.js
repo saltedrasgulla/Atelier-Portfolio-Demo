@@ -21,6 +21,7 @@ import {
   cosBayAngle,
   cosPolar,
 } from './campusLayout'
+import { RUNNING_TRACK_CONFIG as TRACK } from '../components/landmarks/RunningTrack'
 
 // Hostel pod (the room) footprint centre — RoomExteriorShell / GardenWorld POD
 const POD_CENTRE = { x: (-0.075 + 2.825) / 2, z: (-0.1 + 3.63) / 2 }
@@ -87,6 +88,13 @@ const RAW = [
     spawn: { x: LIBRARY_CENTRE.x, z: midZ(RED_STRIP.walkway) },
     face: LIBRARY_CENTRE,
     cluster: 'skywalk',
+  },
+  {
+    id: 'running-track',
+    name: 'Running Track',
+    position: { x: TRACK.center[0], z: TRACK.center[1] },
+    // on the lawn beside the east straight, facing the track
+    spawn: { x: TRACK.center[0] + TRACK.trackOuterRadius + TRACK.apronWidth + 3, z: TRACK.center[1] },
   },
   {
     id: 'basketball',

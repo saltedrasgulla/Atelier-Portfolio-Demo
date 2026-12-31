@@ -70,11 +70,10 @@ function openStretches(a, b, breaks = []) {
 const SIDES = [
   // Main N–S (both ends at the world edge)
   { axis: 'z', at: NS.x0, dir: 1, a: NS.z0, b: NS.z1, lineBreaks: [span(EW, 'z'), DRIVE], curbBreaks: [grow(span(EW, 'z')), DRIVE] },
-  { axis: 'z', at: NS.x1, dir: -1, a: NS.z0, b: NS.z1, lineBreaks: [span(UE, 'z'), span(EW, 'z')], curbBreaks: [grow(span(UE, 'z')), grow(span(EW, 'z'))] },
-  // Main E–W (west end at the world edge; the east end stays open to the bollards / Red Road,
-  // lines stop 1 m short of it)
-  { axis: 'x', at: EW.z0, dir: 1, a: EW.x0, b: EW.x1, lineB: EW.x1 - 1, lineBreaks: [span(SPUR, 'x'), span(NS, 'x')], curbBreaks: [span(SPUR, 'x'), span(NS, 'x')] }, // SPUR = mouth of the tiled COS walkway
-  { axis: 'x', at: EW.z1, dir: -1, a: EW.x0, b: EW.x1, lineB: EW.x1 - 1, lineBreaks: [span(WNS, 'x'), span(NS, 'x')], curbBreaks: [grow(span(WNS, 'x')), span(NS, 'x')] },
+  { axis: 'z', at: NS.x1, dir: -1, a: NS.z0, b: NS.z1, lineBreaks: [span(UE, 'z')], curbBreaks: [grow(span(UE, 'z'))] },
+  // Main E–W (west end at the world edge; ends at the main N–S road, no east stub since 2027-01-01)
+  { axis: 'x', at: EW.z0, dir: 1, a: EW.x0, b: EW.x1, lineBreaks: [span(SPUR, 'x')] }, // SPUR = mouth of the tiled COS walkway
+  { axis: 'x', at: EW.z1, dir: -1, a: EW.x0, b: EW.x1, lineBreaks: [span(WNS, 'x')], curbBreaks: [grow(span(WNS, 'x'))] },
   // West N–S (from the main E–W road south to the world edge)
   { axis: 'z', at: WNS.x0, dir: 1, a: WNS.z0, b: WNS.z1 },
   { axis: 'z', at: WNS.x1, dir: -1, a: WNS.z0, b: WNS.z1 },
@@ -121,7 +120,7 @@ const CLEAR = CENTRE.clear
 const WEST_JUNCTIONS = [WNS.x0, WNS.x1] // the west N–S T-junction
 const ARMS = [
   { axis: 'z', at: mid(span(NS, 'x')), a: NS.z0, b: NS.z1, breaks: [grow(span(UE, 'z'), CLEAR), grow(span(EW, 'z'), CLEAR)] },
-  { axis: 'x', at: mid(span(EW, 'z')), a: EW.x0, b: EW.x1 - CLEAR, breaks: [grow(WEST_JUNCTIONS, CLEAR), grow(span(NS, 'x'), CLEAR)] },
+  { axis: 'x', at: mid(span(EW, 'z')), a: EW.x0, b: EW.x1 - CLEAR, breaks: [grow(WEST_JUNCTIONS, CLEAR)] },
   { axis: 'z', at: mid(span(WNS, 'x')), a: WNS.z0 + CLEAR, b: WNS.z1 },
   { axis: 'x', at: mid(span(UE, 'z')), a: UE.x0 + CLEAR, b: UE.x1 - CLEAR },
 ]
@@ -142,11 +141,10 @@ const PAINT_QUADS = [...EDGE_STRIPS, ...DASH_STRIPS]
 
 // Tarmac pieces (never overlapping: the main N–S road owns the crossroads box). `along` = travel
 // direction; the texture spans the road's width once and repeats along it in world metres, so
-// the grain is never stretched and continues across the split main E–W pieces.
+// the grain is never stretched and carries on from piece to piece.
 const TARMAC_PIECES = [
   { ...NS, along: 'z' },
-  { ...EW, x1: NS.x0, along: 'x' },
-  { ...EW, x0: NS.x1, along: 'x' },
+  { ...EW, along: 'x' },
   { ...WNS, along: 'z' },
   { ...UE, along: 'x' },
   // Parking-pad driveway apron (pad → main N–S road); a 6 m tile so its grain matches the roads
