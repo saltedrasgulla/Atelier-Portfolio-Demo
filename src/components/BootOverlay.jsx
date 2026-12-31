@@ -7,7 +7,7 @@ import { loadWebFonts } from '../utils/loadFonts'
 /* Full-screen black boot sequence (outside <Canvas>, above everything):
    Screen 1 (bootStage LOADING) — one witty Amatic SC line at a time, centred exactly where START
    appears, crossfading through LOADING_LINES while the 3D scene loads behind it; slim crimson
-   progress bar + quiet % below (real loader progress blended with an eased creep, holds ≤ 97 %
+   progress bar below (no % text since 2026-12-31; real loader progress blended with an eased creep, holds ≤ 97 %
    until the scene is truly ready). Once `isSceneReady`, the minimum time has passed and the last
    line has been up long enough → READY_LINE for a moment → fade. (Was a 7-line uppercase
    monospace terminal log until 2026-12-30.)
@@ -68,7 +68,6 @@ export default function BootOverlay() {
   const [leaving, setLeaving] = useState(false)
   const [gone, setGone] = useState(false)
   const barRef = useRef(null)
-  const pctRef = useRef(null)
 
   // Hand-off from the static #pre-boot screen in index.html
   useEffect(() => {
@@ -139,7 +138,6 @@ export default function BootOverlay() {
       shown = Math.max(shown, shown + (target - shown) * (1 - Math.exp(-6 * dt)))
       if (target === 1 && 1 - shown < 0.004) shown = 1
       if (barRef.current) barRef.current.style.width = `${(shown * 100).toFixed(2)}%`
-      if (pctRef.current) pctRef.current.textContent = `${Math.round(shown * 100)}%`
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
@@ -258,7 +256,7 @@ export default function BootOverlay() {
             </div>
           </div>
 
-          {/* Slim crimson progress bar + quiet percentage */}
+          {/* Slim crimson progress bar */}
           <div
             style={{
               position: 'absolute',
@@ -286,19 +284,6 @@ export default function BootOverlay() {
                   }}
                 />
               </div>
-            </div>
-            <div
-              ref={pctRef}
-              style={{
-                marginTop: '10px',
-                textAlign: 'center',
-                fontFamily: MONO,
-                fontSize: '11px',
-                letterSpacing: '0.14em',
-                color: 'rgba(255,255,255,0.35)',
-              }}
-            >
-              0%
             </div>
           </div>
         </div>

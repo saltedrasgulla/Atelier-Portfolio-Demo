@@ -19,41 +19,64 @@ export const Y = {
 // 90 (2026-12-28) for the Skywalk's east ramp, then to 145 (2026-12-29) for the Skywalk's
 // north-east arm + east ramp + room to turn; every road / lawn / strip that ends at the edge
 // follows GROUND.x1. North edge moved from z -75 to -98 (2026-12-29) for the basketball court and
-// badminton hall Vibhu drew past it
-export const GROUND = { x0: -55, x1: 145, z0: -98, z1: 45 }
+// badminton hall Vibhu drew past it. East edge 145 → 180 (2026-12-31): the Skywalk grew 1.3× east
+export const GROUND = { x0: -55, x1: 180, z0: -98, z1: 45 }
 
-// Thapar Skywalk + plaza (landmarks/Skywalk.jsx). Rebuilt 2026-12-29 from Vibhu's drawing on the
-// campus map + photos of the CSED / Nava Nalanda plaza: a ramp up from the west, a flat arm into
-// a big raised plaza (the "top planar structure"), a north-east arm running east and the same
-// ramp back down at its end. Red-sandstone paving; solid clad walls from the ground, rising 1 m
-// above the paving as parapets. (Was one straight ramp-plateau-ramp, x 22 → 74, 2026-12-28.)
-//   h = plaza height · rampL = each ramp's length along X · landingL = pale stone landing past
-//   each ramp foot · westArm / plaza / eastArm = outer footprints (walls included; for the arms,
-//   bounding boxes). The west ramp climbs from westArm.x0 for rampL; the east ramp runs down from
-//   eastArm.x1 for rampL. Both arms taper on their north side, like the real one (Vibhu marked
-//   the angles on the map, 2026-12-29): the west arm's north edge runs from northFootZ at the ramp
-//   foot out to z0 at the plaza; the plaza's north edge is straight to eastArm.taperX, then
-//   slants south-east down to northFootZ at the east ramp's foot. South edges are straight.
+// Thapar Skywalk + plaza (landmarks/Skywalk.jsx). Outline since 2026-12-31 = the real Main Block
+// as seen from the top on Google Maps (Vibhu's screenshot), turned 7.3° so its south side runs
+// along our walkway (in real life it runs along the road the same way), then scaled 1.3×
+// (SKYWALK_SCALE) about the west tip / south edge, so it grew north + east (Vibhu's arrows).
+// A near-rectangular plaza; a west arm from its south-west part tapering to a narrow tip in the
+// west (straight south edge, slanted north edge); a north-east arm from its east face tapering to
+// a tip in the east (north edge slants down from the plaza's north-east corner, south edge rises
+// a little). Each arm, from its tip: a short ramp up, a flat landing, a long ramp up to the plaza
+// (Vibhu marked the ramps in orange); both ramps of an arm share one slope, so the landing sits at
+// h × short / (short + long). Red-sandstone paving; solid clad walls from the ground, rising 1 m
+// above the paving as parapets. Base numbers below are metres at 1.0×, measured off the
+// screenshot (1.0× = the old 115 m tip to tip), relative to SKYWALK_AT.
+//   h = plaza deck height: 1.5 storeys of 3.6 m (Vibhu, 2026-12-31: the plaza is a deck on pillars
+//   with an open seating area under it; was 3 m) · landingL = pale stone landing past
+//   each tip · westArm / plaza / eastArm = outer footprints (walls included) · ramps = [short ramp
+//   ends, long ramp starts] along X (each arm's short ramp is at its tip).
+// (Was: west ramp + flat arm, 41 × 35 m plaza, north-east arm + east ramp, 2026-12-29; one straight
+// ramp-plateau-ramp, 2026-12-28.)
+const SKYWALK_SCALE = 1.3
+const SKYWALK_AT = { x: 18, z: -18.95 } // west tip / south edge: stays put, the rest scales away from it
+const swX = (dx) => SKYWALK_AT.x + dx * SKYWALK_SCALE
+const swZ = (dz) => SKYWALK_AT.z + dz * SKYWALK_SCALE
 export const SKYWALK = {
-  h: 3,
-  rampL: 14,
-  landingL: 2.5,
-  westArm: { x0: 18, x1: 47, z0: -31.45, northFootZ: -28.7, z1: -18.95 },
-  plaza: { x0: 47, x1: 88, z0: -54, z1: -18.95 },
-  eastArm: { x0: 88, x1: 119, z0: -54, taperX: 79, northFootZ: -50.2, z1: -43.2 },
+  h: 5.4,
+  scale: SKYWALK_SCALE,
+  landingL: 2.5 * SKYWALK_SCALE,
+  westArm: { x0: swX(0), x1: swX(37.2), northTipZ: swZ(-3.0), z0: swZ(-9.5), z1: swZ(0), ramps: [swX(11.8), swX(20.0)] },
+  plaza: { x0: swX(37.2), x1: swX(77.5), z0: swZ(-40.8), z1: swZ(0) },
+  eastArm: {
+    x0: swX(77.5),
+    x1: swX(115),
+    z0: swZ(-40.8), // north edge at the plaza (= the plaza's north face)
+    northTipZ: swZ(-31.5),
+    z1: swZ(-26.6), // south edge at the plaza
+    southTipZ: swZ(-27.6),
+    ramps: [swX(92.8), swX(99.9)], // long ramp ends, short ramp starts
+  },
 }
 // Nava Nalanda Central Library (landmarks/NavaNalandaLibrary.jsx), rough massing 2026-12-29 until
 // Vibhu's photos: pentagon footprint [x, z] (counter-clockwise) in the plaza's south-east corner,
-// from his drawing; its south and east walls are flush with the plaza's outer faces.
+// from his drawing; its south and east walls are flush with the plaza's outer faces. Same footprint
+// since the Skywalk grew (Vibhu: keep the building as it is): offsets from the plaza's south-east
+// corner. Four storeys of 3.6 m (Vibhu, 2026-12-31; roof was 12 m).
+const LIB_OFFSETS = [
+  [-26, 0],
+  [-26, -5.75],
+  [-6, -12.25],
+  [0, -9.75],
+  [0, 0],
+]
 export const LIBRARY = {
-  footprint: [
-    [62, -18.95],
-    [62, -24.7],
-    [82, -31.2],
-    [88, -28.7],
-    [88, -18.95],
-  ],
-  roofY: 12,
+  footprint: LIB_OFFSETS.map(([dx, dz]) => [SKYWALK.plaza.x1 + dx, SKYWALK.plaza.z1 + dz]),
+  storeys: 4,
+  storeyH: 3.6,
+  roofY: 4 * 3.6,
 }
 
 // Dark asphalt roads (rectangles; intersections simply overlap)

@@ -33,7 +33,6 @@ import {
   SETTLE_MS,
   MIRROR_CAPTIONS,
   MIRROR_FALLBACK_TEXT,
-  POLAROID_STAMP,
 } from './mirrorConfig'
 
 // Frameless LED mirror (2026-12-30, Vibhu's brief + a backlit LED bathroom mirror photo): a frosted
@@ -167,7 +166,7 @@ function makeVignette() {
 // Caption strip: dark gradient scrim + "etched" text, redrawn as it types in
 function makeCaption() {
   const kit = canvasTexture(SELFIE_W, Math.round(SELFIE_W * CAPTION_BAND * (GH / GW)))
-  kit.draw = (text) => {
+  kit.draw = (text, fitText = text) => {
     const { canvas, ctx, texture } = kit
     const { width: w, height: h } = canvas
     ctx.clearRect(0, 0, w, h)
@@ -178,7 +177,7 @@ function makeCaption() {
     ctx.fillRect(0, 0, w, h)
     let px = 66
     ctx.font = `700 ${px}px ${FONT}`
-    while (px > 30 && ctx.measureText(text).width > w * 0.9) {
+    while (px > 30 && ctx.measureText(fitText).width > w * 0.9) {
       px -= 2
       ctx.font = `700 ${px}px ${FONT}`
     }
@@ -271,7 +270,7 @@ function playShutter(ctx) {
   }
 }
 
-// Polaroid PNG (white border, the selfie, caption + stamp), downloaded locally — never uploaded
+// Polaroid PNG (white border, the selfie, caption), downloaded locally — never uploaded
 function savePolaroid(photo, caption) {
   const B = 48
   const BOTTOM = 210
@@ -289,11 +288,13 @@ function savePolaroid(photo, caption) {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillStyle = '#2a2a2e'
-  ctx.font = `700 58px ${FONT}`
+  let px = 58
+  ctx.font = `700 ${px}px ${FONT}`
+  while (px > 28 && ctx.measureText(caption ?? '').width > SELFIE_W) {
+    px -= 2
+    ctx.font = `700 ${px}px ${FONT}`
+  }
   ctx.fillText(caption ?? '', W / 2, B + SELFIE_H + BOTTOM * 0.42)
-  ctx.fillStyle = '#9a978f'
-  ctx.font = "600 17px 'JetBrains Mono', ui-monospace, monospace"
-  ctx.fillText(POLAROID_STAMP, W / 2, H - 38)
   canvas.toBlob((blob) => {
     if (!blob) return
     const url = URL.createObjectURL(blob)
@@ -695,7 +696,7 @@ export default function WallMirror() {
       const n = Math.max(0, Math.min(photo.caption.length, Math.floor((t - CAPTION_DELAY_MS) / TYPE_MS)))
       if (n !== typed.current) {
         typed.current = n
-        captionKit.draw(photo.caption.slice(0, n))
+        captionKit.draw(photo.caption.slice(0, n), photo.caption)
       }
       if (captionRef.current) captionRef.current.visible = n > 0
     } else {

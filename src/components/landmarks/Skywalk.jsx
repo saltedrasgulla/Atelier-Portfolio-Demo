@@ -1,73 +1,84 @@
-/* Thapar "Skywalk" + raised plaza (campus map, North-East). Rebuilt 2026-12-29 from Vibhu's
-   drawing on the map + photos of the CSED / Nava Nalanda plaza (was one straight ramp-plateau-ramp
-   from his photo, 2026-12-28):
-   - West ramp up from beside the main road, a flat arm east into the big plaza, a north-east arm
-     running east past the old world edge and the same ramp back down at its end. Both arms taper
-     on their north side like the real one (the west arm widens toward the plaza; the plaza's north
-     edge bends and narrows the north-east arm toward the east ramp), so walls are runs between
-     any two points, not just along X.
+/* Thapar "Skywalk" + raised plaza (campus map, North-East). Outline since 2026-12-31 = the real Main
+   Block from the top on Google Maps (Vibhu's screenshot, turned square to the campus grid), scaled
+   1.3× (SKYWALK in campusLayout.js has the numbers + the history):
+   - A near-rectangular plaza DECK 1.5 storeys up (5.4 m, Vibhu 2026-12-31) on a grid of pillars,
+     open underneath: grey paving, café tables + chairs and potted plants (like his screenshots of
+     the real one). The deck fades see-through while it hides the cart (drive in from the Upper
+     East Road or the walkway). Its walls are parapets along the deck edge.
+   - A west arm tapering to a narrow tip in the west, a north-east
+     arm tapering to a tip in the east. Each arm, from its tip: a short ramp up, a flat landing, a
+     long ramp up to the plaza (Vibhu marked the ramps); both ramps share one slope (~4.5°), so
+     the landing is part-way up. Everything else is flat. Walls are runs between any two points,
+     so the slanted edges are just runs.
    - Paving: long sandstone planks (running bond, colour varies per plank).
-   - Solid walls from the ground clad in sandstone panels, rising 1 m above the paving as parapets
-     with a flat stone coping; the south parapet dips once at the top of the west ramp.
-   - Two long triangular skylights cut into the paving (like the photos), with low clad rims.
-   - Pale marbled stone landing at each ramp foot.
+   - Arms: solid walls from the ground clad in sandstone panels, rising 1 m above the paving as parapets
+     with a flat stone coping; the south parapet dips once at the top of the west arm's long ramp.
+   - Two long triangular skylights cut into the plaza paving along its north wall (like the photos),
+     with low clad rims.
+   - Pale marbled stone landing at each tip.
    - The Nava Nalanda library stands in the plaza's south-east corner (NavaNalandaLibrary.jsx); the
      plaza walls stop where its walls take over.
    Textures are drawn on canvases (seeded, so the same every visit) and mapped in world metres.
-   Drivable end to end: ramps ~12°, open at both feet. Fixed colliders: ramps (convex hulls),
-   plaza slabs, walls, skylight rims. Layout: src/data/campusLayout.js (SKYWALK, LIBRARY). */
+   Drivable end to end, open at both tips. Fixed colliders: ramps + landings (convex hulls), the
+   deck slab, walls + parapets, skylight rims, pillars, tables, plant pots. Layout:
+   src/data/campusLayout.js (SKYWALK, LIBRARY). */
 
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { RigidBody, ConvexHullCollider } from '@react-three/rapier'
-import { LIBRARY, SKYWALK, Y } from '../../data/campusLayout'
+import { useFrame } from '@react-three/fiber'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { RigidBody, ConvexHullCollider, CuboidCollider, CylinderCollider } from '@react-three/rapier'
+import { LIBRARY, ROADS, SKYWALK, Y } from '../../data/campusLayout'
+import { useWorldStore, cartTelemetry } from '../../store/useWorldStore'
 
-const { h: H, rampL, landingL, westArm: WA, plaza: PZ, eastArm: EA } = SKYWALK
+const { h: H, landingL, westArm: WA, plaza: PZ, eastArm: EA } = SKYWALK
 const G = Y.ground
 const WALL_T = 0.32
 const PARAPET = 1.0 // parapet height above the paving
 const TOP = H + PARAPET
 const COPE = { t: 0.07, w: 0.44 } // coping slab thickness / width (overhangs the wall)
-const XWF = WA.x0 // west ramp foot
-const XWT = WA.x0 + rampL // west ramp top
-const XET = EA.x1 // east ramp top
-const XEF = EA.x1 + rampL // east ramp foot
+const DECK_T = 0.6 // plaza deck slab thickness
+const UNDER = H - DECK_T // deck soffit height (open seating area below)
+// Stations along X. West arm, from its tip: short ramp XW0 → XW1, landing XW1 → XW2, long ramp
+// XW2 → X_PW (the plaza seam). North-east arm: long ramp X_PE → XE2, landing XE2 → XE1, short
+// ramp XE1 → XE0 (its tip).
+const X_PW = PZ.x0 + WALL_T // west arm → plaza seam
+const X_PE = PZ.x1 - WALL_T // plaza → north-east arm seam
+const XW0 = WA.x0
+const [XW1, XW2] = WA.ramps
+const XE0 = EA.x1
+const [XE2, XE1] = EA.ramps
+// Landing heights: an arm's two ramps share one slope
+const HW = (H * (XW1 - XW0)) / (XW1 - XW0 + (X_PW - XW2))
+const HE = (H * (XE0 - XE1)) / (XE0 - XE1 + (XE2 - X_PE))
 // Where the library takes over from the plaza walls: its corner on the south face / the east face
 const LIB_X0 = Math.min(...LIBRARY.footprint.filter(([, z]) => z === PZ.z1).map(([x]) => x))
 const LIB_Z0 = Math.min(...LIBRARY.footprint.filter(([x]) => x === PZ.x1).map(([, z]) => z))
-// Tapered north edges (outer face z at x) and the matching inner faces (WALL_T in, measured
-// square to the slanted wall)
-const WK = (WA.z0 - WA.northFootZ) / (WA.x1 - XWF) // west arm north edge slope dz/dx
-const EK = (EA.northFootZ - PZ.z0) / (XEF - EA.taperX) // plaza / north-east arm north edge slope
-const westNorth = (x) => WA.northFootZ + (x - XWF) * WK
-const eastNorth = (x) => (x <= EA.taperX ? PZ.z0 : PZ.z0 + (x - EA.taperX) * EK)
-const westNorthIn = (x) => westNorth(x) + WALL_T * Math.hypot(1, WK)
-const eastNorthIn = (x) => (x <= EA.taperX ? PZ.z0 + WALL_T : eastNorth(x) + WALL_T * Math.hypot(1, EK))
-const SOUTH_IN = WA.z1 - WALL_T // west arm + plaza south wall, inner face
-const EAST_SOUTH_IN = EA.z1 - WALL_T // north-east arm south wall, inner face
-// South parapet dip at the top of the west ramp (like the photo)
-const NOTCH = { x0: XWT + 0.6, x1: XWT + 3.8, drop: 0.45, slope: 0.45 }
+// Slanted edges (outer face z at x) and the matching inner faces (WALL_T in, measured square to
+// the slanted wall)
+const line = (xa, za, xb, zb) => (x) => za + ((x - xa) / (xb - xa)) * (zb - za)
+const westNorth = line(XW0, WA.northTipZ, PZ.x0, WA.z0) // west arm, north edge
+const eastNorth = line(PZ.x1, EA.z0, XE0, EA.northTipZ) // north-east arm, north edge
+const eastSouth = line(PZ.x1, EA.z1, XE0, EA.southTipZ) // north-east arm, south edge
+const slant = (f) => Math.hypot(1, f(1) - f(0))
+const westNorthIn = (x) => westNorth(x) + WALL_T * slant(westNorth)
+const eastNorthIn = (x) => eastNorth(x) + WALL_T * slant(eastNorth)
+const eastSouthIn = (x) => eastSouth(x) - WALL_T * slant(eastSouth)
+const SOUTH_IN = PZ.z1 - WALL_T // west arm + plaza south wall, inner face
+const SOUTH_IN_F = () => SOUTH_IN
+const PLAZA_NORTH_IN = PZ.z0 + WALL_T
+// South parapet dip at the top of the west arm's long ramp (like the photo)
+const NOTCH = { x0: X_PW + 0.6, x1: X_PW + 3.8, drop: 0.45, slope: 0.45 }
 const TILE = 8 // metres covered by one texture
-// Triangular skylights [x, z] (long and thin, like the photos), each with a low clad rim: base
-// 0.6 m off a tapered north wall (follows its slant), apex `depth` m south of the base line
-const skylight = (x0, x1, northIn, apexX, depth) => [
-  [x0, northIn(x0) + 0.6],
-  [x1, northIn(x1) + 0.6],
-  [apexX, northIn(apexX) + 0.6 + depth],
+// Triangular skylights [x, z] (long and thin, like the photos) in the plaza along its north wall,
+// each with a low clad rim: base 0.6 m off the wall, apex `depth` m south of the base line
+const skylight = (x0, x1, apexX, depth) => [
+  [x0, PLAZA_NORTH_IN + 0.6],
+  [x1, PLAZA_NORTH_IN + 0.6],
+  [apexX, PLAZA_NORTH_IN + 0.6 + depth],
 ]
-const SKYLIGHTS = [
-  skylight(34.5, 45, westNorthIn, 39.5, 2.8), // west arm
-  skylight(95, 107, eastNorthIn, 100, 2.4), // north-east arm (narrower: shallower)
-]
+const SKYLIGHTS = [skylight(PZ.x0 + 6, PZ.x0 + 20, PZ.x0 + 12.5, 3.6), skylight(PZ.x0 + 30, PZ.x0 + 44, PZ.x0 + 36.5, 3.2)]
 const RIM = { h: 0.5, t: 0.22 }
-// Campus map only (MapCapture): the ramps' paving tinted a little warmer so they read apart from
-// the flat plaza (Vibhu, 2026-12-29)
-const RAMP_MAP = { mapTint: '#ffd8a6' }
-
-// ---------------------------------------------------------------------------
-// Textures (canvas, seeded)
-// ---------------------------------------------------------------------------
-
 function seeded(seed) {
   let a = seed >>> 0
   return () => {
@@ -77,6 +88,14 @@ function seeded(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
 }
+
+// Campus map only (MapCapture): the ramps' paving tinted a little warmer so they read apart from
+// the flat plaza (Vibhu, 2026-12-29)
+const RAMP_MAP = { mapTint: '#ffd8a6' }
+
+// ---------------------------------------------------------------------------
+// Textures (canvas, seeded)
+// ---------------------------------------------------------------------------
 
 const S = 1024 // canvas px
 const PX = S / TILE // px per metre
@@ -215,6 +234,24 @@ function makeLanding() {
   return toTexture(c)
 }
 
+// Floor under the deck: grey concrete pavers (~0.6 m), a little darker (it's in the shade)
+function makeUndercroft() {
+  const rand = seeded(88)
+  const [c, g] = canvas2d()
+  g.fillStyle = 'hsl(30, 4%, 34%)'
+  g.fillRect(0, 0, S, S)
+  const n = 13
+  const q = S / n
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      g.fillStyle = `hsl(${24 + rand() * 12}, ${4 + rand() * 4}%, ${50 + rand() * 7}%)`
+      g.fillRect(i * q + 1.5, j * q + 1.5, q - 3, q - 3)
+    }
+  }
+  grain(g, rand, 6000, 0.06)
+  return toTexture(c)
+}
+
 // ---------------------------------------------------------------------------
 // Geometry helpers (all in world coordinates)
 // ---------------------------------------------------------------------------
@@ -272,9 +309,10 @@ function wallGeometry(run) {
   const { len, m } = runBasis(run)
   const s = alongRun(run, len)
   const p = run.profile
+  const bottom = run.bottom ?? G // parapets along the deck edge start at the soffit
   const shape = new THREE.Shape()
-  shape.moveTo(s(p[0][0]), G)
-  shape.lineTo(s(p[p.length - 1][0]), G)
+  shape.moveTo(s(p[0][0]), bottom)
+  shape.lineTo(s(p[p.length - 1][0]), bottom)
   for (const [x, y] of [...p].reverse()) shape.lineTo(s(x), y)
   shape.closePath()
   const geo = new THREE.ExtrudeGeometry(shape, { depth: WALL_T, bevelEnabled: false })
@@ -313,58 +351,120 @@ function wallHull(run) {
   }
   for (const inner of [false, true]) {
     for (const [x, y] of prof) at(x, y, inner)
-    at(prof[0][0], G, inner)
-    at(prof[prof.length - 1][0], G, inner)
+    at(prof[0][0], run.bottom ?? G, inner)
+    at(prof[prof.length - 1][0], run.bottom ?? G, inner)
   }
   return hull(pts)
 }
 
-// Profiles: up the west ramp then flat · flat then down the east ramp
+// Parapet profiles (top of the wall along X): up the west arm's two ramps then flat (+ the dip) ·
+// flat then down the north-east arm's two ramps
 const upWest = (x1, notch = false) => [
-  [XWF, G + PARAPET],
-  [XWT, TOP],
+  [XW0, G + PARAPET],
+  [XW1, HW + PARAPET],
+  [XW2, HW + PARAPET],
+  [X_PW, TOP],
   ...(notch ? [[NOTCH.x0, TOP], [NOTCH.x0 + NOTCH.slope, TOP - NOTCH.drop], [NOTCH.x1 - NOTCH.slope, TOP - NOTCH.drop], [NOTCH.x1, TOP]] : []),
-  [x1, TOP],
+  ...(x1 > X_PW ? [[x1, TOP]] : []),
 ]
 const downEast = (x0) => [
   [x0, TOP],
-  [XET, TOP],
-  [XEF, G + PARAPET],
+  [XE2, HE + PARAPET],
+  [XE1, HE + PARAPET],
+  [XE0, G + PARAPET],
 ]
 
 // Wall runs. Corners: the north wall owns the plaza's north-west corner; the arm walls run on
-// past the plaza faces into the inside corners so no gap opens there.
+// past the plaza faces into the inside corners so no gap opens there. `deck` runs are parapets on
+// the deck edge (from the soffit up; they fade with the deck).
+const NOTCH_PROFILE = [[NOTCH.x0, TOP], [NOTCH.x0 + NOTCH.slope, TOP - NOTCH.drop], [NOTCH.x1 - NOTCH.slope, TOP - NOTCH.drop], [NOTCH.x1, TOP]]
 const RUNS = [
-  // West arm, north side (tapered)
-  { a: [XWF, westNorth(XWF)], b: [PZ.x0 + WALL_T, westNorth(PZ.x0 + WALL_T)], inside: 1, profile: upWest(PZ.x0 + WALL_T) },
-  // West arm + plaza, south side, to the library
-  { a: [XWF, WA.z1], b: [LIB_X0, WA.z1], inside: -1, profile: upWest(LIB_X0, true), colliderProfile: upWest(LIB_X0) },
-  // Plaza north side: straight to the bend, then slanting down the north-east arm and the east ramp
-  { a: [PZ.x0, PZ.z0], b: [EA.taperX, PZ.z0], inside: 1, profile: [[PZ.x0, TOP], [EA.taperX, TOP]] },
-  { a: [EA.taperX, PZ.z0], b: [XEF, EA.northFootZ], inside: 1, profile: downEast(EA.taperX), lift: 0.0015 },
-  // North-east arm, south side
-  { a: [PZ.x1 - WALL_T, EA.z1], b: [XEF, EA.z1], inside: -1, profile: downEast(PZ.x1 - WALL_T) },
+  // West arm, north side (slanted) + south side, solid from the ground
+  { a: [XW0, westNorth(XW0)], b: [X_PW, westNorth(X_PW)], inside: 1, profile: upWest(X_PW) },
+  { a: [XW0, PZ.z1], b: [X_PW, PZ.z1], inside: -1, profile: upWest(X_PW) },
+  // Plaza south parapet, to the library (dips once just past the top of the west ramp)
+  { a: [X_PW, PZ.z1], b: [LIB_X0, PZ.z1], inside: -1, deck: true, bottom: UNDER, profile: [[X_PW, TOP], ...NOTCH_PROFILE, [LIB_X0, TOP]], colliderProfile: [[X_PW, TOP], [LIB_X0, TOP]] },
+  // Plaza north parapet
+  { a: [PZ.x0, PZ.z0], b: [PZ.x1, PZ.z0], inside: 1, deck: true, bottom: UNDER, profile: [[PZ.x0, TOP], [PZ.x1, TOP]] },
+  // North-east arm, north side slanting down to its tip + south side, solid from the ground
+  { a: [X_PE, eastNorth(X_PE)], b: [XE0, EA.northTipZ], inside: 1, profile: downEast(X_PE), lift: 0.0015 },
+  { a: [X_PE, eastSouth(X_PE)], b: [XE0, EA.southTipZ], inside: -1, profile: downEast(X_PE) },
 ]
-// Walls along Z (flat top): [x0, x1, z0, z1]
+// Walls along Z (flat top): { x0, x1, z0, z1, y0, y1, deck }: the plaza's west / east parapets, and
+// the two arms' end walls under the deck (closing the ramp bodies)
 const Z_WALLS = [
-  [PZ.x0, PZ.x0 + WALL_T, PZ.z0 + WALL_T, WA.z0], // plaza west face, north of the arm
-  [PZ.x1 - WALL_T, PZ.x1, EA.z1, LIB_Z0], // plaza east face, south of the arm (to the library)
+  { x0: PZ.x0, x1: X_PW, z0: PZ.z0 + WALL_T, z1: WA.z0, y0: UNDER, y1: TOP, deck: true }, // plaza west face, north of the west arm
+  { x0: X_PE, x1: PZ.x1, z0: EA.z1, z1: LIB_Z0, y0: UNDER, y1: TOP, deck: true }, // plaza east face, south of the NE arm (to the library)
+  { x0: X_PW, x1: X_PW + WALL_T, z0: westNorth(X_PW), z1: PZ.z1, y0: G, y1: UNDER }, // west arm's end, under the deck
+  { x0: X_PE - WALL_T, x1: X_PE, z0: eastNorth(X_PE), z1: eastSouth(X_PE), y0: G, y1: UNDER }, // NE arm's end, under the deck
 ]
 
-// Paving inside the walls, flat pieces as [x, z] quads (never overlapping); ramps start at the
-// paving layer so they never fight the ground
-const X_PW = PZ.x0 + WALL_T // west arm → plaza seam
-const X_PE = PZ.x1 - WALL_T // plaza → north-east arm seam
+// Flat paving inside the walls: { y, bottom, quad [x, z], deck } (never overlapping): the two
+// landings (solid arm bodies below) + the plaza deck (a slab DECK_T thick)
 const FLATS = [
-  [[XWT, westNorthIn(XWT)], [X_PW, westNorthIn(X_PW)], [X_PW, SOUTH_IN], [XWT, SOUTH_IN]], // west arm
-  [[X_PW, PZ.z0 + WALL_T], [EA.taperX, PZ.z0 + WALL_T], [EA.taperX, SOUTH_IN], [X_PW, SOUTH_IN]], // plaza, west of the bend
-  [[EA.taperX, PZ.z0 + WALL_T], [X_PE, eastNorthIn(X_PE)], [X_PE, SOUTH_IN], [EA.taperX, SOUTH_IN]], // plaza, east of the bend
-  [[X_PE, eastNorthIn(X_PE)], [XET, eastNorthIn(XET)], [XET, EAST_SOUTH_IN], [X_PE, EAST_SOUTH_IN]], // north-east arm
+  { y: HW, bottom: G, quad: [[XW1, westNorthIn(XW1)], [XW2, westNorthIn(XW2)], [XW2, SOUTH_IN], [XW1, SOUTH_IN]] }, // west landing
+  { y: H, bottom: UNDER, deck: true, quad: [[X_PW, PLAZA_NORTH_IN], [X_PE, PLAZA_NORTH_IN], [X_PE, SOUTH_IN], [X_PW, SOUTH_IN]] }, // plaza deck
+  { y: HE, bottom: G, quad: [[XE2, eastNorthIn(XE2)], [XE1, eastNorthIn(XE1)], [XE1, eastSouthIn(XE1)], [XE2, eastSouthIn(XE2)]] }, // NE landing
 ]
-// Ramps: [foot x, top x, north inner z at foot, at top, south inner z]
+
+// The deck's outline [x, z]: the plaza inside its parapets, minus the library's corner
+const LF = LIBRARY.footprint // [[LIB_X0, z1], [LIB_X0, ·], [·, ·], [x1, LIB_Z0], [x1, z1]]
+const DECK_POLY = [[X_PW, PLAZA_NORTH_IN], [X_PE, PLAZA_NORTH_IN], [X_PE, LIB_Z0], LF[2], LF[1], [LIB_X0, SOUTH_IN], [X_PW, SOUTH_IN]]
+// …and the paved floor under it, out to the plaza's outer faces
+const UNDER_POLY = [[PZ.x0, PZ.z0], [PZ.x1, PZ.z0], [PZ.x1, LIB_Z0], LF[2], LF[1], LF[0], [PZ.x0, PZ.z1]]
+
+// ---- Under the deck: pillars on a grid (~8 m), one café table + 4 chairs in the middle of each
+// bay (lanes stay open either side), a potted plant beside each pillar
+const PILLAR = { w: 0.55, edge: 1.6, maxSpan: 9 } // square pillar, first row this far in from the deck edge
+const TABLE = { r: 0.5, top: 0.74, chairR: 0.85, clusterR: 1.1, jitter: 0.4 } // top radius / height, chair ring, collider
+const POT = { r: 0.32, h: 0.55, leaf: 0.55, off: 0.75 }
+// Inside the library footprint grown by d? (signed distance to each edge, outward normal (dz, -dx))
+const nearLibrary = (x, z, d) =>
+  LF.every(([ax, az], i) => {
+    const [bx, bz] = LF[(i + 1) % LF.length]
+    return ((x - ax) * (bz - az) - (z - az) * (bx - ax)) / Math.hypot(bx - ax, bz - az) <= d
+  })
+const gridLine = (a, b) => {
+  const n = Math.ceil((b - a) / PILLAR.maxSpan)
+  return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n)
+}
+// The Upper East Road runs straight in under the deck: the pillar rows either side of it stay 1 m
+// clear of its edges, and its bay gets no tables
+const ROAD_MID = (ROADS.upperEast.z0 + ROADS.upperEast.z1) / 2
+const AISLE_HALF = (ROADS.upperEast.z1 - ROADS.upperEast.z0) / 2 + 1
+const PX_LINE = gridLine(X_PW + PILLAR.edge, X_PE - PILLAR.edge)
+const PZ_LINE = [...gridLine(PLAZA_NORTH_IN + PILLAR.edge, ROAD_MID - AISLE_HALF), ...gridLine(ROAD_MID + AISLE_HALF, SOUTH_IN - PILLAR.edge)]
+const PILLARS = PX_LINE.flatMap((x) => PZ_LINE.map((z) => [x, z])).filter(([x, z]) => !nearLibrary(x, z, 1.0))
+const TABLES = (() => {
+  const rand = seeded(55)
+  const out = []
+  for (let i = 0; i < PX_LINE.length - 1; i++) {
+    for (let j = 0; j < PZ_LINE.length - 1; j++) {
+      if (PZ_LINE[j] < ROAD_MID && PZ_LINE[j + 1] > ROAD_MID) continue // the road's bay
+      const x = (PX_LINE[i] + PX_LINE[i + 1]) / 2 + (rand() - 0.5) * 2 * TABLE.jitter
+      const z = (PZ_LINE[j] + PZ_LINE[j + 1]) / 2 + (rand() - 0.5) * 2 * TABLE.jitter
+      const yaw = rand() * Math.PI
+      if (nearLibrary(x, z, 2.5)) continue
+      out.push([x, z, yaw])
+    }
+  }
+  return out
+})()
+const POTS = (() => {
+  const rand = seeded(7)
+  return PILLARS.map(([x, z]) => {
+    const a = Math.floor(rand() * 4) * (Math.PI / 2) + Math.PI / 4 // a diagonal side of the pillar
+    return [x + Math.cos(a) * POT.off, z + Math.sin(a) * POT.off, rand()]
+  })
+})()
+
+// Ramps: low end x + height, high end x + height, north / south inner faces (functions of x).
+// Ramps that start on the ground start at the paving layer (visual) so they never fight it.
 const RAMPS = [
-  [XWF, XWT, westNorthIn(XWF), westNorthIn(XWT), SOUTH_IN],
-  [XEF, XET, eastNorthIn(XEF), eastNorthIn(XET), EAST_SOUTH_IN],
+  { xl: XW0, yl: G, xh: XW1, yh: HW, n: westNorthIn, s: SOUTH_IN_F }, // west, short (at the tip)
+  { xl: XW2, yl: HW, xh: X_PW, yh: H, n: westNorthIn, s: SOUTH_IN_F }, // west, long (to the plaza)
+  { xl: XE2, yl: HE, xh: X_PE, yh: H, n: eastNorthIn, s: eastSouthIn }, // north-east, long (from the plaza)
+  { xl: XE0, yl: G, xh: XE1, yh: HE, n: eastNorthIn, s: eastSouthIn }, // north-east, short (at the tip)
 ]
 
 // Triangle helpers (skylights): incentre + inradius, inset copy
@@ -403,54 +503,196 @@ function openingGeometry(tri) {
   return geo
 }
 
+// Horizontal outline [x, z] → flat geometry at y, facing up (or down: the deck's soffit)
+function flatGeometry(poly, y, down = false) {
+  const geo = new THREE.ShapeGeometry(down ? new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, z))) : shapeXZ(poly))
+  geo.rotateX(down ? Math.PI / 2 : -Math.PI / 2)
+  geo.translate(0, y, 0)
+  return worldUV(geo)
+}
+
+// Copies of one part at [x, y, z, yaw] places, merged into one geometry (optional per-copy colour)
+function placed(part, places, colours) {
+  const m = new THREE.Matrix4()
+  const geos = places.map(([x, y, z, yaw = 0], i) => {
+    const g = part.clone().applyMatrix4(m.makeRotationY(yaw).setPosition(x, y, z))
+    if (colours) {
+      const c = colours[i]
+      g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [c.r, c.g, c.b]).flat(), 3))
+    }
+    return g
+  })
+  part.dispose()
+  const merged = mergeGeometries(geos)
+  geos.forEach((g) => g.dispose())
+  return merged
+}
+
+// Café furniture under the deck: round table (top, post, foot) + 4 chairs (seat, back, post)
+function furnitureGeometry() {
+  const chairs = TABLES.flatMap(([x, z, yaw]) =>
+    [0, 1, 2, 3].map((k) => {
+      const a = yaw + (k * Math.PI) / 2
+      return [x + Math.sin(a) * TABLE.chairR, z + Math.cos(a) * TABLE.chairR, a]
+    })
+  )
+  // Chair parts in chair space: +z points away from the table
+  const seat = new THREE.BoxGeometry(0.44, 0.05, 0.42)
+  const back = new THREE.BoxGeometry(0.44, 0.42, 0.04).translate(0, 0.24, 0.2)
+  const chairWood = mergeGeometries([seat, back])
+  seat.dispose()
+  back.dispose()
+  const post = new THREE.CylinderGeometry(0.025, 0.025, 0.45, 6)
+  const foot = new THREE.CylinderGeometry(0.2, 0.22, 0.03, 12)
+  return {
+    tableTops: placed(new THREE.CylinderGeometry(TABLE.r, TABLE.r, 0.04, 20), TABLES.map(([x, z]) => [x, G + TABLE.top, z])),
+    tableFrames: mergeGeometries([
+      placed(new THREE.CylinderGeometry(0.04, 0.04, TABLE.top, 8), TABLES.map(([x, z]) => [x, G + TABLE.top / 2, z])),
+      placed(foot.clone(), TABLES.map(([x, z]) => [x, G + 0.015, z])),
+      placed(post, chairs.map(([x, z]) => [x, G + 0.225, z])),
+      placed(foot, chairs.map(([x, z]) => [x, G + 0.015, z])),
+    ]),
+    chairs: placed(chairWood, chairs.map(([x, z, a]) => [x, G + 0.47, z, a])),
+  }
+}
+
+// Potted plants beside the pillars: tapered pot + a low-poly leafy ball (greens vary)
+function plantGeometry() {
+  const rand = seeded(12)
+  const leaves = POTS.map(([x, z, r]) => [x, G + POT.h + POT.leaf * (0.55 + r * 0.25), z, r * 6])
+  const colours = POTS.map(() => new THREE.Color().setHSL(0.27 + rand() * 0.07, 0.35 + rand() * 0.15, 0.27 + rand() * 0.08))
+  return {
+    pots: placed(new THREE.CylinderGeometry(POT.r, POT.r * 0.75, POT.h, 12), POTS.map(([x, z]) => [x, G + POT.h / 2, z])),
+    leaves: placed(new THREE.IcosahedronGeometry(POT.leaf, 0), leaves, colours),
+  }
+}
+
+// See-through deck: while the slab stands between the follow camera and the cart (the cart under
+// the deck, or on the ground just north / west of it) the deck fades. Only the slab counts (up to
+// the paving): with the parapets in, the cart on the deck beside one would fade it too.
+const DECK_FADE = { opacity: 0.2, lift: 1.0, rate: 6 }
+const DECK_BOX = { lo: { x: PZ.x0, y: UNDER, z: PZ.z0 }, hi: { x: PZ.x1, y: H, z: PZ.z1 } }
+const AXES = ['x', 'y', 'z']
+function deckHides(a, b) {
+  let t0 = 0
+  let t1 = 1
+  for (const k of AXES) {
+    const d = b[k] - a[k]
+    const lo = DECK_BOX.lo[k]
+    const hi = DECK_BOX.hi[k]
+    if (Math.abs(d) < 1e-9) {
+      if (a[k] < lo || a[k] > hi) return false
+    } else {
+      const ta = (lo - a[k]) / d
+      const tb = (hi - a[k]) / d
+      t0 = Math.max(t0, Math.min(ta, tb))
+      t1 = Math.min(t1, Math.max(ta, tb))
+      if (t0 > t1) return false
+    }
+  }
+  return true
+}
+const cartPoint = new THREE.Vector3()
+const MAP_SOLID = { mapSolid: true } // the campus map capture draws the deck fully opaque
+
 // ---------------------------------------------------------------------------
 
 const hull = (pts) => new Float32Array(pts.flat())
 // Collider shapes (made once: a new array each render would rebuild the collider)
-const RAMP_HULLS = RAMPS.map(([xf, xt, nf, nt, zs]) => hull([[xf, G, nf], [xf, G, zs], [xt, H, nt], [xt, H, zs], [xt, G, nt], [xt, G, zs]]))
-const FLAT_HULLS = FLATS.map((q) => hull(q.flatMap(([x, z]) => [[x, G, z], [x, H, z]])))
+const RAMP_HULLS = RAMPS.map(({ xl, yl, xh, yh, n, s }) =>
+  hull([xl, xh].flatMap((x) => [n(x), s(x)].flatMap((z) => [[x, G, z], [x, x === xl ? yl : yh, z]])))
+)
+const FLAT_HULLS = FLATS.map(({ y, bottom, quad }) => hull(quad.flatMap(([x, z]) => [[x, bottom, z], [x, y, z]])))
 const WALL_HULLS = RUNS.map(wallHull)
-const Z_WALL_HULLS = Z_WALLS.map(([x0, x1, z0, z1]) => hull([x0, x1].flatMap((x) => [z0, z1].flatMap((z) => [[x, G, z], [x, TOP, z]]))))
+const Z_WALL_HULLS = Z_WALLS.map(({ x0, x1, z0, z1, y0, y1 }) => hull([x0, x1].flatMap((x) => [z0, z1].flatMap((z) => [[x, y0, z], [x, y1, z]]))))
 const RIM_HULLS = SKYLIGHTS.map((tri) => hull(tri.flatMap(([x, z]) => [[x, H, z], [x, H + RIM.h, z]])))
+const PILLAR_ARGS = [PILLAR.w / 2, (UNDER - G) / 2, PILLAR.w / 2]
+const TABLE_ARGS = [0.45, TABLE.clusterR]
+const POT_ARGS = [POT.h / 2 + 0.25, POT.r]
 
 export default function Skywalk() {
-  const tex = useMemo(() => ({ paving: makePaving(), cladding: makeCladding(), landing: makeLanding() }), [])
+  const tex = useMemo(() => ({ paving: makePaving(), cladding: makeCladding(), landing: makeLanding(), undercroft: makeUndercroft() }), [])
   const mats = useMemo(
     () => ({
       paving: new THREE.MeshStandardMaterial({ map: tex.paving, roughness: 0.9 }),
       cladding: new THREE.MeshStandardMaterial({ map: tex.cladding, roughness: 0.92 }),
       coping: new THREE.MeshStandardMaterial({ map: tex.cladding, color: '#f6e4df', roughness: 0.85 }),
       landing: new THREE.MeshStandardMaterial({ map: tex.landing, roughness: 0.55 }),
-      opening: new THREE.MeshStandardMaterial({ color: '#1d1517', roughness: 0.35, metalness: 0.2 }),
+      undercroft: new THREE.MeshStandardMaterial({ map: tex.undercroft, roughness: 0.9 }),
+      pillar: new THREE.MeshStandardMaterial({ map: tex.cladding, color: '#efe4e0', roughness: 0.9 }),
+      tableTop: new THREE.MeshStandardMaterial({ color: '#ece7de', roughness: 0.5 }),
+      metal: new THREE.MeshStandardMaterial({ color: '#3a3c40', roughness: 0.45, metalness: 0.5 }),
+      chair: new THREE.MeshStandardMaterial({ color: '#b07a50', roughness: 0.75 }),
+      pot: new THREE.MeshStandardMaterial({ color: '#9b948d', roughness: 0.85 }),
+      leaves: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, flatShading: true }),
     }),
     [tex]
   )
+  // The deck's own materials: always `transparent` (opacity 1 when not faded), so fading never
+  // swaps shader programs
+  const deckMats = useMemo(() => {
+    const m = (props) => new THREE.MeshStandardMaterial({ ...props, transparent: true })
+    return {
+      paving: m({ map: tex.paving, roughness: 0.9 }),
+      cladding: m({ map: tex.cladding, roughness: 0.92 }),
+      coping: m({ map: tex.cladding, color: '#f6e4df', roughness: 0.85 }),
+      soffit: m({ color: '#d9d2cc', roughness: 0.95 }),
+      opening: m({ color: '#1d1517', roughness: 0.35, metalness: 0.2 }),
+    }
+  }, [tex])
+  const opacity = useRef(1)
+  useFrame((state, dt) => {
+    const outside = useWorldStore.getState().worldMode !== 'IN_ROOM'
+    cartPoint.copy(cartTelemetry.position).y += DECK_FADE.lift
+    const target = outside && deckHides(state.camera.position, cartPoint) ? DECK_FADE.opacity : 1
+    const o = THREE.MathUtils.damp(opacity.current, target, DECK_FADE.rate, dt)
+    const next = Math.abs(o - target) < 0.002 ? target : o
+    if (next === opacity.current) return
+    opacity.current = next
+    for (const mat of Object.values(deckMats)) {
+      mat.opacity = next
+      mat.depthWrite = next > 0.98
+    }
+  })
   const geo = useMemo(() => {
     const over = (COPE.w - WALL_T) / 2
+    const zWall = (w) => box(w.x0, w.x1, w.y0, w.y1, w.z0, w.z1)
+    // Along-Z copings sit 3 mm higher so they never z-fight the runs' copings at the corners
+    const zCoping = (w) => box(w.x0 - over, w.x1 + over, TOP - COPE.t / 2 + 0.003, TOP + COPE.t / 2 + 0.003, w.z0, w.z1)
+    const arm = RUNS.filter((r) => !r.deck)
+    const deck = RUNS.filter((r) => r.deck)
     return {
-      ramps: RAMPS.map(([xf, xt, nf, nt, zs]) => surface([[xf, Y.paving, nf], [xt, H, nt], [xt, H, zs], [xf, Y.paving, zs]])),
-      flats: FLATS.map((q) => surface(q.map(([x, z]) => [x, H, z]))),
+      ramps: RAMPS.map(({ xl, yl, xh, yh, n, s }) => {
+        const y0 = yl === G ? Y.paving : yl
+        return surface([[xl, y0, n(xl)], [xh, yh, n(xh)], [xh, yh, s(xh)], [xl, y0, s(xl)]])
+      }),
+      flats: FLATS.filter((f) => !f.deck).map(({ y, quad }) => surface(quad.map(([x, z]) => [x, y, z]))),
       landings: [
-        surface([[XWF - landingL, Y.paving, westNorth(XWF)], [XWF, Y.paving, westNorth(XWF)], [XWF, Y.paving, WA.z1], [XWF - landingL, Y.paving, WA.z1]]),
-        surface([[XEF, Y.paving, EA.northFootZ], [XEF + landingL, Y.paving, EA.northFootZ], [XEF + landingL, Y.paving, EA.z1], [XEF, Y.paving, EA.z1]]),
+        surface([[XW0 - landingL, Y.paving, WA.northTipZ], [XW0, Y.paving, WA.northTipZ], [XW0, Y.paving, WA.z1], [XW0 - landingL, Y.paving, WA.z1]]),
+        surface([[XE0, Y.paving, EA.northTipZ], [XE0 + landingL, Y.paving, EA.northTipZ], [XE0 + landingL, Y.paving, EA.southTipZ], [XE0, Y.paving, EA.southTipZ]]),
       ],
-      walls: [...RUNS.map(wallGeometry), ...Z_WALLS.map(([x0, x1, z0, z1]) => box(x0, x1, G, TOP, z0, z1))],
-      // Along-Z copings sit 3 mm higher so they never z-fight the runs' copings at the corners
-      copings: [
-        ...RUNS.map((r) => copingGeometry(r, r.lift ?? 0)),
-        ...Z_WALLS.map(([x0, x1, z0, z1]) => box(x0 - over, x1 + over, TOP - COPE.t / 2 + 0.003, TOP + COPE.t / 2 + 0.003, z0, z1)),
-      ],
+      walls: [...arm.map(wallGeometry), ...Z_WALLS.filter((w) => !w.deck).map(zWall)],
+      copings: arm.map((r) => copingGeometry(r, r.lift ?? 0)),
+      deckTop: flatGeometry(DECK_POLY, H),
+      soffit: flatGeometry(DECK_POLY, UNDER, true),
+      deckWalls: [...deck.map(wallGeometry), ...Z_WALLS.filter((w) => w.deck).map(zWall)],
+      deckCopings: [...deck.map((r) => copingGeometry(r, r.lift ?? 0)), ...Z_WALLS.filter((w) => w.deck).map(zCoping)],
       rims: SKYLIGHTS.map(rimGeometry),
       openings: SKYLIGHTS.map(openingGeometry),
+      floor: flatGeometry(UNDER_POLY, Y.paving),
+      pillars: placed(worldUV(new THREE.BoxGeometry(PILLAR.w, UNDER - G, PILLAR.w)), PILLARS.map(([x, z]) => [x, G + (UNDER - G) / 2, z])),
+      ...furnitureGeometry(),
+      ...plantGeometry(),
     }
   }, [])
   useEffect(
     () => () => {
       Object.values(geo).flat().forEach((g) => g.dispose())
       Object.values(mats).forEach((m) => m.dispose())
+      Object.values(deckMats).forEach((m) => m.dispose())
       Object.values(tex).forEach((t) => t.dispose())
     },
-    [geo, mats, tex]
+    [geo, mats, deckMats, tex]
   )
 
   return (
@@ -471,16 +713,37 @@ export default function Skywalk() {
       {geo.copings.map((g, i) => (
         <mesh key={`c${i}`} geometry={g} material={mats.coping} />
       ))}
-      {geo.rims.map((g, i) => (
-        <mesh key={`r${i}`} geometry={g} material={mats.cladding} />
-      ))}
-      {geo.openings.map((g, i) => (
-        <mesh key={`o${i}`} geometry={g} material={mats.opening} />
-      ))}
+
+      {/* ---- The plaza deck (fades see-through while it hides the cart) ---- */}
+      <group userData={MAP_SOLID}>
+        <mesh geometry={geo.deckTop} material={deckMats.paving} />
+        <mesh geometry={geo.soffit} material={deckMats.soffit} />
+        {geo.deckWalls.map((g, i) => (
+          <mesh key={`dw${i}`} geometry={g} material={deckMats.cladding} />
+        ))}
+        {geo.deckCopings.map((g, i) => (
+          <mesh key={`dc${i}`} geometry={g} material={deckMats.coping} />
+        ))}
+        {geo.rims.map((g, i) => (
+          <mesh key={`r${i}`} geometry={g} material={deckMats.cladding} />
+        ))}
+        {geo.openings.map((g, i) => (
+          <mesh key={`o${i}`} geometry={g} material={deckMats.opening} />
+        ))}
+      </group>
+
+      {/* ---- Under the deck: paving, pillars, café tables, plants ---- */}
+      <mesh geometry={geo.floor} material={mats.undercroft} />
+      <mesh geometry={geo.pillars} material={mats.pillar} />
+      <mesh geometry={geo.tableTops} material={mats.tableTop} />
+      <mesh geometry={geo.tableFrames} material={mats.metal} />
+      <mesh geometry={geo.chairs} material={mats.chair} />
+      <mesh geometry={geo.pots} material={mats.pot} />
+      <mesh geometry={geo.leaves} material={mats.leaves} />
 
       {/* ---- Fixed colliders ---- */}
       <RigidBody type="fixed" colliders={false}>
-        {/* Ramp bodies + plaza slabs (convex hulls: the tapered pieces aren't boxes) */}
+        {/* Ramp bodies, landings + the deck slab (convex hulls: the tapered pieces aren't boxes) */}
         {[...RAMP_HULLS, ...FLAT_HULLS].map((pts, i) => (
           <ConvexHullCollider key={`s${i}`} args={[pts]} />
         ))}
@@ -494,6 +757,16 @@ export default function Skywalk() {
         {/* Skylight rims (solid: the cart can't drop into the opening) */}
         {RIM_HULLS.map((pts, i) => (
           <ConvexHullCollider key={`sk${i}`} args={[pts]} />
+        ))}
+        {/* Under the deck: pillars, table + chairs clusters, plant pots */}
+        {PILLARS.map(([x, z], i) => (
+          <CuboidCollider key={`pi${i}`} args={PILLAR_ARGS} position={[x, G + PILLAR_ARGS[1], z]} />
+        ))}
+        {TABLES.map(([x, z], i) => (
+          <CylinderCollider key={`t${i}`} args={TABLE_ARGS} position={[x, G + TABLE_ARGS[0], z]} />
+        ))}
+        {POTS.map(([x, z], i) => (
+          <CylinderCollider key={`po${i}`} args={POT_ARGS} position={[x, G + POT_ARGS[0], z]} />
         ))}
       </RigidBody>
     </group>

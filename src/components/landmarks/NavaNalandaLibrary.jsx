@@ -2,10 +2,12 @@
    campus map + an aerial photo; more photos to come, then the real details.
    - Pentagon footprint in the Skywalk plaza's south-east corner (LIBRARY in campusLayout.js); its
      south and east walls are flush with the plaza's outer faces and go down to the ground.
+   - Four storeys of 3.6 m (LIBRARY.storeys, Vibhu 2026-12-31), counted from the ground: the Skywalk
+     plaza deck meets it 1.5 storeys up, over the open seating area under the deck.
    - Walls: deep terracotta-red panels with vertical perforations, a lighter slab band per storey
-     (canvas texture, seeded, mapped in world metres: one storey × one 7.2 m bay per tile, storeys
-     lined up with the plaza level).
-   - Dark glazed band at plaza level on the three walls that face the plaza.
+     (canvas texture, seeded, mapped in world metres: one storey × one 7.2 m bay per tile).
+   - Glazed ground floor with vertical mullions all round (like Vibhu's screenshot of the library)
+     + a dark glazed band at plaza-deck level on the three walls that face the plaza.
    - Flat grey roof behind a low parapet, a pale skylight strip and two rooftop plant boxes.
    - Fades to see-through while it stands between the follow camera and the cart (the camera
      sits high to the south-east, the library in the plaza's south-east corner, so it would hide
@@ -24,13 +26,21 @@ const G = Y.ground
 const H = SKYWALK.h // plaza level
 const ROOF = LIBRARY.roofY
 const PARAPET = { h: 0.9, t: 0.3 }
-const FLOOR = 3.6 // facade tile: one storey tall…
+const FLOOR = LIBRARY.storeyH // facade tile: one storey tall…
 const BAY = 7.2 // …and one bay wide
-const GLAZE = { edges: [0, 1, 2], y0: H + 0.15, y1: H + 2.9, inset: 1.2, out: 0.03, mullion: 1.5 } // edge i = F[i] → F[i + 1]
-const SKY_STRIP = { x0: 65, x1: 85, z0: -23.5, z1: -21.5, h: 0.6 }
+// Glazed bands (edge i = F[i] → F[i + 1]): the ground floor all round, the plaza-deck level on
+// the three walls that face the plaza
+const GLAZE = [
+  { edges: [0, 1, 2, 3, 4], y0: G + 0.15, y1: FLOOR - 0.35, inset: 1.2, out: 0.03, mullion: 1.2 },
+  { edges: [0, 1, 2], y0: H + 0.15, y1: H + 2.9, inset: 1.2, out: 0.03, mullion: 1.5 },
+]
+// Roof details, as offsets from the plaza's south-east corner (the library moves with it when the
+// Skywalk changes size, 2026-12-31)
+const fromCorner = (b) => ({ ...b, x0: SKYWALK.plaza.x1 + b.x0, x1: SKYWALK.plaza.x1 + b.x1, z0: SKYWALK.plaza.z1 + b.z0, z1: SKYWALK.plaza.z1 + b.z1 })
+const SKY_STRIP = fromCorner({ x0: -23, x1: -3, z0: -4.55, z1: -2.55, h: 0.6 })
 const PLANT_BOXES = [
-  { x0: 72, x1: 75, z0: -26.5, z1: -24.8, h: 1.6 },
-  { x0: 80, x1: 84, z0: -28, z1: -26, h: 1.3 },
+  fromCorner({ x0: -16, x1: -13, z0: -7.55, z1: -5.85, h: 1.6 }),
+  fromCorner({ x0: -8, x1: -4, z0: -9.05, z1: -7.05, h: 1.3 }),
 ]
 
 function seeded(seed) {
@@ -249,8 +259,8 @@ export default function NavaNalandaLibrary() {
     parapet.rotateX(-Math.PI / 2)
     parapet.translate(0, ROOF, 0)
     return {
-      walls: edgeQuads(F.map((_, i) => i), { y0: G, y1: ROOF, uTile: BAY, v0: H, vTile: FLOOR }),
-      glass: edgeQuads(GLAZE.edges, { y0: GLAZE.y0, y1: GLAZE.y1, inset: GLAZE.inset, out: GLAZE.out, uTile: GLAZE.mullion, v0: GLAZE.y0, vTile: GLAZE.y1 - GLAZE.y0 }),
+      walls: edgeQuads(F.map((_, i) => i), { y0: G, y1: ROOF, uTile: BAY, v0: G, vTile: FLOOR }),
+      glass: GLAZE.map((b) => edgeQuads(b.edges, { y0: b.y0, y1: b.y1, inset: b.inset, out: b.out, uTile: b.mullion, v0: b.y0, vTile: b.y1 - b.y0 })),
       roof,
       parapet,
       skylight: boxGeo(SKY_STRIP, ROOF),
@@ -269,7 +279,9 @@ export default function NavaNalandaLibrary() {
   return (
     <group name="navaNalandaLibrary" userData={MAP_SOLID}>
       <mesh geometry={geo.walls} material={mats.facade} />
-      <mesh geometry={geo.glass} material={mats.glass} />
+      {geo.glass.map((g, i) => (
+        <mesh key={`g${i}`} geometry={g} material={mats.glass} />
+      ))}
       <mesh geometry={geo.roof} material={mats.roof} />
       <mesh geometry={geo.parapet} material={mats.parapet} />
       <mesh geometry={geo.skylight} material={mats.skylight} />

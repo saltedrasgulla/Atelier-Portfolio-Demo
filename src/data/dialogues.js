@@ -15,16 +15,16 @@ export const DIALOGUES = {
   intro: [
     {
       speaker: 'Mr. Koal',
-      text: "Welcome to Leo's hostel room. Don't look too closely at the desk, he barely cleaned it for you.",
+      text: "Welcome to Leo's hostel room",
     },
-    { speaker: 'Leo', text: "Hey! It's 1:1 CAD-accurate, not messy. Just look around." },
+    { speaker: 'Leo', text: "Hey! It's 1:1 CAD-accurate, btw. Just look around." },
   ],
   book: [
     {
       speaker: 'Mr. Koal',
-      text: 'Oh, the secret book. He put a PIN on it so nobody sees his childhood pics.',
+      text: 'Oh, the secret book. He put a PIN on it so nobody sees small leo.',
     },
-    { speaker: 'Leo', text: "It's called privacy, Mr. Koal. Not everyone needs to see those." },
+    { speaker: 'Leo', text: "It's called privacy, Mr. Koal." },
   ],
   switchboard: [
     {

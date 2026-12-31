@@ -35,12 +35,10 @@ export const SELFIE_H = Math.round((SELFIE_W * MIRROR.glassH) / MIRROR.glassW) /
 export const SETTLE_MS = 950
 
 export const MIRROR_CAPTIONS = [
-  "Someone's looking nice today.",
-  'Mirror check passed. Carry on.',
-  'No muggles, only legends.',
-  'Main character energy detected.',
-  '10/10. Welcome to EE 305.',
-  'Caught in 4K looking this good.',
+  'This mirror has never looked worse.',
+  "Bold of you to click 'Allow' looking like that",
+  'Well, at least the room looks good.',
+  '10/10 for confidence, though.',
+  "Hostel lighting is tough. Let's blame the lighting.",
 ]
 export const MIRROR_FALLBACK_TEXT = ['Camera shy?', 'Still looking good though.']
-export const POLAROID_STAMP = 'EE 305 · SALTED RASGULLA'
