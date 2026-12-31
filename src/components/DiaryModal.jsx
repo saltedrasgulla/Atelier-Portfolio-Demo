@@ -75,7 +75,7 @@ export default function DiaryModal() {
       <style>{FLIP_KEYFRAMES}</style>
       <div onClick={(e) => e.stopPropagation()} style={{ position: 'relative' }}>
         <button onClick={close} style={closeBtnStyle} aria-label="Close diary">
-          ✕
+          ×
         </button>
 
         {/* Black hardcover */}
@@ -296,17 +296,19 @@ const grainStyle = {
     "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.45  0 0 0 0 0.36  0 0 0 0 0.22  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")",
 }
 
+// Plain × like the achievements panel, just off the book's top-right corner (2026-12-31, Vibhu;
+// was a dark round button with ✕)
 const closeBtnStyle = {
   position: 'absolute',
-  top: '-14px',
-  right: '-14px',
+  top: '-34px',
+  right: '-8px',
   width: '32px',
   height: '32px',
-  borderRadius: '50%',
-  border: '1px solid rgba(255,255,255,0.25)',
-  background: 'rgba(20, 20, 24, 0.9)',
-  color: '#fff',
-  fontSize: '15px',
+  background: 'transparent',
+  border: 'none',
+  color: 'rgba(242, 238, 232, 0.8)',
+  fontSize: '28px',
+  lineHeight: 1,
   cursor: 'pointer',
   zIndex: 20,
 }

@@ -7,6 +7,10 @@ export const useElectricalStore = create((set) => ({
   // the song on the visitor's first interaction anywhere on the page.
   musicMuted: false,
   toggleMusicMuted: () => set((s) => ({ musicMuted: !s.musicMuted })),
+  // True while the music modal's playlist is playing a preview (SpotifyModal): RoomBGM pauses the
+  // room song meanwhile so the two never play over each other (2026-12-31)
+  playlistPlaying: false,
+  setPlaylistPlaying: (v) => set({ playlistPlaying: v }),
 
   // Switch 1: Under-desk warm task light
   taskLightOn: true,

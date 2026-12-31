@@ -158,21 +158,23 @@ export default function SecretBookModal() {
         <button
           onClick={handleClose}
           style={{
+            // Plain × like the achievements panel, just off the top-right corner (2026-12-31, Vibhu;
+            // was a dark round button with ✕)
             position: 'absolute',
-            top: '-14px',
-            right: '-14px',
+            top: '-34px',
+            right: '-8px',
             width: '32px',
             height: '32px',
-            borderRadius: '50%',
-            border: '1px solid rgba(255,255,255,0.25)',
-            background: 'rgba(20, 20, 24, 0.9)',
-            color: '#fff',
-            fontSize: '15px',
+            background: 'transparent',
+            border: 'none',
+            color: 'rgba(242, 238, 232, 0.8)',
+            fontSize: '28px',
+            lineHeight: 1,
             cursor: 'pointer',
             zIndex: 20,
           }}
         >
-          ✕
+          ×
         </button>
 
         {!unlocked ? (

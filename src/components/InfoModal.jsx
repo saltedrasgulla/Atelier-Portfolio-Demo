@@ -36,28 +36,25 @@ export default function InfoModal({ isOpen, onClose, title, paragraphs = [], chi
       }}
       onClick={(e) => e.stopPropagation()} // Prevent inner clicks from closing
       >
-        {/* Red Close Button on Top Right */}
+        {/* Plain × like the achievements panel (2026-12-31, Vibhu; was a red circle with ✕) */}
         <button 
           onClick={onClose}
+          aria-label="Close"
           style={{
             position: 'absolute',
-            top: '20px',
-            right: '20px',
+            top: '16px',
+            right: '18px',
             width: '32px',
             height: '32px',
-            borderRadius: '50%',
-            background: '#ff4d4f', // Red color
+            background: 'transparent',
             border: 'none',
-            color: '#fff',
-            fontWeight: 'bold',
+            color: 'rgba(242, 238, 232, 0.7)',
+            fontSize: '24px',
+            lineHeight: 1,
             cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: '0 2px 8px rgba(255, 77, 79, 0.4)'
           }}
         >
-          ✕
+          ×
         </button>
 
         {/* Heading styled with AMATIC SC font */}

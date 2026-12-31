@@ -70,10 +70,13 @@ export default function RoomBGM() {
       }
     }
 
+    // Quiet while muted, and while the music modal's playlist plays a preview (2026-12-31)
+    const quiet = (s) => s.musicMuted || s.playlistPlaying
+
     // Zustand subscribers run synchronously inside set(), i.e. inside the click/keydown
     // that toggled music — so playVideo() happens within the user gesture (autoplay rules).
     const unsubscribe = useElectricalStore.subscribe((state, prev) => {
-      if (state.musicMuted !== prev.musicMuted) apply(state.musicMuted)
+      if (quiet(state) !== quiet(prev)) apply(quiet(state))
     })
 
     // Music defaults to ON, but autoplay with sound is blocked until a user gesture: start it
@@ -81,7 +84,7 @@ export default function RoomBGM() {
     // armed until the player reports PLAYING (the first gesture may come before onReady).
     let unlocked = false
     const unlock = () => {
-      if (!unlocked && !useElectricalStore.getState().musicMuted) apply(false)
+      if (!unlocked && !quiet(useElectricalStore.getState())) apply(false)
     }
     const removeUnlock = () => {
       unlocked = true
@@ -114,7 +117,7 @@ export default function RoomBGM() {
               if (cancelled) return
               ready = true
               e.target.setVolume(VOLUME)
-              apply(useElectricalStore.getState().musicMuted)
+              apply(quiet(useElectricalStore.getState()))
             },
             onStateChange: (e) => {
               if (e.data === window.YT.PlayerState.PLAYING) removeUnlock()
