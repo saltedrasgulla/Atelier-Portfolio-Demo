@@ -13,7 +13,7 @@ import { useElectricalStore } from '../store/useElectricalStore'
 */
 
 const VIDEO_ID = 'w-UEn6P0B5Y'
-const VOLUME = 38 // out of 100 — cozy background level
+const VOLUME = 23 // out of 100 — cozy background level
 const API_SRC = 'https://www.youtube.com/iframe_api'
 
 // Load the IFrame API once per page (safe under React StrictMode double-mounts)
