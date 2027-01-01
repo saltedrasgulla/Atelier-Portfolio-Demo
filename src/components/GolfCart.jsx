@@ -289,7 +289,7 @@ export default function GolfCart({ blocked }) {
         if (e.repeat) return
         const race = useRaceStore.getState()
         const p = cartTelemetry.position
-        if (race.raceState !== 'IDLE' || isOnTrack(p.x, p.z)) race.restartRace()
+        if (race.raceState !== 'IDLE' || race.podiumRank !== null || isOnTrack(p.x, p.z)) race.restartRace()
         else useWorldStore.getState().resetCart()
         return
       }
@@ -340,7 +340,7 @@ export default function GolfCart({ blocked }) {
     const rb = body.current
     const target = useWorldStore.getState().cartTravelTarget
     if (!rb || !travelSeq || !target) return
-    const y = CART_SPAWN.position[1]
+    const y = CART_SPAWN.position[1] + (target.y ?? 0) // (y: dropped onto the race's winners' stage)
     rb.setTranslation({ x: target.x, y, z: target.z }, true)
     rb.setRotation(spawnQuat.setFromAxisAngle(UP, target.yaw), true)
     rb.setLinvel({ x: 0, y: 0, z: 0 }, true)

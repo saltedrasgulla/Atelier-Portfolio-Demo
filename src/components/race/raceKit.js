@@ -85,6 +85,14 @@ export function canvasTexture(w, h, draw) {
   return t
 }
 
+// Redraw a screen's canvas
+export function redraw(mesh, draw) {
+  const map = mesh?.material.map
+  if (!map) return
+  draw(map.image.getContext('2d'), map.image.width, map.image.height)
+  map.needsUpdate = true
+}
+
 /* ---------------- Drawn shadows ---------------- */
 
 // High sun from the south-south-east, so the truss's lattice lands on the lanes past the line

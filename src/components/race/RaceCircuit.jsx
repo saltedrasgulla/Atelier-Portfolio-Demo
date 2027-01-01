@@ -11,9 +11,11 @@ import RaceGuardrails from './RaceGuardrails'
 import RaceCheckpoints from './RaceCheckpoints'
 import RaceObstacles from './RaceObstacles'
 import RaceTrackside from './RaceTrackside'
+import RacePodium from './RacePodium'
 
 const LIGHTS = { first: 700, gap: 850 } // ms: first amber light (the rails are up by then), then one each `gap`
-const RESULTS_DELAY = 900 // ms of confetti before the card
+const RESULTS_DELAY = 900 // ms of confetti before the card…
+const PODIUM_TIME = 2800 // …top three: before the cart lands on the stage, with the card this much later
 
 function useRaceTimeline() {
   const raceState = useRaceStore((s) => s.raceState)
@@ -44,8 +46,11 @@ function useRaceTimeline() {
 
   useEffect(() => {
     if (raceState !== 'FINISHED') return
-    const t = setTimeout(() => useRaceStore.getState().openResultsModal(), RESULTS_DELAY)
-    return () => clearTimeout(t)
+    const race = useRaceStore.getState()
+    const onStage = race.podiumRank !== null
+    const timers = [setTimeout(race.openResultsModal, RESULTS_DELAY + (onStage ? PODIUM_TIME : 0))]
+    if (onStage) timers.push(setTimeout(race.landOnPodium, RESULTS_DELAY))
+    return () => timers.forEach(clearTimeout)
   }, [raceState])
 
   // Back to the room, a campus reset or a map trip calls the race off
@@ -69,6 +74,7 @@ export default function RaceCircuit() {
       <RaceCheckpoints />
       <RaceObstacles />
       <RaceTrackside />
+      <RacePodium />
     </>
   )
 }

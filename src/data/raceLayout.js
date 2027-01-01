@@ -49,10 +49,28 @@ export const WALLS = [
 // Leaderboard corner: the strip of lawn between the outer guardrail and the west road
 const SIDE_X = CX + RAIL_OUT + 2.75
 export const MONOLITH = { x: SIDE_X, z: START_Z + 3.4, yaw: 0.72 }
-export const PODIUM = { x: SIDE_X + 0.1, z: START_Z + 8.2, yaw: 0.72 }
+// Winners' stage (hidden until a top-three lap, RacePodium.jsx): each step holds the whole cart. Faces
+// the road (+X) so it fits the strip. Steps in its own space: x along the stage, seen from the front.
+export const PODIUM = {
+  x: CX + RAIL_OUT + 2.05,
+  z: START_Z + 10.8,
+  yaw: Math.PI / 2,
+  w: 2.3, // one step
+  d: 3.4,
+  steps: [
+    { rank: 1, x: 0, h: 1.3 },
+    { rank: 2, x: -2.3, h: 0.9 },
+    { rank: 3, x: 2.3, h: 0.55 },
+  ],
+}
+// Where the cart is dropped for a place: middle of its step, facing the front
+export const podiumSpot = (rank) => {
+  const s = PODIUM.steps.find((p) => p.rank === rank)
+  return { x: PODIUM.x + s.x * Math.cos(PODIUM.yaw), z: PODIUM.z - s.x * Math.sin(PODIUM.yaw), yaw: PODIUM.yaw, y: s.h }
+}
 export const FEATHER_FLAGS = [
   { x: SIDE_X - 0.5, z: START_Z - 5.2, yaw: 0.72, text: 'TIET', color: '#C9474C' },
-  { x: SIDE_X, z: START_Z + 11.6, yaw: 0.72, text: 'EE 305  ·  SALTED RASGULLA', color: '#4B5FA8' },
+  { x: SIDE_X, z: START_Z + 11.6, yaw: 0.72, text: 'EE 305  ·  SALTED RASGULLA', color: '#4B5FA8', hidden: true },
 ]
 
 // Is the cart on the lanes (between the two guardrails, standing or not)? R there = lap from the start

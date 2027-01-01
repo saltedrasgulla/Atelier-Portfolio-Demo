@@ -15,6 +15,28 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
 import { LAWNS, Y } from '../../data/campusLayout'
 import { seeded } from './stoneCladding'
+import { makeTrackSurface, PAINT_METRES } from './trackSurface'
+
+// Rubber-crumb (EPDM) surface + the sprayed, slightly worn lane lines; drawn in trackSurface.js
+const TRACK_SURFACE_CONFIG = {
+  baseColor: '#C7686B', // the track's average shade, whatever the crumbs below are
+  epdmGranuleShades: [
+    '#B85A5E', // slightly deeper crumb
+    '#C7686B', // core terracotta-pink crumb
+    '#D47679', // sun-bleached lighter crumb
+    '#BC6563', // warm dusty-clay crumb
+    '#D98B86', // pale dust fleck (sparse)
+  ],
+  dustTintColor: '#D6B7A8', // faint warm veil in scattered patches
+  epdmTileWorldMeters: 2.2, // one 512 px grain tile
+  trackBumpScale: 0.3, // 0.014 (the brief) can't be seen: three.js measures this on screen, not in metres
+  trackRoughness: 0.93,
+
+  linePaintColor: '#F1EFE9', // chalky off-white
+  lineBaseOpacity: 0.9,
+  lineWornMinOpacity: 0.48, // scuffed stretches
+  lineEdgeGranuleSpeckle: 0.25, // crumbs showing through along the edges
+}
 
 const PLOT = LAWNS[0] // bottom-left lawn: west of the west road, south of the main E–W road
 const SCALE = 1.3 // everything below × this, goals and lines too (Vibhu, 2027-01-01)
@@ -35,9 +57,6 @@ export const RUNNING_TRACK_CONFIG = {
   trackOuterRadius: TRACK_INNER + LANES.count * LANES.width,
   apronWidth: APRON,
 
-  trackBase: '#C7686B',
-  trackGrainVariation: 0.03,
-  laneLineColor: '#F2F4F0',
   curbColor: '#E4E3DD',
   infieldGrassLight: '#76AC64',
   infieldGrassDark: '#6B9F5A',
@@ -49,7 +68,7 @@ const [CX, CZ] = T.center
 const HALF_S = T.straightLength / 2
 const GLOW = 0.4
 const LINE_W = 0.09 * SCALE
-const TRACK_TILE = 4 // m per texture repeat
+const TRACK_TILE = TRACK_SURFACE_CONFIG.epdmTileWorldMeters
 const MOW = 4.5 * SCALE // width of one mown band
 const GOAL = { w: 5.5 * SCALE, h: 2.2 * SCALE, depth: 1.7 * SCALE, topDepth: 0.7 * SCALE, post: 0.065 * SCALE, inset: 8 * SCALE } // inset = goal line, in from the field's end
 
@@ -89,6 +108,31 @@ function ring(r0, r1, y) {
     idx.push(i, n + i, j, j, n + i, n + j)
   }
   return flatGeometry(pos, idx, TRACK_TILE, TRACK_TILE)
+}
+
+// One lane line: a ring whose UVs run along it (whole stretches of paint, so it closes without a seam;
+// `shift` = where on the paint it starts), plus the track's own UVs as the second set
+function paintedRing(r0, r1, y, shift) {
+  const a = oval(r0)
+  const b = oval(r1)
+  const n = a.length
+  const at = [0]
+  for (let i = 1; i <= n; i++) at.push(at[i - 1] + Math.hypot(a[i % n][0] - a[i - 1][0], a[i % n][1] - a[i - 1][1]))
+  const repeats = Math.round(at[n] / PAINT_METRES)
+  const pos = []
+  const along = []
+  const idx = []
+  for (let i = 0; i <= n; i++) {
+    for (const [v, pts] of [[0, a], [1, b]]) {
+      pos.push([pts[i % n][0], y, pts[i % n][1]])
+      along.push((at[i] / at[n]) * repeats + shift, v)
+    }
+    if (i < n) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 2, 2 * i + 1, 2 * i + 3)
+  }
+  const geo = flatGeometry(pos, idx, TRACK_TILE, TRACK_TILE)
+  geo.setAttribute('uv1', geo.attributes.uv)
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(along, 2))
+  return geo
 }
 
 // The filled oval (convex: a fan from the centre)
@@ -153,20 +197,6 @@ function canvasTexture(size, draw) {
   return t
 }
 
-// Fine polyurethane speckle, ± trackGrainVariation
-function makeTrackTexture() {
-  const rand = seeded(400)
-  return canvasTexture(512, (g, S) => {
-    g.fillStyle = T.trackBase
-    g.fillRect(0, 0, S, S)
-    for (let i = 0; i < 26000; i++) {
-      const a = rand() * T.trackGrainVariation * 3
-      g.fillStyle = rand() < 0.5 ? `rgba(70, 20, 24, ${a})` : `rgba(255, 235, 230, ${a})`
-      g.fillRect(rand() * S, rand() * S, 1 + rand() * 1.5, 1 + rand() * 1.5)
-    }
-  })
-}
-
 // Two mown bands (across the field, along X), short blades
 function makeFieldTexture() {
   const rand = seeded(90)
@@ -216,7 +246,8 @@ export default function RunningTrack() {
   const p = useMemo(() => {
     const inner = T.infieldHalfWidth
     const outer = T.trackOuterRadius
-    const tex = { track: makeTrackTexture(), field: makeFieldTexture(), net: makeNetTexture() }
+    const surface = makeTrackSurface(TRACK_SURFACE_CONFIG, GLOW)
+    const tex = { ...surface.tex, field: makeFieldTexture(), net: makeNetTexture() }
     const mapped = (map) => ({ color: '#ffffff', map, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: GLOW })
     const plain = (hex) => ({ color: hex, emissive: hex, emissiveIntensity: GLOW })
     const std = (props) => new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, ...props })
@@ -233,7 +264,7 @@ export default function RunningTrack() {
             const r = inner + i * T.laneWidth
             // (the two edge lines lap 3 cm over the grass / apron: no sliver of track beside them)
             const from = i === 0 ? r - 0.03 : i === T.laneCount ? r + 0.03 - LINE_W : r - LINE_W / 2
-            return ring(from, from + LINE_W, Y.road)
+            return paintedRing(from, from + LINE_W, Y.road, i * 0.37)
           })
         ),
         frame: goal.frame,
@@ -242,8 +273,7 @@ export default function RunningTrack() {
       mat: {
         field: std(mapped(tex.field)),
         apron: std(plain(T.curbColor)),
-        track: std(mapped(tex.track)),
-        line: std(plain(T.laneLineColor)),
+        ...surface.mat,
         post: std({ ...plain(T.goalPostColor), roughness: 0.5 }),
         net: std({ ...mapped(tex.net), transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }),
       },
@@ -256,7 +286,8 @@ export default function RunningTrack() {
       <mesh geometry={p.geo.field} material={p.mat.field} />
       <mesh geometry={p.geo.apron} material={p.mat.apron} />
       <mesh geometry={p.geo.track} material={p.mat.track} />
-      <mesh geometry={p.geo.lines} material={p.mat.line} />
+      {/* before the other see-through things (checkpoint curtains, drawn shadows), which stand over it */}
+      <mesh geometry={p.geo.lines} material={p.mat.line} renderOrder={-1} />
       {GOALS.map(({ position, yaw }) => (
         <RigidBody key={yaw} type="fixed" colliders={false} position={position} rotation={[0, yaw, 0]}>
           <mesh geometry={p.geo.frame} material={p.mat.post} />

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { useWorldStore, cartTelemetry } from './useWorldStore'
 import { useAchievementStore } from './useAchievementStore'
-import { GRID, FINISH_INDEX } from '../data/raceLayout'
+import { GRID, FINISH_INDEX, podiumSpot } from '../data/raceLayout'
 import { getLeaderboard, submitLapTime, TOP } from '../services/raceLeaderboardService'
 
 /* Time trial on the running track (src/data/raceLayout.js, src/components/race/).
@@ -16,6 +16,7 @@ export const bounceCart = (x, z, speed) => void (raceCart.bounce = { x, z, speed
 
 const BEST_KEY = 'saltedrasgulla_race_best_v1'
 const MEDAL_KEY = 'saltedrasgulla_race_medal_v1'
+const DROP = 1.3 // m the cart falls onto the stage
 const SNAP_BEYOND = 14 // m: nearer than this the camera glides to the grid, further it jumps
 
 const readNumber = (key) => {
@@ -50,7 +51,7 @@ export const useRaceStore = create((set, get) => {
       snap: Math.hypot(p.x - GRID.x, p.z - GRID.z) > SNAP_BEYOND,
       race: true,
     })
-    set((s) => ({ raceState: 'COUNTDOWN', countdownStep: 0, nextCheckpointIndex: 0, isResultsModalOpen: false, raceSeq: s.raceSeq + 1 }))
+    set((s) => ({ raceState: 'COUNTDOWN', countdownStep: 0, nextCheckpointIndex: 0, isResultsModalOpen: false, podiumRank: null, raceSeq: s.raceSeq + 1 }))
   }
   const toIdle = () => {
     raceCart.locked = false
@@ -72,6 +73,7 @@ export const useRaceStore = create((set, get) => {
     bestLapTimeMs: readNumber(BEST_KEY),
     isResultsModalOpen: false,
     madeTop10: false,
+    podiumRank: null, // 1–3 = the stage is up (top-three lap), until the cart leaves it or races again
 
     leaderboard: [],
     resetTimestamp: 0,
@@ -110,6 +112,7 @@ export const useRaceStore = create((set, get) => {
       raceTimingRef.elapsedMs = ms
       const best = bestLapTimeMs ? Math.min(bestLapTimeMs, ms) : ms
       if (best !== bestLapTimeMs) write(BEST_KEY, best)
+      const rank = leaderboard.filter((e) => e.timeMs < ms).length + 1
       set({
         raceState: 'FINISHED',
         nextCheckpointIndex: FINISH_INDEX + 1,
@@ -117,6 +120,7 @@ export const useRaceStore = create((set, get) => {
         bestLapTimeMs: best,
         submittedId: null,
         madeTop10: leaderboard.length < TOP || ms < leaderboard[TOP - 1].timeMs,
+        podiumRank: rank <= 3 ? rank : null,
       })
       if (!medalShown) {
         medalShown = true
@@ -125,6 +129,15 @@ export const useRaceStore = create((set, get) => {
         useAchievementStore.getState().pushToast({ variant: 'medal', title: 'Participation medal', subtitle: 'Finish a race.', countText: '✓ 1/1' })
       }
     },
+    // Drop the cart on its step; it stays put until the results card is closed
+    landOnPodium: () => {
+      const { raceState, podiumRank } = get()
+      if (raceState !== 'FINISHED' || podiumRank === null) return
+      raceCart.locked = true
+      const spot = podiumSpot(podiumRank)
+      useWorldStore.getState().travelTo({ ...spot, y: spot.y + DROP, snap: false, race: true })
+    },
+    clearPodium: () => set({ podiumRank: null }),
     openResultsModal: () => {
       if (get().raceState === 'FINISHED') set({ isResultsModalOpen: true })
     },
