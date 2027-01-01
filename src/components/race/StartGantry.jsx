@@ -9,7 +9,7 @@ import * as THREE from 'three'
 import { CuboidCollider } from '@react-three/rapier'
 import { useRaceStore } from '../../store/useRaceStore'
 import { CX, RAIL_IN, RAIL_OUT, LANES_W, START_X, START_Z, GANTRY_Z, GRID } from '../../data/raceLayout'
-import { useBuilt, at, beam, paint, merge, paintedMaterial, canvasTexture, castShadows, shadowDecal } from './raceKit'
+import { CHARCOAL, useBuilt, at, beam, paint, merge, paintedMaterial, canvasTexture, castShadows, shadowDecal } from './raceKit'
 
 // Look since 2027-01-01 (Vibhu's second brief): few big bays of chunky girders, charcoal-slate, each
 // face shaded by where it points (was ~11 thin flat-grey bays)
@@ -186,7 +186,7 @@ function stripTexture() {
     const cols = Math.round(LANES_W / 0.52)
     const s = W / cols
     const y0 = H / 2 - s
-    g.fillStyle = '#3C3F48' // soft charcoal (shows darker in the campus light; #23252C looked black)
+    g.fillStyle = CHARCOAL // soft (shows darker in the campus light; #23252C looked black)
     g.fillRect(0, y0, W, 2 * s)
     g.fillStyle = '#F2F4F0'
     for (let i = 0; i < cols; i++) g.fillRect(Math.round(i * s), i % 2 ? y0 + s : y0, Math.ceil(s), s)
@@ -196,7 +196,7 @@ function stripTexture() {
 // Two facing brackets: [ ]
 function gridGeometry() {
   const { x, z, w, l } = GRID
-  const t = 0.17
+  const t = 0.2
   const leg = 0.95
   const parts = []
   for (const s of [-1, 1]) {

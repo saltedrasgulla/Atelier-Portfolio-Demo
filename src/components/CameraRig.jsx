@@ -7,6 +7,7 @@ import { useWorldStore, cartTelemetry } from '../store/useWorldStore'
 import { MIRROR_ANCHOR, MIRROR_FOCUS_DIST, MIRROR_FILL_W, MIRROR_OUTER_W } from './mirrorConfig'
 import { almirahViewPose } from './furnitureConfig'
 import { useRaceStore } from '../store/useRaceStore'
+import { MONOLITH } from '../data/raceLayout'
 
 const FOCUS_FILL = 0.8 // screen fills ~80% of the limiting viewport dimension
 const FOCUS_SPEED = 4
@@ -26,6 +27,8 @@ const FOLLOW_LAMBDA = 4.5 // damp rate for camera position + look-at
 const SPEED_ZOOM = { max: 0.18, atSpeed: 14 } // offset × 1.0 → 1.18 as the cart speeds up
 // Race countdown: pull back and look up the track, so the three start lights are in view
 const COUNTDOWN_VIEW = { ahead: 3, up: 1.5, zoom: 0.2, rate: 3 }
+// New row climbing the leaderboard: look at the board from in front, over the winners' stage
+const BOARD_VIEW = { y: 3.9, dir: new THREE.Vector3(1, 0.42, 0.2).normalize(), dist: 20, minWidth: 9.6, rate: 3.2 }
 const WORLD_RATE = 5 // damp rate: settles in ~1.1–1.3 s at 60 fps
 const WORLD_EPS = 0.03
 const MAX_STEP = 1 / 30 // a slow frame (e.g. the garden's shaders compiling) can't skip the glide
@@ -154,7 +157,14 @@ export default function CameraRig() {
           camera.lookAt(controls.target)
           return
         }
-        const t = 1 - Math.exp(-FOLLOW_LAMBDA * dt)
+        const boardShow = useRaceStore.getState().isBoardShow
+        if (boardShow) {
+          // (further back on narrow screens, so its whole width fits)
+          const fit = BOARD_VIEW.minWidth / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect)
+          worldTarget.set(MONOLITH.x, BOARD_VIEW.y, MONOLITH.z)
+          worldPos.copy(BOARD_VIEW.dir).multiplyScalar(Math.max(BOARD_VIEW.dist, fit)).add(worldTarget)
+        }
+        const t = 1 - Math.exp(-(boardShow ? BOARD_VIEW.rate : FOLLOW_LAMBDA) * dt)
         controls.target.lerp(worldTarget, t)
         camera.position.lerp(worldPos, t)
         camera.lookAt(controls.target)

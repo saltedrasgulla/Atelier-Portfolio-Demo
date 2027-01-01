@@ -6,6 +6,9 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
+// The dark squares of the start line and the chicane's dark tyres: pastel charcoal
+export const CHARCOAL = '#3C3F48'
+
 const Y_AXIS = new THREE.Vector3(0, 1, 0)
 
 // Solid colour into a geometry's vertices

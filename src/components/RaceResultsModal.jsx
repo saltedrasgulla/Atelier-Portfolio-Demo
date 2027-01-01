@@ -68,9 +68,10 @@ function ScoreForm() {
           border: '1px solid rgba(255, 255, 255, 0.3)',
           borderRadius: '4px',
           color: '#ffffff',
-          fontFamily: BODY,
+          fontFamily: TITLE,
           fontWeight: 700,
-          fontSize: '34px',
+          fontSize: '42px',
+          lineHeight: '43px',
           letterSpacing: '0.3em',
           textAlign: 'center',
           outline: 'none',
@@ -113,6 +114,7 @@ export default function RaceResultsModal() {
   const best = useRaceStore((s) => s.bestLapTimeMs)
   const madeTop10 = useRaceStore((s) => s.madeTop10)
   const submitted = useRaceStore((s) => s.submittedId !== null)
+  const aside = useRaceStore((s) => s.isBoardShow) // the new row is climbing the board: out of the way
   const close = useRaceStore((s) => s.closeResultsModal)
   const restart = useRaceStore((s) => s.restartRace)
 
@@ -132,7 +134,7 @@ export default function RaceResultsModal() {
     return () => document.removeEventListener('keydown', onKey, true)
   }, [isOpen, close, restart, form])
 
-  if (!isOpen) return null
+  if (!isOpen || aside) return null
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(8, 9, 12, 0.25)' }}>
@@ -169,7 +171,7 @@ export default function RaceResultsModal() {
         </button>
         <div>
           <div style={{ fontFamily: TITLE, fontWeight: 700, fontSize: '36px', letterSpacing: '2px', lineHeight: 1 }}>Your time</div>
-          <div style={{ ...DIGITS, fontSize: '62px', letterSpacing: '1px', lineHeight: 1.1 }}>{formatLap(time)}</div>
+          <div style={{ ...DIGITS, fontSize: '52px', letterSpacing: '1px', lineHeight: 1.1 }}>{formatLap(time)}</div>
           {best !== null && <div style={{ fontSize: '16px', color: 'rgba(255, 255, 255, 0.6)' }}>Your best: <span style={{ ...DIGITS, fontSize: '19px', letterSpacing: '0.5px' }}>{formatLap(best)}</span></div>}
         </div>
         <div style={{ fontSize: '19px', color: madeTop10 ? GREEN : '#ffffff' }}>

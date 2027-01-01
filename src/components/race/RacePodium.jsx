@@ -15,19 +15,25 @@ import { useBuilt, box, merge, paintedMaterial, canvasTexture, castShadows, shad
 const { steps: STEPS, w: W, d: D } = PODIUM
 const BAR = { w: 3.6, h: 0.7, y: 3.85, z: -D / 2 + 0.1 } // last time, over the cart's roof on step 1
 const DOWN = -(BAR.y + BAR.h)
+// Each step its own grey, lightest for 1st; ink = its number
+const SHADES = {
+  1: { step: '#DCDFE4', ink: '#4A4D59' },
+  2: { step: '#A9AEB8', ink: '#363943' },
+  3: { step: '#7B818D', ink: '#F4F1EA' },
+}
 const RISE = 7 // damp rate
 const LEAVE = 7 // m from the middle: the cart has driven off
 
 function podiumParts() {
   return [
-    ...STEPS.map((s) => box([W - 0.02, s.h, D], [s.x, s.h / 2, 0], s.rank === 1 ? '#C4C8D0' : '#B8BDC6')),
+    ...STEPS.map((s) => box([W - 0.02, s.h, D], [s.x, s.h / 2, 0], SHADES[s.rank].step)),
     ...[-1, 1].map((s) => box([0.12, BAR.y, 0.12], [s * (BAR.w / 2 - 0.3), BAR.y / 2, BAR.z - 0.03], '#5b5f6b')),
     box([BAR.w + 0.16, BAR.h + 0.16, 0.14], [0, BAR.y, BAR.z], '#8E847E'),
   ]
 }
-const numberTexture = (n) =>
+const numberTexture = (n, ink) =>
   canvasTexture(128, 128, (g) => {
-    g.fillStyle = '#4a4d59'
+    g.fillStyle = ink
     g.font = "800 104px 'Nunito', system-ui, sans-serif"
     g.textAlign = 'center'
     g.textBaseline = 'middle'
@@ -47,7 +53,7 @@ function build() {
   const parts = podiumParts()
   const shadow = shadowDecal(castShadows(parts, new THREE.Matrix4().makeRotationY(PODIUM.yaw).setPosition(PODIUM.x, 0, PODIUM.z)), 48)
   const time = canvasTexture(640, 124, (g) => g.fillRect(0, 0, 640, 124))
-  const numbers = STEPS.map((s) => numberTexture(String(s.rank)))
+  const numbers = STEPS.map((s) => numberTexture(String(s.rank), SHADES[s.rank].ink))
   const basic = (map, rest) => new THREE.MeshBasicMaterial({ map, toneMapped: false, ...rest })
   return {
     shadow,

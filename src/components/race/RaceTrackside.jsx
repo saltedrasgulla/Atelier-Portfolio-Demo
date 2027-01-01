@@ -1,107 +1,93 @@
-/* Leaderboard corner beside the gantry, on the lawn between the outer guardrail and the west road,
-   turned to the follow camera: the LEADERBOARD monolith (live canvas screen) with its RESET strip and
-   twin-bell alarm clock, and the feather flags. (The winners' stage next to it: RacePodium.jsx.) */
+/* Beside the start: the LEADERBOARD (maroon frame, glowing title, live canvas screen) on the field's edge, facing the lanes,
+   and the feather flags across the track. (The winners' stage: RacePodium.jsx.) */
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { useFrame } from '@react-three/fiber'
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
 import { useRaceStore } from '../../store/useRaceStore'
-import { formatUntil } from '../../utils/lapTime'
 import { MONOLITH, FEATHER_FLAGS } from '../../data/raceLayout'
 import { useBuilt, at, box, paint, merge, paintedMaterial, canvasTexture, castShadows, shadowDecal, redraw } from './raceKit'
 import { drawBoard } from './raceCanvas'
 
-const SLATE = '#B8BDC6'
-const INK = '#1F2028'
-const MONO = "'JetBrains Mono', monospace"
-
-/* ---------------- Monolith (local: front = +z, origin on the ground) ---------------- */
-const FRAME = { w: 3.5, h: 4.75, d: 0.75 }
-const SCREEN = { w: 2.76, h: 3.68, y: 2.62 }
-const SHELF = { w: 2.3, h: 0.56, d: 0.8, x: -1.1 } // sticks out to the left, so the clock clears the screen
-const FACE = FRAME.d / 2 // front of the frame; the screen sits 9 cm behind it
+/* ---------------- Leaderboard (local: front = +z, origin on the ground; drawn MONOLITH.scale ×) ---------------- */
+const FRAME = { w: 4.3, h: 4.5, d: 0.75 }
+const FACE = FRAME.d / 2 // front of the frame
+const RECESS = 0.14 // the title panel and the screen sit this far behind it
+const TITLE_HOLE = { w: 3.94, h: 0.8, y: 3.94 }
+const SCREEN_HOLE = { w: 3.94, h: 3.2, y: 1.82 }
+const LIP = 0.12 // raised edge round the screen
+const SCREEN = { w: SCREEN_HOLE.w - 2 * LIP, h: SCREEN_HOLE.h - 2 * LIP }
+const SCREEN_PX = [1184, Math.round((1184 * SCREEN.h) / SCREEN.w)]
 const GLOW_PAD = 60 // px
-const TITLE = { w: 3.55, h: 0.56, y: FRAME.h + 0.16, layers: 6, step: 0.03 }
+const TITLE = { w: 3.66, h: 0.66, layers: 5, step: 0.022 }
+const COLOURS = { front: '#75384A', edge: '#B0765F', panel: '#2A1A22', lip: '#8A4A55' }
 
-function monolithParts() {
+// Dusty maroon in front, lighter brown on the edges that catch the sun
+function slab(size, pos, front = COLOURS.front, edge = COLOURS.edge) {
+  const g = box(size, pos, edge)
+  const c = new THREE.Color(front)
+  const n = g.attributes.normal
+  for (let i = 0; i < n.count; i++) if (Math.abs(n.getZ(i)) > 0.5) g.attributes.color.setXYZ(i, c.r, c.g, c.b)
+  return g
+}
+
+// Four bars round a w × h hole
+const ring = ({ w, h, y }, t, d, z, ...colours) => [
+  ...[-1, 1].map((s) => slab([t, h, d], [s * (w / 2 - t / 2), y, z], ...colours)),
+  ...[-1, 1].map((s) => slab([w - 2 * t, t, d], [0, y + s * (h / 2 - t / 2), z], ...colours)),
+]
+
+function boardParts() {
   const { w, h, d } = FRAME
-  const side = (w - SCREEN.w) / 2
-  const bottom = SCREEN.y - SCREEN.h / 2
-  const top = h - (SCREEN.y + SCREEN.h / 2)
+  const side = (w - TITLE_HOLE.w) / 2
+  const z = FACE - RECESS / 2
+  const bar = (y0, y1) => slab([TITLE_HOLE.w, y1 - y0, RECESS], [0, (y0 + y1) / 2, z])
+  const screenTop = SCREEN_HOLE.y + SCREEN_HOLE.h / 2
   return [
-    box([w, h, d - 0.18], [0, h / 2, -0.09], SLATE),
-    ...[-1, 1].map((s) => box([side, h, 0.18], [s * (w / 2 - side / 2), h / 2, FACE - 0.09], SLATE)),
-    box([SCREEN.w, bottom, 0.18], [0, bottom / 2, FACE - 0.09], SLATE),
-    box([SCREEN.w, top, 0.18], [0, h - top / 2, FACE - 0.09], SLATE),
-    box([w + 0.3, 0.16, d + 0.3], [0, 0.08, 0], '#A3A8B3'),
-    box([SHELF.w, SHELF.h, SHELF.d], [SHELF.x, SHELF.h / 2, FACE + SHELF.d / 2], '#A9AEBA'),
+    slab([w, h, d - RECESS], [0, h / 2, -RECESS / 2]),
+    ...[-1, 1].map((s) => slab([side, h, RECESS], [s * (w / 2 - side / 2), h / 2, z])),
+    bar(0, SCREEN_HOLE.y - SCREEN_HOLE.h / 2),
+    bar(screenTop, TITLE_HOLE.y - TITLE_HOLE.h / 2),
+    bar(TITLE_HOLE.y + TITLE_HOLE.h / 2, h),
+    box([TITLE_HOLE.w, TITLE_HOLE.h, 0.02], [0, TITLE_HOLE.y, FACE - RECESS + 0.01], COLOURS.panel),
+    ...ring(SCREEN_HOLE, LIP, RECESS + 0.07, FACE - RECESS / 2 + 0.035, COLOURS.lip),
   ]
 }
 
-// Twin-bell alarm clock on the shelf's left corner
-function clockParts() {
-  const red = '#D8524A'
-  const r = 0.36
-  const disc = (radius, depth, z, color) => paint(at(new THREE.CylinderGeometry(radius, radius, depth, 20), [0, 0, z], [Math.PI / 2, 0, 0]), color)
-  const parts = [disc(r, 0.3, 0, red), disc(r * 1.05, 0.05, 0.14, '#B93F3A'), disc(r * 0.84, 0.04, 0.165, '#F6EFE2')]
-  for (let i = 0; i < 12; i++) {
-    const a = (i * Math.PI) / 6
-    parts.push(box([0.018, i % 3 ? 0.03 : 0.055, 0.01], [Math.sin(a) * r * 0.7, Math.cos(a) * r * 0.7, 0.19], '#3a3540', [0, 0, -a]))
-  }
-  parts.push(box([0.034, 0.17, 0.014], [-0.05, 0.065, 0.195], '#2b2830', [0, 0, 0.7]))
-  parts.push(box([0.026, 0.25, 0.014], [0.055, 0.1, 0.205], '#2b2830', [0, 0, -0.5]))
-  for (const s of [-1, 1]) {
-    parts.push(paint(at(new THREE.SphereGeometry(0.17, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), [s * 0.23, r * 0.9, 0], [0, 0, -s * 0.55]), '#E0685C'))
-    parts.push(paint(at(new THREE.SphereGeometry(0.03, 8, 6), [s * 0.32, r * 0.9 + 0.15, 0]), '#3a3540'))
-    parts.push(box([0.07, 0.2, 0.09], [s * 0.22, -r * 0.95, 0], '#3a3540', [0, 0, s * 0.45]))
-  }
-  parts.push(box([0.03, 0.14, 0.03], [0, r + 0.08, 0], '#3a3540'), box([0.09, 0.07, 0.07], [0, r + 0.16, 0], '#3a3540'))
-  parts.forEach((g) => at(g, [SHELF.x - SHELF.w / 2 + 0.46, SHELF.h + r * 1.2, FACE + SHELF.d / 2 - 0.02], [0, 0.12, 0]))
-  return parts
-}
-
 // pad = px of empty border on every side, for the glow
-const TITLE_PX = [1136, 180]
-function titleTexture(colour, blur = 0, pad = 0) {
-  return canvasTexture(TITLE_PX[0] + 2 * pad, TITLE_PX[1] + 2 * pad, (g, W, H) => {
-    g.font = "800 158px 'Nunito', system-ui, sans-serif"
-    g.textAlign = 'center'
-    g.textBaseline = 'middle'
-    g.fillStyle = colour
-    if (blur) {
-      g.shadowColor = colour
-      g.shadowBlur = blur
-    }
-    g.save()
-    const fit = (TITLE_PX[0] - 24) / g.measureText('LEADERBOARD').width
-    g.translate(W / 2, H / 2 + 8)
-    g.scale(fit, 1)
-    g.fillText('LEADERBOARD', 0, 0)
-    g.restore()
-  })
-}
-
-function drawReset(g, W, H, until) {
-  g.fillStyle = INK
-  g.fillRect(0, 0, W, H)
+const TITLE_PX = [1136, 205]
+const drawTitle = (colour, blur = 0) => (g, W, H) => {
+  g.clearRect(0, 0, W, H)
+  g.save()
+  g.font = "700 190px 'Dosis', system-ui, sans-serif"
+  g.letterSpacing = '6px'
   g.textAlign = 'center'
   g.textBaseline = 'middle'
-  g.fillStyle = '#FFC436'
-  g.font = "800 74px 'Nunito', system-ui, sans-serif"
-  g.fillText('RESET', W / 2, H * 0.34)
-  g.fillStyle = '#FFFFFF'
-  g.font = `700 44px ${MONO}`
-  g.fillText(until, W / 2, H * 0.76)
+  g.lineJoin = 'round'
+  g.fillStyle = g.strokeStyle = colour
+  g.lineWidth = 7 // a little fatter than Dosis Bold
+  if (blur) {
+    g.shadowColor = colour
+    g.shadowBlur = blur
+  }
+  g.translate(W / 2, H / 2 + 8)
+  g.scale((TITLE_PX[0] - 30) / g.measureText('LEADERBOARD').width, 1)
+  g.strokeText('LEADERBOARD', 3, 0)
+  g.fillText('LEADERBOARD', 3, 0)
+  g.restore()
 }
+const titleFace = drawTitle('#FCE9A2')
+const titleHalo = drawTitle('#FF8A2A', 40)
 
 /* ---------------- Feather flags ---------------- */
 const FLAGS = FEATHER_FLAGS.filter((f) => !f.hidden)
-const FLAG = { w: 0.92, y0: 0.7, y1: 4.5 }
+const FLAG = { w: 0.92, y0: 0.7, y1: 4.5, hem: 0.14 } // hem = how far the bottom edge climbs
 function featherGeometry() {
   const { w, y0, y1 } = FLAG
   const s = new THREE.Shape()
   s.moveTo(0, y0)
-  s.lineTo(w * 0.86, y0 + 0.14)
+  s.lineTo(w * 0.86, y0 + FLAG.hem)
   s.lineTo(w, y1 - 1)
   s.quadraticCurveTo(w * 0.98, y1 - 0.08, 0.06, y1)
   s.lineTo(0, y1)
@@ -116,30 +102,37 @@ function featherGeometry() {
   g.computeVertexNormals()
   return g
 }
-const featherTexture = ({ text, color }) =>
-  canvasTexture(256, 1056, (g, W, H) => {
-    g.fillStyle = color
-    g.fillRect(0, 0, W, H)
-    g.fillStyle = '#F6F1E6'
-    g.fillRect(0, H - 46, W, 12)
-    g.translate(W / 2 - 6, H / 2 + 40)
-    g.rotate(-Math.PI / 2)
-    g.textAlign = 'center'
-    g.textBaseline = 'middle'
-    const size = text.length > 8 ? 74 : 150
-    g.font = `700 ${size}px 'Khand', 'Nunito', sans-serif`
-    g.fillText(text, 0, 6)
-  })
+const drawFeather = ({ text, color }) => (g, W, H) => {
+  g.fillStyle = color
+  g.fillRect(0, 0, W, H)
+  g.fillStyle = '#F6F1E6'
+  // Stripe parallel to the slanted bottom edge
+  const rise = ((FLAG.hem / (FLAG.y1 - FLAG.y0)) * H) / 0.86
+  g.beginPath()
+  g.moveTo(0, H - 34)
+  g.lineTo(W, H - 34 - rise)
+  g.lineTo(W, H - 46 - rise)
+  g.lineTo(0, H - 46)
+  g.fill()
+  g.save()
+  g.translate(W / 2 - 6, H / 2 + 40)
+  g.rotate(-Math.PI / 2)
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.font = `700 ${text.length > 8 ? 74 : 150}px 'Dosis', sans-serif`
+  g.fillText(text, 0, 6)
+  g.restore()
+}
 const flagParts = () => [
   box([0.8, 0.14, 0.8], [0, 0.07, 0], '#3f424d'),
   paint(at(new THREE.CylinderGeometry(0.03, 0.04, 4.45, 8), [0, 2.32, 0]), '#4d505c'),
 ]
 
 /* ---------------- Assembly ---------------- */
-const pose = ({ x, z, yaw }) => new THREE.Matrix4().makeRotationY(yaw).setPosition(x, 0, z)
+const pose = ({ x, z, yaw, scale = 1 }) => new THREE.Matrix4().makeRotationY(yaw).scale(new THREE.Vector3(scale, scale, scale)).setPosition(x, 0, z)
 
 function build() {
-  const mono = [...monolithParts(), ...clockParts()]
+  const mono = boardParts()
   const flag = flagParts()
   const feather = featherGeometry()
   const shadow = shadowDecal(
@@ -150,15 +143,14 @@ function build() {
     48
   )
   const screen = (w, h) => canvasTexture(w, h, (g) => g.fillRect(0, 0, w, h))
-  const board = screen(768, 1024)
-  const reset = screen(460, 180)
-  const title = titleTexture('#FFD23F')
-  const titleGlow = titleTexture('#FFB020', 34, GLOW_PAD)
-  const cloth = FLAGS.map(featherTexture)
+  const board = screen(...SCREEN_PX)
+  const title = canvasTexture(...TITLE_PX, titleFace)
+  const titleGlow = canvasTexture(TITLE_PX[0] + 2 * GLOW_PAD, TITLE_PX[1] + 2 * GLOW_PAD, titleHalo)
+  const cloth = FLAGS.map((f) => canvasTexture(256, 1056, drawFeather(f)))
   const basic = (map, rest) => new THREE.MeshBasicMaterial({ map, toneMapped: false, ...rest })
   return {
     shadow,
-    tex: { board, reset, title, titleGlow, cloth },
+    tex: { board, title, titleGlow, cloth },
     geo: {
       mono: merge(mono),
       flag: merge(flag),
@@ -166,66 +158,109 @@ function build() {
       screen: new THREE.PlaneGeometry(SCREEN.w, SCREEN.h),
       title: new THREE.PlaneGeometry(TITLE.w, TITLE.h),
       titleGlow: new THREE.PlaneGeometry(TITLE.w * (1 + (2 * GLOW_PAD) / TITLE_PX[0]), TITLE.h * (1 + (2 * GLOW_PAD) / TITLE_PX[1])),
-      reset: new THREE.PlaneGeometry(1.24, 0.486),
     },
     mat: {
       paint: paintedMaterial({ glow: 0.28, roughness: 0.85 }),
       board: basic(board),
-      reset: basic(reset),
-      title: basic(title, { alphaTest: 0.5 }),
-      titleSide: basic(title, { alphaTest: 0.5, color: '#c98a1e' }),
-      titleGlow: basic(titleGlow, { transparent: true, opacity: 0.5, depthWrite: false }),
+      // (blended, not cut out with alphaTest: that left jagged edges)
+      title: basic(title, { transparent: true, depthWrite: false }),
+      titleSide: basic(title, { transparent: true, depthWrite: false, color: '#d9822e' }),
+      titleGlow: basic(titleGlow, { transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }),
       cloth: cloth.map((map) => new THREE.MeshStandardMaterial({ map, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.35, roughness: 0.9, side: THREE.DoubleSide })),
     },
+  }
+}
+
+/* A new time on the board: once the camera is there (`wait`), the row comes in at the bottom, rests,
+   climbs a place per `step` (never longer than `most`) and stays a moment. Seconds. */
+const CLIMB = { wait: 1.2, enter: 0.35, rest: 0.45, step: 0.42, most: 2.6, stay: 1.5 }
+const smooth = (x) => x * x * (3 - 2 * x)
+const clamp01 = (x) => Math.min(1, Math.max(0, x))
+function climbAt(t, from, to) {
+  const places = from - to
+  const step = Math.min(CLIMB.step, CLIMB.most / Math.max(1, places))
+  const up = Math.min(places, Math.max(0, (t - CLIMB.wait - CLIMB.enter - CLIMB.rest) / step))
+  return {
+    enter: smooth(clamp01((t - CLIMB.wait) / CLIMB.enter)),
+    pos: from - (Math.floor(up) + smooth(up % 1)), // a little stop at every place
+    done: t > CLIMB.wait + CLIMB.enter + CLIMB.rest + places * step + CLIMB.stay,
   }
 }
 
 export default function RaceTrackside() {
   const p = useBuilt(build)
   const board = useRef()
-  const reset = useRef()
   const rows = useRaceStore((s) => s.leaderboard)
   const highlight = useRaceStore((s) => s.submittedId)
   const resetAt = useRaceStore((s) => s.resetTimestamp)
+  const climbing = useRaceStore((s) => s.isBoardShow)
+  const climbT = useRef(0)
 
-  useEffect(() => redraw(board.current, (g, w, h) => drawBoard(g, w, h, rows, highlight)), [p, rows, highlight])
+  const title = useRef()
+  const halo = useRef()
+  const cloth = useRef([])
+  const [fontsIn, setFontsIn] = useState(false)
+
   useEffect(() => {
-    const draw = () => redraw(reset.current, (g, w, h) => drawReset(g, w, h, `in ${formatUntil(resetAt)}`))
-    draw()
-    const id = setInterval(() => {
-      draw()
-      if (resetAt && Date.now() > resetAt) useRaceStore.getState().loadLeaderboard() // a new week
-    }, 60000)
+    let on = true
+    Promise.all(["700 60px 'Dosis'", "400 60px 'Khand'", "700 60px 'Khand'"].map((f) => document.fonts.load(f)))
+      .catch(() => {})
+      .then(() => on && setFontsIn(true))
+    return () => {
+      on = false
+    }
+  }, [])
+  useEffect(() => {
+    redraw(title.current, titleFace)
+    redraw(halo.current, titleHalo)
+    FLAGS.forEach((f, i) => redraw(cloth.current[i], drawFeather(f)))
+  }, [p, fontsIn])
+  useEffect(() => {
+    climbT.current = 0
+    if (!climbing) redraw(board.current, (g, w, h) => drawBoard(g, w, h, rows, highlight))
+  }, [p, rows, highlight, fontsIn, climbing])
+  useFrame((_, delta) => {
+    if (!climbing) return
+    climbT.current += Math.min(delta, 1 / 20)
+    const climb = climbAt(climbT.current, rows.length - 1, rows.findIndex((r) => r.id === highlight))
+    redraw(board.current, (g, w, h) => drawBoard(g, w, h, rows, highlight, climb))
+    if (climb.done) useRaceStore.getState().endBoardShow()
+  })
+  // A new week empties the board (raceLeaderboardService)
+  useEffect(() => {
+    const id = setInterval(() => resetAt && Date.now() > resetAt && useRaceStore.getState().loadLeaderboard(), 60000)
     return () => clearInterval(id)
-  }, [p, resetAt])
+  }, [resetAt])
 
   return (
     <group name="raceTrackside">
       <mesh geometry={p.shadow.geometry} material={p.shadow.material} renderOrder={1} />
 
       <RigidBody type="fixed" colliders={false} position={[MONOLITH.x, 0, MONOLITH.z]} rotation={[0, MONOLITH.yaw, 0]}>
-        <CuboidCollider args={[FRAME.w / 2 + 0.15, FRAME.h / 2, FRAME.d / 2 + 0.1]} position={[0, FRAME.h / 2, 0]} friction={0.1} />
-        <CuboidCollider args={[SHELF.w / 2, 0.6, SHELF.d / 2]} position={[SHELF.x, 0.6, FACE + SHELF.d / 2]} friction={0.1} />
-        <mesh geometry={p.geo.mono} material={p.mat.paint} />
-        <mesh ref={board} geometry={p.geo.screen} material={p.mat.board} position={[0, SCREEN.y, FACE - 0.17]} />
-        <mesh ref={reset} geometry={p.geo.reset} material={p.mat.reset} position={[SHELF.x + 0.42, SHELF.h / 2, FACE + SHELF.d + 0.006]} />
-        {/* Raised letters: stacked cut-outs, the front one bright */}
-        {Array.from({ length: TITLE.layers }, (_, i) => (
-          <mesh
-            key={i}
-            geometry={p.geo.title}
-            material={i === TITLE.layers - 1 ? p.mat.title : p.mat.titleSide}
-            position={[0, TITLE.y, FACE - 0.02 + i * TITLE.step]}
-          />
-        ))}
-        <mesh geometry={p.geo.titleGlow} material={p.mat.titleGlow} position={[0, TITLE.y, FACE - 0.025 + (TITLE.layers - 1) * TITLE.step]} renderOrder={2} />
+        <CuboidCollider args={[FRAME.w / 2, FRAME.h / 2, FRAME.d / 2 + 0.07].map((v) => v * MONOLITH.scale)} position={[0, (FRAME.h / 2) * MONOLITH.scale, 0]} friction={0.1} />
+        <group scale={MONOLITH.scale}>
+          <mesh geometry={p.geo.mono} material={p.mat.paint} />
+          <mesh ref={board} geometry={p.geo.screen} material={p.mat.board} position={[0, SCREEN_HOLE.y, FACE - RECESS + 0.02]} />
+          {/* Raised letters: stacked cut-outs, the front one bright */}
+          {Array.from({ length: TITLE.layers }, (_, i) => (
+            <mesh
+              key={i}
+              ref={i ? undefined : title}
+              geometry={p.geo.title}
+              material={i === TITLE.layers - 1 ? p.mat.title : p.mat.titleSide}
+              position={[0, TITLE_HOLE.y, FACE - RECESS + 0.045 + i * TITLE.step]}
+              renderOrder={3 + i}
+            />
+          ))}
+          <mesh ref={halo} geometry={p.geo.titleGlow} material={p.mat.titleGlow} position={[0, TITLE_HOLE.y, FACE - RECESS + 0.03]} renderOrder={2} />
+        </group>
       </RigidBody>
 
       {FLAGS.map((f, i) => (
         <RigidBody key={f.text} type="fixed" colliders={false} position={[f.x, 0, f.z]} rotation={[0, f.yaw, 0]}>
           <CuboidCollider args={[0.4, 0.8, 0.4]} position={[0, 0.8, 0]} friction={0.1} />
           <mesh geometry={p.geo.flag} material={p.mat.paint} />
-          <mesh geometry={p.geo.feather} material={p.mat.cloth[i]} />
+          <mesh ref={(m) => void (cloth.current[i] = m)} geometry={p.geo.feather} material={p.mat.cloth[i]} />
         </RigidBody>
       ))}
     </group>

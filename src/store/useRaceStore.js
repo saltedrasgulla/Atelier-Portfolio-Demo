@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { useWorldStore, cartTelemetry } from './useWorldStore'
 import { useAchievementStore } from './useAchievementStore'
 import { GRID, FINISH_INDEX, podiumSpot } from '../data/raceLayout'
-import { getLeaderboard, submitLapTime, TOP } from '../services/raceLeaderboardService'
+import { getLeaderboard, submitLapTime, SEEDS, TOP } from '../services/raceLeaderboardService'
 
 /* Time trial on the running track (src/data/raceLayout.js, src/components/race/).
    IDLE → COUNTDOWN (cart locked in the grid box, guardrails up) → RACING → FINISHED → IDLE.
@@ -51,12 +51,12 @@ export const useRaceStore = create((set, get) => {
       snap: Math.hypot(p.x - GRID.x, p.z - GRID.z) > SNAP_BEYOND,
       race: true,
     })
-    set((s) => ({ raceState: 'COUNTDOWN', countdownStep: 0, nextCheckpointIndex: 0, isResultsModalOpen: false, podiumRank: null, raceSeq: s.raceSeq + 1 }))
+    set((s) => ({ raceState: 'COUNTDOWN', countdownStep: 0, nextCheckpointIndex: 0, isResultsModalOpen: false, isBoardShow: false, podiumRank: null, raceSeq: s.raceSeq + 1 }))
   }
   const toIdle = () => {
     raceCart.locked = false
     raceCart.bounce = null
-    set({ raceState: 'IDLE', countdownStep: 0, nextCheckpointIndex: 0, isResultsModalOpen: false })
+    set({ raceState: 'IDLE', countdownStep: 0, nextCheckpointIndex: 0, isResultsModalOpen: false, isBoardShow: false })
   }
 
   return {
@@ -75,9 +75,13 @@ export const useRaceStore = create((set, get) => {
     madeTop10: false,
     podiumRank: null, // 1–3 = the stage is up (top-three lap), until the cart leaves it or races again
 
-    leaderboard: [],
+    leaderboard: SEEDS,
     resetTimestamp: 0,
     submittedId: null, // the row just added (highlighted on the board)
+    // After the initials: the card steps aside, the camera looks at the board and the new row climbs
+    // from the bottom to its place (RaceTrackside plays it and ends it, CameraRig aims)
+    isBoardShow: false,
+    endBoardShow: () => set({ isBoardShow: false }),
     loadLeaderboard: async () => {
       const { entries, resetAt } = await getLeaderboard()
       set({ leaderboard: entries, resetTimestamp: resetAt })
@@ -149,7 +153,8 @@ export const useRaceStore = create((set, get) => {
       const { lastLapTimeMs } = get()
       if (!lastLapTimeMs || get().submittedId) return
       const { entries, resetAt, id } = await submitLapTime({ initials, country, timeMs: lastLapTimeMs })
-      set({ leaderboard: entries, resetTimestamp: resetAt, submittedId: id })
+      // (the card may have been closed meanwhile)
+      set({ leaderboard: entries, resetTimestamp: resetAt, submittedId: id, isBoardShow: get().isResultsModalOpen && entries.some((e) => e.id === id) })
     },
   }
 })

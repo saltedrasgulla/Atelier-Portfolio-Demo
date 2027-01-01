@@ -129,7 +129,7 @@ export default function RaceHud({ anyModalOpen }) {
           cursor: 'pointer',
         }}
       >
-        PRESS ENTER / SPACE OR CLICK · START RACE
+        PRESS ENTER · START RACE
       </button>
 
       {raceState !== 'IDLE' && <LapTimer />}

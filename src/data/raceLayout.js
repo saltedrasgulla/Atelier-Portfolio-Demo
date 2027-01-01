@@ -13,9 +13,15 @@ export const R_OUT = T.trackOuterRadius // outer edge of the last lane
 export const R_MID = (R_IN + R_OUT) / 2
 export const LANES_W = R_OUT - R_IN
 
-// Guardrails: outside the pale apron, and on the grass just inside lane 1
+// The track's edges: everything beside it (gantry, leaderboard, stage, chicane) is placed from these
 export const RAIL_IN = R_IN - 0.85
 export const RAIL_OUT = R_OUT + T.apronWidth + 0.25
+// The pop-up guardrails' front faces, a little clear of the curbs (RaceGuardrails.jsx)
+export const CURB_IN = R_IN - 0.62 // the curbs' far edges: on the grass inside lane 1,
+export const CURB_OUT = R_OUT + T.apronWidth // on the pale apron outside
+export const CURB_OFFSET = 0.38
+export const FENCE_IN = CURB_IN - CURB_OFFSET
+export const FENCE_OUT = CURB_OUT + CURB_OFFSET
 
 // Start / finish on the east straight
 export const START_X = CX + R_MID
@@ -46,9 +52,12 @@ export const WALLS = [
   { z: WEST_N + 36.3, edge: CX - (R_IN - 0.5), tip: CX - (RAIL_OUT - GAP) }, // from the inner (east) edge
 ]
 
-// Leaderboard corner: the strip of lawn between the outer guardrail and the west road
+// Leaderboard: on the edge of the football field just inside the inner guardrail, flat along the track by
+// the start box, facing the lanes (Vibhu, like Bruno's; was on the road side)
+export const MONOLITH = { x: CX + RAIL_IN - 1.4, z: START_Z + 7.9, yaw: Math.PI / 2, scale: 1.68 }
+
+// The strip of lawn between the outer guardrail and the west road
 const SIDE_X = CX + RAIL_OUT + 2.75
-export const MONOLITH = { x: SIDE_X, z: START_Z + 3.4, yaw: 0.72 }
 // Winners' stage (hidden until a top-three lap, RacePodium.jsx): each step holds the whole cart. Faces
 // the road (+X) so it fits the strip. Steps in its own space: x along the stage, seen from the front.
 export const PODIUM = {
@@ -82,7 +91,7 @@ export const isOnTrack = (x, z) => {
 /* Yaw rate (rad/s) that turns a cart nosing into a guardrail to run along it. The driving model sets
    the heading itself, so without this a steep hit just pins the cart against the rail.
    dir = heading (unit, x / z); 0 when it isn't touching or isn't pointing into a rail. */
-const ASSIST = { rate: 5, reach: 0.1, front: 1.28, side: 0.7 }
+const ASSIST = { rate: 5, reach: 0.02, front: 1.28, side: 0.7 }
 export function railAssist(px, pz, dx, dz) {
   const cz = Math.min(CZ + HALF_S, Math.max(CZ - HALF_S, pz))
   const r = Math.hypot(px - CX, pz - cz) || 1
@@ -90,7 +99,7 @@ export function railAssist(px, pz, dx, dz) {
   const nz = (pz - cz) / r
   const out = dx * nx + dz * nz // > 0: towards the outer rail
   const into = Math.abs(out)
-  const gap = out > 0 ? RAIL_OUT - r : r - RAIL_IN
+  const gap = out > 0 ? FENCE_OUT - r : r - FENCE_IN
   if (into < 0.03 || gap > ASSIST.front * into + ASSIST.side * Math.sqrt(1 - Math.min(1, into * into)) + ASSIST.reach) return 0
   // Along the rail: the racing direction, unless the cart is clearly going the other way
   const back = dx * nz - dz * nx < -0.3 ? -1 : 1

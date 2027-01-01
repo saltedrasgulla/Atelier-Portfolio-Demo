@@ -8,78 +8,129 @@ import * as THREE from 'three'
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
 import { useRaceStore } from '../../store/useRaceStore'
 import { playRailRise } from '../../utils/sfx'
-import { CX, CZ, HALF_S, R_IN, R_OUT, RAIL_IN, RAIL_OUT } from '../../data/raceLayout'
-import { RUNNING_TRACK_CONFIG as T } from '../landmarks/RunningTrack'
+import { CX, CZ, HALF_S, R_IN, R_OUT, CURB_IN, CURB_OUT, CURB_OFFSET, FENCE_IN, FENCE_OUT, GANTRY_Z } from '../../data/raceLayout'
 import { useBuilt, pushQuad, quads, toGeometry, paintedMaterial } from './raceKit'
+
+const TRACK_GUARDRAIL_CONFIG = {
+  // Highway barrier: a W-beam floating over an open gap
+  railBottomY: 0.48,
+  railTopY: 0.94,
+  railDepth: 0.16,
+  sheet: 0.035, // thickness of the steel
+  curbOffsetMeters: CURB_OFFSET, // curb edge → rail front; set in raceLayout.js (the driving model needs it too)
+
+  // Posts behind the beam, away from the track
+  postSpacingMeters: 2.35,
+  postWidth: 0.11,
+  postDepth: 0.13,
+  postTopY: 0.8, // (at 0.88 the tops showed over the beam from the follow camera)
+
+  // Satin slate steel
+  railColor: '#565E72',
+  postColor: '#3E4454',
+  railRoughness: 0.44,
+  railMetalness: 0.28,
+  glow: 0.55, // the campus light is dim: without it the steel turns black
+
+  curveSegmentsPerBend: 48,
+  straightSegments: 24,
+  profileSegments: 20, // over the beam's height
+}
+const C = TRACK_GUARDRAIL_CONFIG
+const SIDES = [[FENCE_IN, 1], [FENCE_OUT, -1]] // radius of the front face, which way it looks (+1 = away from the field)
 
 const DOWN = -1.1
 const RISE = 9 // damp rate: up in ~0.45 s
-const POST_GAP = 2.2
-const RAIL_COLOR = '#34394A'
-// W-beam cross-section: [toward the track, height], the front from the bottom up
-const W_BEAM = [[0, 0.41], [0.08, 0.45], [0.08, 0.53], [0.015, 0.58], [0.08, 0.63], [0.08, 0.71], [0, 0.75]]
-const BACK = -0.035
 const WALL = { h: 1.2, half: 0.2, segs: 24 } // colliders, per bend
 
 // Points along the oval at radius r, with the direction pointing away from the field: [x, z, nx, nz]
-const BEND = 48
 function loop(r) {
   const pts = []
-  for (const [cz, a0] of [[CZ - HALF_S, 0], [CZ + HALF_S, Math.PI]]) {
-    for (let i = 0; i <= BEND; i++) {
-      const a = a0 - (Math.PI * i) / BEND
-      pts.push([CX + r * Math.cos(a), cz + r * Math.sin(a), Math.cos(a), Math.sin(a)])
+  for (const [s, a0] of [[-1, 0], [1, Math.PI]]) {
+    for (let i = 0; i <= C.curveSegmentsPerBend; i++) {
+      const a = a0 - (Math.PI * i) / C.curveSegmentsPerBend
+      pts.push([CX + r * Math.cos(a), CZ + s * HALF_S + r * Math.sin(a), Math.cos(a), Math.sin(a)])
     }
+    // the straight after this bend, on to the next one
+    for (let i = 1; i < C.straightSegments; i++) pts.push([CX + s * r, CZ + s * HALF_S * (1 - (2 * i) / C.straightSegments), s, 0])
   }
   return pts
 }
 
-// side: which way the front faces along the normal (+1 = away from the field)
-function railGeometry(r, side) {
-  const pts = loop(r)
-  const profile = [...W_BEAM, [BACK, 0.75], [BACK, 0.41]]
-  const out = quads()
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i]
-    const q = pts[(i + 1) % pts.length]
-    for (let k = 0; k < profile.length; k++) {
-      const [u0, y0] = profile[k]
-      const [u1, y1] = profile[(k + 1) % profile.length]
-      const v = (pt, u, y) => [pt[0] + pt[2] * u * side, y, pt[1] + pt[3] * u * side]
-      const nu = (y1 - y0) * side // outward for a front drawn bottom → top
-      pushQuad(out, v(p, u0, y0), v(q, u0, y0), v(q, u1, y1), v(p, u1, y1), [p[2] * nu, u0 - u1, p[3] * nu])
-    }
+/* W-beam cross-section as strips of [u, y, normal u, normal y, shade]; u = 0 at the ridges' front, < 0
+   behind. Two rounded ridges, a deep groove between them; the back follows the front. */
+function beamStrips() {
+  const { railBottomY: y0, railTopY: y1, sheet } = C
+  const swing = C.railDepth - sheet
+  const at = (t) => -swing * (1 - Math.sin(2 * Math.PI * t) ** 2) ** 1.5
+  const front = []
+  for (let i = 0; i <= C.profileSegments; i++) {
+    const t = i / C.profileSegments
+    const slope = (at(Math.min(1, t + 0.01)) - at(Math.max(0, t - 0.01))) / ((Math.min(1, t + 0.01) - Math.max(0, t - 0.01)) * (y1 - y0))
+    const len = Math.hypot(1, slope)
+    const open = 1 + at(t) / swing // 1 on a ridge, 0 down in the groove
+    front.push([at(t), y0 + t * (y1 - y0), 1 / len, -slope / len, 0.55 + 0.45 * open])
   }
-  return toGeometry(out)
+  const back = front.map(([u, y, nu, ny]) => [u - sheet, y, -nu, -ny, 0.85])
+  const lip = ([u, y], ny) => [[u, y, 0, ny, 1], [u - sheet, y, 0, ny, 1]]
+  return [front, back, lip(front[0], -1), lip(front.at(-1), 1)]
 }
 
-// Posts every POST_GAP metres along both loops, as instance matrices
+function railGeometry(r, side) {
+  const pts = loop(r)
+  const steel = new THREE.Color(C.railColor)
+  const position = []
+  const normal = []
+  const color = []
+  const index = []
+  for (const strip of beamStrips()) {
+    const first = position.length / 3
+    const m = strip.length
+    for (const [x, z, nx, nz] of pts) {
+      for (const [u, y, nu, ny, shade] of strip) {
+        position.push(x + nx * u * side, y, z + nz * u * side)
+        normal.push(nx * nu * side, ny, nz * nu * side)
+        // Sunlit tops, dark undersides and groove
+        const k = shade * (0.85 + 0.95 * Math.max(0, ny) - 0.4 * Math.max(0, -ny))
+        color.push(steel.r * k, steel.g * k, steel.b * k)
+      }
+    }
+    // Turn the strip's faces the way its normals point (checked on the first one)
+    const v = (i) => new THREE.Vector3().fromArray(position, (first + i) * 3)
+    const face = v(1).sub(v(0)).cross(v(m).sub(v(0)))
+    const flip = face.dot(new THREE.Vector3().fromArray(normal, first * 3).add(new THREE.Vector3().fromArray(normal, (first + 1) * 3))) < 0
+    for (let i = 0; i < pts.length; i++) {
+      for (let k = 0; k < m - 1; k++) {
+        const a = first + i * m + k
+        const b = first + ((i + 1) % pts.length) * m + k
+        index.push(...(flip ? [a, b, a + 1, a + 1, b, b + 1] : [a, a + 1, b, a + 1, b + 1, b]))
+      }
+    }
+  }
+  return toGeometry({ position, normal, color }).setIndex(index)
+}
+
+// Posts at even steps along both loops, as instance matrices; the gantry's towers stand midway between two
 function postMatrices() {
   const list = []
-  for (const [r, side] of [[RAIL_IN, 1], [RAIL_OUT, -1]]) {
+  for (const [r, side] of SIDES) {
     const pts = loop(r)
-    const total = 2 * Math.PI * r + 4 * HALF_S
-    const n = Math.round(total / POST_GAP)
-    let i = 0
-    let from = 0
+    const ends = [] // length run at the end of each segment
+    pts.reduce((sum, a, i) => {
+      const b = pts[(i + 1) % pts.length]
+      return (ends[i] = sum + Math.hypot(b[0] - a[0], b[1] - a[1]))
+    }, 0)
+    const total = ends.at(-1)
+    const n = Math.round(total / C.postSpacingMeters)
+    const gantry = total - (GANTRY_Z - (CZ - HALF_S)) // the loop ends down the east straight
+    const u = -(C.railDepth + C.postDepth / 2) * side
     for (let k = 0; k < n; k++) {
-      const want = (k * total) / n
-      for (;;) {
-        const a = pts[i % pts.length]
-        const b = pts[(i + 1) % pts.length]
-        const len = Math.hypot(b[0] - a[0], b[1] - a[1])
-        if (from + len >= want || i > 2 * pts.length) {
-          const t = Math.min(1, (want - from) / len)
-          const nx = a[2] + (b[2] - a[2]) * t
-          const nz = a[3] + (b[3] - a[3]) * t
-          const u = -0.085 * side
-          const m = new THREE.Matrix4().makeRotationY(Math.atan2(nx, nz))
-          list.push(m.setPosition(a[0] + (b[0] - a[0]) * t + nx * u, 0.36, a[1] + (b[1] - a[1]) * t + nz * u))
-          break
-        }
-        from += len
-        i++
-      }
+      const want = (gantry + ((k + 0.5) * total) / n) % total
+      const i = ends.findIndex((e) => e >= want)
+      const from = i ? ends[i - 1] : 0
+      const t = (want - from) / (ends[i] - from)
+      const [x, z, nx, nz] = pts[i].map((v, c) => v + (pts[(i + 1) % pts.length][c] - v) * t)
+      list.push(new THREE.Matrix4().makeRotationY(Math.atan2(nx, nz)).setPosition(x + nx * u, C.postTopY / 2, z + nz * u))
     }
   }
   return list
@@ -90,7 +141,7 @@ function curbGeometry() {
   const orange = new THREE.Color('#F08A5D')
   const cream = new THREE.Color('#FAF3E8')
   const out = quads()
-  for (const [r0, r1] of [[R_IN - 0.62, R_IN - 0.07], [R_OUT + 0.07, R_OUT + T.apronWidth]]) {
+  for (const [r0, r1] of [[CURB_IN, R_IN - 0.07], [R_OUT + 0.07, CURB_OUT]]) {
     const blocks = Math.round((Math.PI * r1) / 1.9 / 2) * 2 + 1
     const steps = 3
     for (const [cz, a0] of [[CZ - HALF_S, 0], [CZ + HALF_S, Math.PI]]) {
@@ -108,8 +159,8 @@ function curbGeometry() {
 // Collider boxes: one per straight, WALL.segs per bend, a little longer than their gap
 function wallBoxes() {
   const boxes = []
-  for (const [r, side] of [[RAIL_IN, 1], [RAIL_OUT, -1]]) {
-    const rc = r - side * (WALL.half - 0.08) // the front face sits on the rail's front
+  for (const [r, side] of SIDES) {
+    const rc = r - side * WALL.half // the front face sits on the rail's front
     for (const s of [-1, 1]) boxes.push({ args: [WALL.half, WALL.h / 2, HALF_S], position: [CX + s * rc, WALL.h / 2, CZ], yaw: 0 })
     const half = (rc * Math.tan(Math.PI / WALL.segs / 2)) * 1.03
     for (const [cz, dir] of [[CZ - HALF_S, -1], [CZ + HALF_S, 1]]) {
@@ -124,13 +175,14 @@ function wallBoxes() {
 const BOXES = wallBoxes()
 
 function build() {
-  const metal = { roughness: 0.42, metalness: 0.45, color: RAIL_COLOR, emissive: RAIL_COLOR, emissiveIntensity: 0.8 }
+  const metal = { roughness: C.railRoughness, metalness: C.railMetalness }
   return {
-    inner: railGeometry(RAIL_IN, 1),
-    outer: railGeometry(RAIL_OUT, -1),
-    post: new THREE.BoxGeometry(0.13, 0.72, 0.09),
+    inner: railGeometry(FENCE_IN, 1),
+    outer: railGeometry(FENCE_OUT, -1),
+    post: new THREE.BoxGeometry(C.postWidth, C.postTopY, C.postDepth),
     curbs: curbGeometry(),
-    rail: new THREE.MeshStandardMaterial(metal),
+    rail: paintedMaterial({ glow: C.glow, ...metal }),
+    steel: new THREE.MeshStandardMaterial({ ...metal, color: C.postColor, emissive: C.postColor, emissiveIntensity: C.glow }),
     paint: paintedMaterial({ glow: 0.4, roughness: 0.95 }),
   }
 }
@@ -165,7 +217,7 @@ export default function RaceGuardrails() {
       <group ref={group} position={[0, DOWN, 0]} visible={false} name="raceGuardrails">
         <mesh geometry={p.inner} material={p.rail} />
         <mesh geometry={p.outer} material={p.rail} />
-        <instancedMesh ref={posts} args={[p.post, p.rail, POSTS.length]} />
+        <instancedMesh ref={posts} args={[p.post, p.steel, POSTS.length]} />
       </group>
       {up && (
         <RigidBody type="fixed" colliders={false}>

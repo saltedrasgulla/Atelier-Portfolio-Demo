@@ -11,12 +11,36 @@ import { useRaceStore, raceCart, bounceCart } from '../../store/useRaceStore'
 import { useWorldStore, cartTelemetry } from '../../store/useWorldStore'
 import { playTyreBoing, playBarrelKnock } from '../../utils/sfx'
 import { BARRELS, WALLS, TYRE } from '../../data/raceLayout'
-import { useBuilt, at, box, paint, merge, paintedMaterial, castShadows, shadowDecal } from './raceKit'
+import { useBuilt, at, box, paint, merge, paintedMaterial, castShadows, shadowDecal, quads, toGeometry, CHARCOAL } from './raceKit'
+
+// The looks of the chicane. Its layout (spacing, stacks, gap to drive through) is TYRE / WALLS in raceLayout.js
+const CHICANE_BARRIER_CONFIG = {
+  // Tyre: ten corners seen from above, wide flat top, round belly, hole half as wide
+  tyreOuterRadius: TYRE.major + TYRE.minor, // 0.70, the colliders' radius
+  tyreInnerRadius: 0.35,
+  tyreTopScale: 0.93, // the flat top's radius, as a share of the belly's
+  tyreHeight: 2 * TYRE.minor * TYRE.flat, // 0.42
+  tyreRadialSegments: 10,
+  tyreGreyColor: '#535762', // just a little lighter than the charcoal
+  tyreDarkColor: CHARCOAL, // the start line's dark squares
+  tyreRoughness: 0.88,
+  tyreMetalness: 0,
+  tyreGlow: 0.4, // as the start line, so the two charcoals match
+
+  // Concrete blocks behind the stacks
+  blockCount: 3,
+  blockGap: 0.13,
+  blockBottomDepth: 0.78,
+  blockTopDepth: 0.43,
+  blockHeight: 1.2, // just under the stacks (1.25)
+  blockChamfer: 0.045,
+  concreteColor: '#8C857D',
+  concreteRoughness: 0.91,
+  concreteEnds: 0.42, // shade of the blocks' ends, so each one reads on its own
+}
+const C = CHICANE_BARRIER_CONFIG
 
 const ORANGE = '#F56A24'
-const TYRE_ORANGE = '#F26422'
-const RUBBER = '#2E3036'
-const CONCRETE = '#9E9690'
 
 /* ---------------- Barrels ---------------- */
 const BARREL = { h: 1.12, r: 0.42, top: 0.33, base: 0.56, baseH: 0.12 }
@@ -75,10 +99,10 @@ function Barrels({ geometry, material }) {
 }
 
 /* ---------------- Chicane ---------------- */
-const TYRE_H = 2 * TYRE.minor * TYRE.flat
-const OUTER = TYRE.major + TYRE.minor
+const TYRE_H = C.tyreHeight
+const OUTER = C.tyreOuterRadius
 const STACK_H = TYRE_H * TYRE.high
-const BLOCK = { n: 4, h: 0.98, d: 0.78, top: 0.34, z: OUTER + 0.42 } // z = behind the tyres' line
+const BLOCK_Z = OUTER + 0.03 + C.blockBottomDepth / 2 // behind the tyres' line
 
 // Every stack of both walls, from the free end inwards: { x, z, wall }
 const STACKS = WALLS.flatMap((w) => {
@@ -88,19 +112,69 @@ const STACKS = WALLS.flatMap((w) => {
 const BLOCKS = WALLS.flatMap((w) => {
   const dir = Math.sign(w.edge - w.tip)
   const from = w.tip + dir * OUTER // the last stack sticks out past the concrete
-  const len = Math.abs(w.edge - from) / BLOCK.n
-  return Array.from({ length: BLOCK.n }, (_, i) => ({ x: from + dir * (i + 0.5) * len, z: w.z + BLOCK.z, len: len - 0.05 }))
+  const len = Math.abs(w.edge - from) / C.blockCount
+  return Array.from({ length: C.blockCount }, (_, i) => ({ x: from + dir * (i + 0.5) * len, z: w.z + BLOCK_Z, len: len - C.blockGap }))
 })
-const TYRES = STACKS.flatMap((s, k) => Array.from({ length: TYRE.high }, (_, j) => ({ stack: k, j, orange: (s.i + j) % 2 === 0 })))
+const TYRES = STACKS.flatMap((s, k) => Array.from({ length: TYRE.high }, (_, j) => ({ stack: k, j, grey: (s.i + j) % 2 === 0 })))
 
-// Jersey barrier: straight foot, then sloping in to a narrow top
+// Baked light: soft lambert from the race props' sun side (as their drawn shadows), 1 = facing it
+const SUN_X = 0.5
+const SUN_Z = 0.87
+const sunlit = (x, z) => 0.66 + 0.42 * Math.max(0, x * SUN_X + z * SUN_Z) - 0.16 * Math.max(0, -x * SUN_X - z * SUN_Z)
+
+// Ten-cornered ring: a wide flat top, a round belly and a hole that narrows a little towards the middle
+function tyreGeometry() {
+  const r = C.tyreOuterRadius
+  const top = r * C.tyreTopScale
+  const hole = C.tyreInnerRadius
+  const h = C.tyreHeight / 2
+  // [radius, y, normal out, normal y, shade]; a side is smooth, top and bottom are flat
+  const strips = [
+    [[top, -h, 0.9, -0.43, 0.6], [r, -h * 0.35, 1, -0.1, 0.92], [r, h * 0.35, 1, 0.1, 1.05], [top, h, 0.9, 0.43, 1.12]],
+    [[top, h, 0, 1, 1.22], [hole, h, 0, 1, 1.22]],
+    [[hole, h, -1, 0, 0.85], [hole * 0.9, 0, -1, 0, 0.55], [hole, -h, -1, 0, 0.35]],
+    [[hole, -h, 0, -1, 0.5], [top, -h, 0, -1, 0.5]],
+  ]
+  const out = quads()
+  const n = C.tyreRadialSegments
+  const put = ([rad, y, no, ny, shade], a) => {
+    const [x, z] = [Math.cos(a), Math.sin(a)]
+    out.position.push(rad * x, y, rad * z)
+    out.normal.push(no * x, ny, no * z)
+    const k = no ? shade * sunlit(Math.sign(no) * x, Math.sign(no) * z) : shade
+    out.color.push(k, k, k)
+  }
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [(i * 2 * Math.PI) / n, ((i + 1) * 2 * Math.PI) / n]
+    for (const strip of strips) {
+      for (let k = 0; k < strip.length - 1; k++) {
+        const [p, q] = [strip[k], strip[k + 1]]
+        put(p, a), put(q, a), put(q, b), put(p, a), put(q, b), put(p, b)
+      }
+    }
+  }
+  return toGeometry(out)
+}
+
+// Chunky block, sloping in evenly to its top, its long top edges worn to a light chamfer
 function blockGeometry({ x, z, len }) {
-  const { h, d, top } = BLOCK
+  const { blockHeight: h, blockBottomDepth: d, blockTopDepth: top, blockChamfer: e } = C
   const shape = new THREE.Shape()
-  const pts = [[-d / 2, 0], [d / 2, 0], [d / 2, 0.16], [top / 2 + 0.06, 0.42], [top / 2, h], [-top / 2, h], [-top / 2 - 0.06, 0.42], [-d / 2, 0.16]]
+  const pts = [[-d / 2, 0], [d / 2, 0], [top / 2, h - e], [top / 2 - e, h], [e - top / 2, h], [-top / 2, h - e]]
   pts.forEach(([a, b], i) => shape[i ? 'lineTo' : 'moveTo'](a, b))
   const g = new THREE.ExtrudeGeometry(shape, { depth: len, bevelEnabled: false })
-  return paint(at(g, [x - len / 2, 0, z], [0, Math.PI / 2, 0]), CONCRETE)
+  paint(at(g, [x - len / 2, 0, z], [0, Math.PI / 2, 0]), C.concreteColor)
+  const { position, normal, color } = g.attributes
+  for (let i = 0; i < normal.count; i++) {
+    const [nx, ny, nz] = [normal.getX(i), normal.getY(i), normal.getZ(i)]
+    const up = position.getY(i) / h // darker towards the ground
+    let k = (0.62 + 0.42 * up) * (nz > 0 ? 1 : 0.75)
+    if (Math.abs(nx) > 0.9) k = C.concreteEnds * (0.75 + 0.35 * up)
+    else if (ny > 0.9) k = 1.3
+    else if (ny > 0.5) k = 1.75
+    color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k)
+  }
+  return g
 }
 
 function build() {
@@ -112,10 +186,10 @@ function build() {
     shadow,
     blocks: merge(blocks),
     barrel: merge(barrelParts()),
-    tyre: new THREE.TorusGeometry(TYRE.major, TYRE.minor, 7, 11).rotateX(Math.PI / 2).scale(1, TYRE.flat, 1),
-    concrete: paintedMaterial({ glow: 0.25, roughness: 0.9 }),
+    tyre: tyreGeometry(),
+    concrete: paintedMaterial({ glow: 0.25, roughness: C.concreteRoughness }),
     plastic: paintedMaterial({ glow: 0.32, roughness: 0.55 }),
-    rubber: paintedMaterial({ glow: 0.3, roughness: 0.75, instanced: true }),
+    rubber: paintedMaterial({ glow: C.tyreGlow, roughness: C.tyreRoughness, metalness: C.tyreMetalness }),
   }
 }
 
@@ -147,7 +221,7 @@ export default function RaceObstacles() {
 
   useEffect(() => {
     const c = new THREE.Color()
-    TYRES.forEach((t, i) => tyres.current.setColorAt(i, c.set(t.orange ? TYRE_ORANGE : RUBBER)))
+    TYRES.forEach((t, i) => tyres.current.setColorAt(i, c.set(t.grey ? C.tyreGreyColor : C.tyreDarkColor)))
     tyres.current.instanceColor.needsUpdate = true
     STACKS.forEach((_, k) => place(k))
     tyres.current.computeBoundingSphere()
@@ -188,7 +262,7 @@ export default function RaceObstacles() {
       <mesh geometry={p.shadow.geometry} material={p.shadow.material} renderOrder={1} />
       <RigidBody type="fixed" colliders={false}>
         {BLOCKS.map((b, i) => (
-          <CuboidCollider key={i} args={[b.len / 2 + 0.03, 0.6, BLOCK.d / 2]} position={[b.x, 0.6, b.z]} friction={0.1} />
+          <CuboidCollider key={i} args={[b.len / 2 + C.blockGap / 2, 0.6, C.blockBottomDepth / 2]} position={[b.x, 0.6, b.z]} friction={0.1} />
         ))}
         {STACKS.map((s, k) => (
           <CylinderCollider

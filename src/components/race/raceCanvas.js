@@ -92,31 +92,46 @@ export function drawFlag(g, code, x, y, w, h) {
   g.restore()
 }
 
-const MONO = "'JetBrains Mono', monospace"
+// The leaderboard's screen: letters in Dosis, numbers in Khand (as on the lap timer)
+const TEXT = "'Dosis', sans-serif"
+const DIGITS = "'Khand', sans-serif"
+const PLUM = '#211419'
 
-// The monolith's screen, 768 × 1024
-export function drawBoard(g, W, H, rows, highlightId) {
-  g.fillStyle = '#1F2028'
+/* climb = { pos, enter } while the highlighted row is on its way up: `pos` = the slot it's passing
+   (fractional), `enter` 0 → 1 = it coming in at the bottom. The rows it overtakes move down one. */
+export function drawBoard(g, W, H, rows, highlightId, climb = null) {
+  g.fillStyle = PLUM
   g.fillRect(0, 0, W, H)
   const top = 34
   const row = (H - 2 * top) / 10
   g.textBaseline = 'middle'
-  rows.forEach((r, i) => {
-    const y = top + (i + 0.5) * row
+  const place = rows.findIndex((r) => r.id === highlightId)
+  const draw = (r, slot) => {
     const mine = r.id === highlightId
+    const y = top + (slot + 0.5 + (mine && climb ? 0.7 * (1 - climb.enter) : 0)) * row
+    g.globalAlpha = mine && climb ? climb.enter : 1
     if (mine) {
-      g.fillStyle = '#FFC436'
-      g.fillRect(22, y - row / 2 + 6, W - 44, row - 12)
+      g.fillStyle = '#FFE27D'
+      g.beginPath()
+      g.roundRect(60, y - row / 2 + 4, W - 120, row - 8, 12)
+      g.fill()
     }
-    g.fillStyle = mine ? '#1F2028' : '#FFFFFF'
-    g.font = `800 52px ${MONO}`
+    const ink = mine ? PLUM : '#FFFFFF'
+    drawFlag(g, r.country, 262, y - 24, 72, 48)
+    g.fillStyle = ink
     g.textAlign = 'right'
-    g.fillText(String(i + 1), 112, y + 3)
-    drawFlag(g, r.country, 148, y - 25, 76, 50)
-    g.fillStyle = mine ? '#1F2028' : '#FFFFFF'
+    g.font = `${mine ? 700 : 400} 74px ${DIGITS}`
+    g.fillText(String(Math.round(slot) + 1), 196, y + 7)
+    g.fillText(formatLap(r.timeMs), W - 110, y + 7)
     g.textAlign = 'left'
-    g.fillText(r.initials, 262, y + 3)
-    g.textAlign = 'right'
-    g.fillText(formatLap(r.timeMs), W - 44, y + 3)
+    g.font = `700 64px ${TEXT}`
+    g.fillText(r.initials, 420, y + 3)
+  }
+  rows.slice(0, 10).forEach((r, i) => {
+    if (i === place) return
+    // below the new row: one slot higher until it has gone past
+    draw(r, climb && i > place ? i - 1 + Math.min(1, Math.max(0, i - climb.pos)) : i)
   })
+  if (place >= 0) draw(rows[place], climb ? climb.pos : place) // on top of the ones it passes
+  g.globalAlpha = 1
 }
