@@ -77,7 +77,7 @@ export const DECK_EDGE_IN = [
 
 // Staircase: centre line radius r, clear width w, cheek walls t thick; angles from +X toward +Z,
 // top (a0, north) → foot (a1). The foot stays inside the paving.
-const STAIR = { x: NOTCH.x0, z: -20, r: 3.3, w: 2.2, t: 0.16, a0: -Math.PI / 2, a1: (70 * Math.PI) / 180, risers: 30, cheek: 0.95, slab: 0.45, seam: 1.2 }
+const STAIR = { x: NOTCH.x0, z: PZ.z1 - 1.05, r: 3.3, w: 2.2, t: 0.16, a0: -Math.PI / 2, a1: (70 * Math.PI) / 180, risers: 30, cheek: 0.95, slab: 0.45, seam: 1.2 }
 const R_IN = STAIR.r - STAIR.w / 2
 const R_OUT = STAIR.r + STAIR.w / 2
 const nosing = (a) => H + ((a - STAIR.a0) / (STAIR.a1 - STAIR.a0)) * (Y.paving - H) // slope line over the steps

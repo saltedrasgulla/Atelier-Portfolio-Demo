@@ -117,7 +117,7 @@ export const DIALOGUES = {
   ],
   basketball: [
     { speaker: 'Mr. Koal', text: 'Basketball court. Ask him how tall he is.' },
-    { speaker: 'Leo', text: 'The hoop is just unusually high, okay?' },
+    { speaker: 'Leo', text: '6 ft - 3 inches.' },
   ],
   badminton: [
     { speaker: 'Mr. Koal', text: 'Badminton hall. He loses to first years here.' },

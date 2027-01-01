@@ -43,7 +43,7 @@ const CURB_PROFILE = [
   [CURB.w, yb],
 ]
 
-const { mainNS: NS, mainEW: EW, westNS: WNS, cosSpur: SPUR, upperEast: UE } = ROADS
+const { mainNS: NS, mainEW: EW, westNS: WNS, cosSpur: SPUR } = ROADS
 const PAD = PARKING_PAD_POS
 const DRIVE = [PAD.z - PAD.size / 2, PAD.z + PAD.size / 2] // driveway mouth on the main road's west edge
 const span = (r, axis) => (axis === 'x' ? [r.x0, r.x1] : [r.z0, r.z1])
@@ -70,7 +70,7 @@ function openStretches(a, b, breaks = []) {
 const SIDES = [
   // Main N–S (both ends at the world edge)
   { axis: 'z', at: NS.x0, dir: 1, a: NS.z0, b: NS.z1, lineBreaks: [span(EW, 'z'), DRIVE], curbBreaks: [grow(span(EW, 'z')), DRIVE] },
-  { axis: 'z', at: NS.x1, dir: -1, a: NS.z0, b: NS.z1, lineBreaks: [span(UE, 'z')], curbBreaks: [grow(span(UE, 'z'))] },
+  { axis: 'z', at: NS.x1, dir: -1, a: NS.z0, b: NS.z1 },
   // Main E–W (west end at the world edge; ends at the main N–S road, no east stub since 2027-01-01)
   { axis: 'x', at: EW.z0, dir: 1, a: EW.x0, b: EW.x1, lineBreaks: [span(SPUR, 'x')] }, // SPUR = mouth of the tiled COS walkway
   { axis: 'x', at: EW.z1, dir: -1, a: EW.x0, b: EW.x1, lineBreaks: [span(WNS, 'x')], curbBreaks: [grow(span(WNS, 'x'))] },
@@ -79,10 +79,6 @@ const SIDES = [
   { axis: 'z', at: WNS.x1, dir: -1, a: WNS.z0, b: WNS.z1 },
   // (The asphalt COS spur became a tiled walkway, 2026-12-31: COSMarket.jsx draws it; only its
   // mouth in the main E–W road's north curb is left here.)
-  // Upper East (from the main N–S road east to a dead end against the Skywalk plaza's west face,
-  // 2026-12-29; lines stop 1 m short of the wall)
-  { axis: 'x', at: UE.z0, dir: 1, a: UE.x0, b: UE.x1, lineB: UE.x1 - 1 },
-  { axis: 'x', at: UE.z1, dir: -1, a: UE.x0, b: UE.x1, lineB: UE.x1 - 1 },
 ]
 
 const CURB_RUNS = SIDES.flatMap((s) => openStretches(s.a, s.b, s.curbBreaks ?? s.lineBreaks).map(([a, b]) => ({ ...s, a, b })))
@@ -110,7 +106,7 @@ const paintStrip = (axis, a, b, c0, c1) => ({
 // Shoulder lines
 const EDGE_IN = EDGE_LINE.inset + EDGE_LINE.w
 const EDGE_STRIPS = SIDES.flatMap((s) =>
-  openStretches(s.lineA ?? s.a, s.lineB ?? s.b, s.lineBreaks).map(([a, b]) =>
+  openStretches(s.a, s.b, s.lineBreaks).map(([a, b]) =>
     paintStrip(s.axis, a, b, s.at + s.dir * EDGE_LINE.inset, s.at + s.dir * EDGE_IN)
   )
 )
@@ -119,10 +115,9 @@ const EDGE_STRIPS = SIDES.flatMap((s) =>
 const CLEAR = CENTRE.clear
 const WEST_JUNCTIONS = [WNS.x0, WNS.x1] // the west N–S T-junction
 const ARMS = [
-  { axis: 'z', at: mid(span(NS, 'x')), a: NS.z0, b: NS.z1, breaks: [grow(span(UE, 'z'), CLEAR), grow(span(EW, 'z'), CLEAR)] },
+  { axis: 'z', at: mid(span(NS, 'x')), a: NS.z0, b: NS.z1, breaks: [grow(span(EW, 'z'), CLEAR)] },
   { axis: 'x', at: mid(span(EW, 'z')), a: EW.x0, b: EW.x1 - CLEAR, breaks: [grow(WEST_JUNCTIONS, CLEAR)] },
   { axis: 'z', at: mid(span(WNS, 'x')), a: WNS.z0 + CLEAR, b: WNS.z1 },
-  { axis: 'x', at: mid(span(UE, 'z')), a: UE.x0 + CLEAR, b: UE.x1 - CLEAR },
 ]
 const period = CENTRE.dash + CENTRE.gap
 const DASH_STRIPS = ARMS.flatMap((arm) =>
@@ -146,7 +141,6 @@ const TARMAC_PIECES = [
   { ...NS, along: 'z' },
   { ...EW, along: 'x' },
   { ...WNS, along: 'z' },
-  { ...UE, along: 'x' },
   // Parking-pad driveway apron (pad → main N–S road); a 6 m tile so its grain matches the roads
   { x0: PAD.x + PAD.size / 2, x1: NS.x0, z0: DRIVE[0], z1: DRIVE[1], along: 'x', tile: 6 },
 ]

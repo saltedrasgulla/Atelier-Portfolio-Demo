@@ -48,7 +48,9 @@ export const GROUND = { x0: -100, x1: 180, z0: -98, z1: 111 }
 // (Was: west ramp + flat arm, 41 × 35 m plaza, north-east arm + east ramp, 2026-12-29; one straight
 // ramp-plateau-ramp, 2026-12-28.)
 const SKYWALK_SCALE = 1.3
-const SKYWALK_AT = { x: 18, z: -18.95 } // the old west tip / south edge: the 1.3× anchor (the tip itself is now 15 m east of it)
+// 2027-01-01 (Vibhu's edited map): Skywalk, library, walkway, soil bed and Red Road all 13 m north.
+const EAST_SHIFT = -13
+const SKYWALK_AT = { x: 18, z: -18.95 + EAST_SHIFT } // the old west tip / south edge: the 1.3× anchor (the tip itself is now 15 m east of it)
 const swX = (dx) => SKYWALK_AT.x + dx * SKYWALK_SCALE
 const swZ = (dz) => SKYWALK_AT.z + dz * SKYWALK_SCALE
 export const SKYWALK = {
@@ -99,7 +101,7 @@ export const ROADS = {
   mainEW: { x0: GROUND.x0, x1: 6.5, ...EW }, // main horizontal, north of the hostel (T-junction with the main vertical)
   westNS: { x0: -12.5, x1: -7.5, z0: EW.z1, z1: GROUND.z1 }, // secondary vertical, west of the hostel plot
   cosSpur: { x0: -8.0 + NW_SHIFT.x, x1: -3.5 + NW_SHIFT.x, z0: -21.6 + NW_SHIFT.z, z1: EW.z0 }, // the tiled walkway from the main E–W road north into the COS plaza (asphalt until 2026-12-31)
-  upperEast: { x0: 13.5, x1: SKYWALK.plaza.x0, z0: -39, z1: -33 }, // east off the main road; dead-ends at the Skywalk plaza's west face (2026-12-29)
+  // (the Upper East Road, main road → under the Skywalk's deck, was removed 2027-01-01: Vibhu's edited map)
 }
 export const CURB_W = 0.25
 
@@ -138,7 +140,8 @@ export const BASKETBALL_GRASS = {
 // left before the Skywalk's south wall). 2026-12-31 (Vibhu, on a screenshot): all three moved
 // south together by RED_STRIP_SHIFT, so the grass in front of the Skywalk / library grew from
 // ~1.25 m to the old bed + walkway width (6.6 m); the bottom-right lawn moved with them.
-const RED_STRIP_SHIFT = 5.35
+// 2027-01-01: 13 m north with the Skywalk, so the Red Road now lines up with the main E–W road.
+const RED_STRIP_SHIFT = 5.35 + EAST_SHIFT
 const shiftZ = (r) => ({ ...r, z0: r.z0 + RED_STRIP_SHIFT, z1: r.z1 + RED_STRIP_SHIFT })
 export const RED_STRIP = {
   x0: 18.2,
@@ -154,7 +157,8 @@ export const BOLLARDS = { x: 17.6, z0: RED_STRIP.redRoad.z0, z1: RED_STRIP.redRo
 export const LAWNS = [
   { x0: GROUND.x0, x1: -14.5, z0: EW.z1 + 2, z1: GROUND.z1 }, // bottom-left, west of the secondary road
   { x0: 15.5, x1: GROUND.x1, z0: -6.75 + RED_STRIP_SHIFT, z1: GROUND.z1 }, // bottom-right, south of the Red Road (0.9 m gap kept)
-  { x0: 15.5, x1: GROUND.x1, z0: GROUND.z0, z1: -41 }, // top-right, north of the Upper East Road
+  { x0: 15.5, x1: SKYWALK.plaza.x0, z0: GROUND.z0, z1: SKYWALK.plaza.z1 - 1 }, // top-right, down to the Skywalk's west arm
+  { x0: SKYWALK.plaza.x0, x1: GROUND.x1, z0: GROUND.z0, z1: -41 }, // …and east of it
 ]
 
 // Hostel plot: room + paths + golf-cart pad (east of the room, beside the main road)

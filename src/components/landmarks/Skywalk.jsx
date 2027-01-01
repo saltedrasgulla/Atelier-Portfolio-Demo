@@ -29,7 +29,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { RigidBody, ConvexHullCollider, CuboidCollider } from '@react-three/rapier'
-import { LIBRARY, ROADS, SKYWALK, Y } from '../../data/campusLayout'
+import { LIBRARY, SKYWALK, Y } from '../../data/campusLayout'
 import { useWorldStore, cartTelemetry } from '../../store/useWorldStore'
 import OATPlaza from './OATPlaza'
 import { WALL_T, PARAPET, DECK_T, NOTCH, DECK_EDGE_IN, makeOatMaterials, disposeOatMaterials } from './oatPlazaKit'
@@ -314,12 +314,11 @@ const gridLine = (a, b) => {
   const n = Math.ceil((b - a) / PILLAR.maxSpan)
   return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n)
 }
-// The Upper East Road runs straight in under the deck: the pillar rows either side of it stay 1 m
-// clear of its edges
-const ROAD_MID = (ROADS.upperEast.z0 + ROADS.upperEast.z1) / 2
-const AISLE_HALF = (ROADS.upperEast.z1 - ROADS.upperEast.z0) / 2 + 1
+// A wide E–W lane without pillars, to drive through (the Upper East Road ran in here until 2027-01-01)
+const LANE_MID = PZ.z1 - 17.05
+const LANE_HALF = 4
 const PX_LINE = gridLine(X_PW + PILLAR.edge, X_PE - PILLAR.edge)
-const PZ_LINE = [...gridLine(PLAZA_NORTH_IN + PILLAR.edge, ROAD_MID - AISLE_HALF), ...gridLine(ROAD_MID + AISLE_HALF, SOUTH_IN - PILLAR.edge)]
+const PZ_LINE = [...gridLine(PLAZA_NORTH_IN + PILLAR.edge, LANE_MID - LANE_HALF), ...gridLine(LANE_MID + LANE_HALF, SOUTH_IN - PILLAR.edge)]
 // North–south lines (0 = westmost) that keep only their first and last pillar (Vibhu: too many poles)
 const OPEN_LINES = [1, 3]
 const REMOVED_LINES = [5] // …and the ones taken out completely

@@ -21,7 +21,7 @@ From Vibhu's top-down map *multiverse (tiet)* (2026-12-14): **-Z = North** (top 
 | Main E–W road | z -15.25 → -8.75 (6.5 m), x -55 → 17.0 (east stub ends at the bollards) |
 | Secondary N–S road | x -12.5 → -7.5, from the E–W road south |
 | COS plaza spur | x -8.0 → -3.5, z -15.25 → -21.6 (dead end into the plaza) |
-| Upper East road | z -39 → -33, x 13.5 → 47: dead-ends at the Skywalk plaza's west face (2026-12-29, Vibhu's call) |
+| ~~Upper East road~~ | removed 2027-01-01 (Vibhu's edited map). **The Skywalk, library, light plaza, walkway, soil bed and Red Road all moved 13 m north the same day** (`EAST_SHIFT` in `campusLayout.js`): their z values below are from before that |
 | Curbs | 3D concrete curbs 20 cm wide × 8 cm high along every major road edge, block joint every 1.2 m, faint gutter shadow beside them; visual only (no colliders). Open at junction mouths (square corners), the pad driveway, the COS plaza end and the bollard / Red Road end (2026-12-28) |
 | Markings | off-white shoulder lines 0.28 m in from each curb (0.11 m); dashed centre lines (2.2 m dash / 2.6 m gap, stop 1 m before junctions); no stop lines (removed 2026-12-28) |
 | Bollards (5, knockable) | x 17.6, z -15.25 → -8.75, r 0.13, h 0.85 (`Bollards.jsx`) — stand back up on every cart reset |
