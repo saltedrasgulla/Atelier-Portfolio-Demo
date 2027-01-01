@@ -26,7 +26,7 @@ const onSpur = inRect(ROADS.cosSpur)
 const arcade = inArc(COS.r - 2, COS.plazaR + 2, COS.a0, COS.a1)
 const seats = inArc(0, OAT.rTop, OAT.a0, OAT.a1)
 const { westArm, plaza, eastArm } = SKYWALK
-const westTip = { x0: ROADS.mainNS.x0, x1: westArm.x0, z0: westArm.northTipZ, z1: westArm.z1 } // main road in line with the west ramp
+const westTip = { x0: westArm.x0 - SKYWALK.landingL - 3, x1: westArm.x0, z0: westArm.northTipZ, z1: westArm.z1 } // the landing at the west ramp's foot + 3 m
 const skywalk = [inRect(westTip), inRect(westArm), inRect(plaza, 2), inRect(eastArm, { e: 5 })]
 
 const ZONES = [

@@ -76,8 +76,8 @@ const RAW = [
     id: 'skywalk',
     name: 'Thapar Skywalk',
     position: { x: midX(SKYWALK.plaza), z: midZ(SKYWALK.plaza) }, // middle of the plaza (north of the library)
-    // main N–S road in line with the west arm's tip, facing its ramp foot
-    spawn: { x: midX(ROADS.mainNS), z: (SKYWALK.westArm.northTipZ + SKYWALK.westArm.z1) / 2 },
+    // on the pale landing at the foot of the west ramp, facing up it
+    spawn: { x: SKYWALK.westArm.x0 - SKYWALK.landingL / 2, z: (SKYWALK.westArm.northTipZ + SKYWALK.westArm.z1) / 2 },
     face: { x: SKYWALK.westArm.x0, z: (SKYWALK.westArm.northTipZ + SKYWALK.westArm.z1) / 2 },
     cluster: 'skywalk',
   },

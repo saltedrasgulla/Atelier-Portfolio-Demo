@@ -1,12 +1,12 @@
 /* Tiny synthesized UI sounds (Web Audio, no audio files). They respect the room's mute toggle
-   (useElectricalStore.musicMuted — the speaker keycap / M key) and only ever play right after a
+   (useElectricalStore.musicMuted — the speaker keycap / M key), except the race's start lights, and only ever play right after a
    click or key press, so the browser lets the AudioContext start. */
 
 import { useElectricalStore } from '../store/useElectricalStore'
 
 let ctx = null
-function audio() {
-  if (useElectricalStore.getState().musicMuted) return null
+function audio(evenMuted = false) {
+  if (!evenMuted && useElectricalStore.getState().musicMuted) return null
   const AC = typeof window !== 'undefined' ? window.AudioContext || window.webkitAudioContext : null
   if (!AC) return null
   if (!ctx) ctx = new AC()
@@ -120,9 +120,9 @@ export function playChime(variant = 'task') {
 
 /* ---- Time trial on the running track ---- */
 
-const safely = (play) => {
+const safely = (play, evenMuted) => {
   try {
-    const c = audio()
+    const c = audio(evenMuted)
     if (c) play(c, c.currentTime + 0.005)
   } catch {
     // audio not unlocked / unavailable: stay silent
@@ -150,17 +150,18 @@ function noise(c, { start, dur, freq, glideTo, q = 1, gain = 0.2, type = 'bandpa
   src.start(start)
 }
 
-// Start lights: low pip per amber light, one long high tone on green
+// Start lights: low pip per amber light, one long high tone on green. They play with the music muted
+// too (Vibhu): they're part of the countdown
 export const playStartPip = () =>
   safely((c, t) => {
     tone(c, { freq: 392, start: t, dur: 0.22, gain: 0.13, type: 'square' })
     tone(c, { freq: 196, start: t, dur: 0.22, gain: 0.08 })
-  })
+  }, true)
 export const playStartGo = () =>
   safely((c, t) => {
     tone(c, { freq: 784, start: t, dur: 0.75, gain: 0.13, type: 'square' })
     tone(c, { freq: 1568, start: t, dur: 0.5, gain: 0.04 })
-  })
+  }, true)
 
 // Guardrails sliding out of the ground: short servo hum + clunk at the top
 export const playRailRise = () =>
