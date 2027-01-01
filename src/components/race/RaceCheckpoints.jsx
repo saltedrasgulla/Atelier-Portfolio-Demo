@@ -1,8 +1,8 @@
-/* The four gates (CP 1–3 + finish): a frameless curtain of glowing 45° stripes across the lanes, fading
-   out towards its top, with a sensor in it. The next gate glows cyan; crossed in order it flashes
+/* The four gates (CP 1–3 + finish): a frameless glowing wall across the lanes, solid colour at the
+   ground and fading into the air towards its top, with a sensor in it. The next gate glows cyan; crossed in order it flashes
    lime, pulses and fades. The finish curtain also stands at the start line during the countdown and
    turns lime on green. Confetti over the line at the end of a lap.
-   Plain blending, not additive: on our light pink track additive turned the stripes white. */
+   Plain blending, not additive: on our light pink track additive turned it white. */
 
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -32,14 +32,10 @@ const FRAG = /* glsl */ `
   uniform float uPulse;
   varying vec2 vP;
   void main() {
-    float s = (vP.x + vP.y) / 0.92;
-    float w = fwidth(s);
-    float f = abs(fract(s) - 0.5) * 2.0;
-    float stripe = smoothstep(0.5 - w, 0.5 + w, f);
-    float fade = pow(1.0 - clamp(vP.y / ${H.toFixed(2)}, 0.0, 1.0), 0.85);
+    float fade = pow(1.0 - clamp(vP.y / ${H.toFixed(2)}, 0.0, 1.0), 1.2);
     vec3 c = mix(uNext, uPassed, uMix);
     c = mix(c, vec3(1.0), 0.45 * uPulse);
-    gl_FragColor = vec4(c, (stripe * 0.95 + 0.06 + 0.25 * uPulse) * fade * uOpacity);
+    gl_FragColor = vec4(c, min(1.0, (1.0 + 0.25 * uPulse) * fade) * uOpacity);
   }`
 
 /* ---------------- Confetti ---------------- */

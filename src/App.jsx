@@ -28,6 +28,7 @@ import RoomExteriorShell from './components/RoomExteriorShell'
 import GardenWorld from './components/GardenWorld'
 import GolfCart from './components/GolfCart'
 import DriveHud from './components/DriveHud'
+import CampusDialogues from './components/CampusDialogues'
 import RaceHud, { RaceStrip } from './components/RaceHud'
 import RaceResultsModal from './components/RaceResultsModal'
 import { useRaceStore } from './store/useRaceStore'
@@ -181,6 +182,9 @@ export default function App() {
           <RaceStrip />
         </DialogueBox>
       </SwivelHideable>
+
+      {/* Outside: what they say about where the cart is */}
+      <CampusDialogues />
 
       {/* Room music (hidden YouTube player, "Daydream") + top-left speaker keycap (M to toggle) */}
       <RoomBGM />

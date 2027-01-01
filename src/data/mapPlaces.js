@@ -94,8 +94,8 @@ const RAW = [
     id: 'running-track',
     name: 'Running Track',
     position: { x: TRACK.center[0], z: TRACK.center[1] },
-    // on the east straight, a few metres behind the race's start box, facing north to the gantry
-    spawn: { x: GRID.x, z: GRID.z + 7 },
+    // right in the race's start box, facing the gantry: the START RACE prompt shows straight away
+    spawn: { x: GRID.x, z: GRID.z },
     yaw: GRID.yaw,
   },
   {

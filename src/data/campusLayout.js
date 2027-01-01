@@ -146,8 +146,9 @@ export const RED_STRIP = {
   verge: shiftZ({ x1: GROUND.x1, z0: -12.8, z1: -11.1 }),
   walkway: shiftZ({ x1: GROUND.x1, z0: -17.7, z1: -12.8 }),
 }
-// 5 knockable bollards on the grass between the main road and the Red Road
-export const BOLLARDS = { x: 17.6, z0: -15.25, z1: -8.75, count: 5 } // size + look: BOLLARD_CONFIG in Bollards.jsx
+// 3 knockable bollards across the Red Road's west end, on the grass just in front of it (Vibhu,
+// 2027-01-01; were 5, left in front of the walkway when the strip moved south)
+export const BOLLARDS = { x: 17.6, z0: RED_STRIP.redRoad.z0, z1: RED_STRIP.redRoad.z1, count: 3 } // size + look: BOLLARD_CONFIG in Bollards.jsx
 
 // Pastel green lawn blocks
 export const LAWNS = [

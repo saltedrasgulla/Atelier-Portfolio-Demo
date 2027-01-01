@@ -19,7 +19,7 @@ import RaceCircuit from './race/RaceCircuit'
 /* The Thapar campus around the room (MULTIVERSE_PLAN.md; coordinates in
    src/data/campusLayout.js, from Vibhu's top-down map): a 280 × 209 m light-green ground,
    pastel green lawn blocks, the tarmac road grid with curbs + markings and the Red Road strip
-   (CampusRoad, which also draws the pad's driveway apron), five
+   (CampusRoad, which also draws the pad's driveway apron), three
    knockable bollards, the giant SALTED RASGULLA letters (CampusTitleLetters) with the campus
    sun's shadows around them (CampusShadows), COS Market (NW) and the Skywalk plaza with the Nava
    Nalanda library (NE), the running track + football field (SW). The hostel room sits in its plot

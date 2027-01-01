@@ -1,15 +1,18 @@
-/* Five bollards between the main road's East stub and the Red Road (campus map). Since
+/* Three bollards on the grass across the west end of the Red Road. Since
    2026-12-31 (Vibhu's brief + photo): thick flat-topped 3-piece concrete posts — a tall grey shaft,
    a thin recessed black neck, a short flat grey cap (BOLLARD_CONFIG).
    Lightweight dynamic Rapier cylinders: the golf cart can't squeeze between them, but it can
-   knock them flying. They stand back up in place whenever the cart is reset (R / going back
-   inside). */
+   knock them flying. They stand back up in place on every cart reset (R / going back inside);
+   one whose place is under the cart waits until it has driven off. */
 
-import { createRef, useEffect, useMemo } from 'react'
+import { createRef, useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RigidBody, CylinderCollider } from '@react-three/rapier'
 import { BOLLARDS, Y } from '../data/campusLayout'
-import { useWorldStore } from '../store/useWorldStore'
+import { useWorldStore, cartTelemetry } from '../store/useWorldStore'
+import { sayOnHit } from '../utils/sayOnHit'
+import { cartCovers } from '../utils/cartCovers'
 
 const BOLLARD_CONFIG = {
   // ~1.5× the old 0.13 m posts
@@ -28,6 +31,11 @@ const BOLLARD_CONFIG = {
   radialSegments: 28,
 }
 
+// Mr. Koal on your driving, a different line each time (one crash = one line, however many poles fall)
+const onHit = (e) => {
+  if (e.other.rigidBodyObject?.name === 'golfCart' && cartTelemetry.speed > 1) sayOnHit(['poles1', 'poles2', 'poles3'], 5000)
+}
+
 const { x, z0, z1, count } = BOLLARDS
 const B = BOLLARD_CONFIG
 const HB = B.totalHeight
@@ -42,7 +50,7 @@ const CAP_Y = HB / 2 - CAP_H / 2
 
 export default function Bollards() {
   const bodies = useMemo(() => SPOTS.map(() => createRef()), [])
-  // Shared by all five
+  // Shared by all of them
   const parts = useMemo(() => {
     const seg = B.radialSegments
     return {
@@ -57,20 +65,26 @@ export default function Bollards() {
 
   // Stand them back up on every cart reset
   const resetSeq = useWorldStore((s) => s.cartResetSeq)
+  const waiting = useRef([]) // indexes still to stand up
   useEffect(() => {
-    bodies.forEach((ref, i) => {
-      const rb = ref.current
-      if (!rb) return
+    waiting.current = SPOTS.map((_, i) => i)
+  }, [resetSeq])
+  useFrame(() => {
+    if (!waiting.current.length) return
+    waiting.current = waiting.current.filter((i) => {
+      const rb = bodies[i].current
       const [px, py, pz] = SPOTS[i]
+      if (!rb || cartCovers(px, pz, B.outerRadius + 0.05)) return true
       rb.setTranslation({ x: px, y: py, z: pz }, true)
       rb.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true)
       rb.setLinvel({ x: 0, y: 0, z: 0 }, true)
       rb.setAngvel({ x: 0, y: 0, z: 0 }, true)
+      return false
     })
-  }, [resetSeq, bodies])
+  })
 
   return SPOTS.map((p, i) => (
-    <RigidBody key={i} ref={bodies[i]} type="dynamic" colliders={false} position={p} linearDamping={0.4} angularDamping={0.6}>
+    <RigidBody key={i} ref={bodies[i]} type="dynamic" colliders={false} position={p} linearDamping={0.4} angularDamping={0.6} onCollisionEnter={onHit}>
       <CylinderCollider args={[HB / 2, B.outerRadius]} density={30} friction={0.6} restitution={0.2} />
       <mesh geometry={parts.shaft} material={parts.concrete} position={[0, SHAFT_Y, 0]} />
       <mesh geometry={parts.groove} material={parts.black} position={[0, GROOVE_Y, 0]} />

@@ -90,7 +90,8 @@ export const useElectricalStore = create((set) => ({
   dialogueQueue: [],
   currentDialogueIndex: 0,
   dialogueSeq: 0, // bumps on every new sequence (drives typewriter reset + unread dot)
-  triggerDialogue: (key) =>
+  // vars fill the {words} in the lines, e.g. { lap: '00:21:400' }
+  triggerDialogue: (key, vars) =>
     set((s) => {
       const seq = DIALOGUES[key]
       if (!seq?.length) return s
@@ -100,7 +101,7 @@ export const useElectricalStore = create((set) => ({
       if (stillPlaying) return s
       return {
         dialogueKey: key,
-        dialogueQueue: seq,
+        dialogueQueue: vars ? seq.map((l) => ({ ...l, text: l.text.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m) })) : seq,
         currentDialogueIndex: 0,
         dialogueSeq: s.dialogueSeq + 1,
       }

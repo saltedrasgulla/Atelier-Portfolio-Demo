@@ -24,6 +24,8 @@ import { TextGeometry } from 'three/examples/jsm/geometries/TextGeometry.js'
 import { TITLE_LETTERS, Y } from '../data/campusLayout'
 import { useWorldStore, cartTelemetry } from '../store/useWorldStore'
 import { useAchievementStore } from '../store/useAchievementStore'
+import { sayOnHit } from '../utils/sayOnHit'
+import { cartCovers } from '../utils/cartCovers'
 
 const FONT_URL = '/fonts/YanoneKaffeesatz-Bold.ttf'
 const BEVEL = { bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.015, bevelSegments: 2 }
@@ -156,20 +158,29 @@ export default function CampusTitleLetters() {
   const lastLaunch = useRef([])
   const sleepIn = useRef(SLEEP_AFTER_FRAMES) // running-physics frames left before the letters sleep
 
-  // Stand every letter back up on each cart reset (R / going back inside), then sleep them
+  // Stand every letter back up on each cart reset (R / going back inside), then sleep them; one whose
+  // place is under the cart waits until it has driven off
+  const waiting = useRef([])
   const resetSeq = useWorldStore((s) => s.cartResetSeq)
   useEffect(() => {
-    bodies.current.forEach((rb, i) => {
-      if (!rb) return
-      rb.setTranslation(letters[i].start, true)
-      rb.setRotation(YAW_Q, true)
-      rb.setLinvel(ZERO, true)
-      rb.setAngvel(ZERO, true)
-    })
-    sleepIn.current = SLEEP_AFTER_FRAMES
+    waiting.current = letters.map((_, i) => i)
   }, [resetSeq, letters])
 
   useFrame(() => {
+    if (waiting.current.length) {
+      const before = waiting.current.length
+      waiting.current = waiting.current.filter((i) => {
+        const rb = bodies.current[i]
+        const { start, half } = letters[i]
+        if (!rb || cartCovers(start.x, start.z, half[0])) return true
+        rb.setTranslation(start, true)
+        rb.setRotation(YAW_Q, true)
+        rb.setLinvel(ZERO, true)
+        rb.setAngvel(ZERO, true)
+        return false
+      })
+      if (waiting.current.length < before) sleepIn.current = SLEEP_AFTER_FRAMES
+    }
     if (sleepIn.current <= 0) return
     if (useWorldStore.getState().worldMode === 'IN_ROOM') return // world paused: nothing synced yet
     sleepIn.current -= 1
@@ -194,6 +205,7 @@ export default function CampusTitleLetters() {
         // Only the cart counts: the ground / other letters never fire this (nothing on load)
         if (!isCart(e)) return
         useAchievementStore.getState().recordProgress('shelf_letters')
+        sayOnHit(['letters'], 45000)
         const now = performance.now()
         const rb = bodies.current[i]
         if (rb && now - (lastLaunch.current[i] ?? -Infinity) > LAUNCH.cooldown) {

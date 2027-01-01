@@ -58,7 +58,10 @@ export const useWorldStore = create((set, get) => ({
   // Golf cart (Phase 2)
   isParkedOnPad: true, // parking-pad sensor (GardenWorld); ENTER ROOM prompt shows while true
   hasDriven: false, // first throttle press of this outing → the controls hint dims
-  cartResetSeq: 0, // bumped to ask GolfCart to put the cart back on the pad
+  // Bumped by R outside and by going back inside: everything knocked over stands up again, and the cart
+  // respawns where it is (R: cartResetInPlace) or back on the pad (going inside)
+  cartResetSeq: 0,
+  cartResetInPlace: false,
   activeCampusZone: null, // COS Market kiosk pad under the cart ('CONTACT' | 'SPOTIFY' | 'DIARY' | 'SHOW LOVE')
 
   // Campus map (CampusMap.jsx): open only outside; while open the cart takes no input and stops.
@@ -108,7 +111,7 @@ export const useWorldStore = create((set, get) => ({
         transitionTo: null,
         openDoors: { entrance: false, balcony: false },
         activeExitDoor: toRoom ? null : s.activeExitDoor,
-        ...(toRoom ? { cartResetSeq: s.cartResetSeq + 1 } : {}),
+        ...(toRoom ? { cartResetSeq: s.cartResetSeq + 1, cartResetInPlace: false } : {}),
       }
     }),
 
@@ -127,5 +130,5 @@ export const useWorldStore = create((set, get) => ({
   markDriven: () => {
     if (!get().hasDriven) set({ hasDriven: true })
   },
-  resetCart: () => set((s) => ({ cartResetSeq: s.cartResetSeq + 1 })),
+  resetCart: () => set((s) => ({ cartResetSeq: s.cartResetSeq + 1, cartResetInPlace: true })),
 }))

@@ -28,6 +28,7 @@ import { useElectricalStore } from '../store/useElectricalStore'
 import { useRaceStore, raceCart } from '../store/useRaceStore'
 import { railAssist, isOnTrack } from '../data/raceLayout'
 
+const RESPAWN_LIFT = 0.35 // m: R drops the cart from just above, clear of a slope under it
 const T = {
   accel: 6.5, // m/s² forward
   boostAccel: 10,
@@ -315,14 +316,17 @@ export default function GolfCart({ blocked }) {
     }
   }, []) // canDrive only reads refs / store snapshots
 
-  // Put the cart back on the pad (R key, or every time you go back inside)
+  // Respawn: R = upright and at rest right where it is; going back inside = back on the pad
   const resetSeq = useWorldStore((s) => s.cartResetSeq)
   useEffect(() => {
     const rb = body.current
     if (!rb) return
-    const [x, y, z] = CART_SPAWN.position
+    const at = rb.translation()
+    const inPlace = useWorldStore.getState().cartResetInPlace && at.y > -1 // (below the ground: the pad)
+    const [x, y, z] = inPlace ? [at.x, at.y + RESPAWN_LIFT, at.z] : CART_SPAWN.position
+    const yaw = inPlace ? cartTelemetry.yaw : CART_SPAWN.yaw
     rb.setTranslation({ x, y, z }, true)
-    rb.setRotation(spawnQuat.setFromAxisAngle(UP, CART_SPAWN.yaw), true) // read at reset time
+    rb.setRotation(spawnQuat.setFromAxisAngle(UP, yaw), true) // read at reset time
     rb.setLinvel({ x: 0, y: 0, z: 0 }, true)
     rb.setAngvel({ x: 0, y: 0, z: 0 }, true)
     keys.current.clear()
@@ -330,7 +334,7 @@ export default function GolfCart({ blocked }) {
     cartTelemetry.position.set(x, y, z)
     cartTelemetry.velocity.set(0, 0, 0)
     cartTelemetry.speed = 0
-    useWorldStore.getState().setParkedOnPad(true)
+    if (!inPlace) useWorldStore.getState().setParkedOnPad(true)
   }, [resetSeq])
 
   // Fast travel from the campus map: move the body itself to the place's arrival point (clear
