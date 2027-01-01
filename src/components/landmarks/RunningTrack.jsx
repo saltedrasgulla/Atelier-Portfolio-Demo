@@ -3,7 +3,8 @@
    (laps, checkpoints, leaderboard) comes later and reads RUNNING_TRACK_CONFIG.
    - Stadium oval, long axis north–south: two straights along Z + two half circles. Every edge is the
      same shape at another radius `r`: x = ±r on the straights, r from the bend centres on the bends.
-     From the inside out: mown field · pale apron · lanes · pale apron.
+     From the inside out: mown field · thin white line · lanes · pale apron
+     (no apron inside: Vibhu's stadium picture).
    - Flat on the campus height layers (Y), no lips: the ground collider carries the cart. The only
      colliders are the goals (posts, sides, back net); you can drive into a goal from the front.
    - Surfaces glow faintly in their own colour (GLOW), or the dim campus light turns them muddy. */
@@ -16,17 +17,18 @@ import { LAWNS, Y } from '../../data/campusLayout'
 import { seeded } from './stoneCladding'
 
 const PLOT = LAWNS[0] // bottom-left lawn: west of the west road, south of the main E–W road
-const MARGIN = 3 // green left north + south of the oval
-const WIDTH = 55 // whole oval across, aprons included (Vibhu's sketch)
-const LANES = { count: 6, width: 0.95 }
-const APRON = 0.45
+const SCALE = 1.3 // everything below × this, goals and lines too (Vibhu, 2027-01-01)
+const WIDTH = 58.8 * SCALE // whole oval across, apron included (55 in Vibhu's sketch + lanes 7 and 8 on the outside)
+const STRAIGHT = 33.6 * SCALE // along Z (21.95 looked too round, Vibhu); the whole oval is STRAIGHT + WIDTH long, centred on the lawn
+const LANES = { count: 8, width: 0.95 * SCALE } // 8 like the stadium picture (the brief said 6)
+const APRON = 0.45 * SCALE // pale band, round the outside only (0.8 was too wide)
 const TRACK_INNER = WIDTH / 2 - APRON - LANES.count * LANES.width
 
 // One object for the track, the campus map's marker and the coming race (world metres)
 // eslint-disable-next-line react-refresh/only-export-components
 export const RUNNING_TRACK_CONFIG = {
   center: [(PLOT.x0 + PLOT.x1) / 2, (PLOT.z0 + PLOT.z1) / 2], // [x, z]
-  straightLength: PLOT.z1 - PLOT.z0 - 2 * MARGIN - WIDTH, // along Z
+  straightLength: STRAIGHT, // along Z
   infieldHalfWidth: TRACK_INNER, // radius of lane 1's inner line; lane i's middle = this + (i - 0.5) × laneWidth
   laneCount: LANES.count,
   laneWidth: LANES.width,
@@ -46,10 +48,10 @@ const T = RUNNING_TRACK_CONFIG
 const [CX, CZ] = T.center
 const HALF_S = T.straightLength / 2
 const GLOW = 0.4
-const LINE_W = 0.09
+const LINE_W = 0.09 * SCALE
 const TRACK_TILE = 4 // m per texture repeat
-const MOW = 4.5 // width of one mown band
-const GOAL = { w: 5.5, h: 2.2, depth: 1.7, topDepth: 0.7, post: 0.065, inset: 8 } // inset = goal line, in from the field's end
+const MOW = 4.5 * SCALE // width of one mown band
+const GOAL = { w: 5.5 * SCALE, h: 2.2 * SCALE, depth: 1.7 * SCALE, topDepth: 0.7 * SCALE, post: 0.065 * SCALE, inset: 8 * SCALE } // inset = goal line, in from the field's end
 
 /* ---------------- Geometry ---------------- */
 
@@ -199,7 +201,7 @@ function makeNetTexture() {
 
 /* ---------------- Goals: places + colliders ---------------- */
 
-const FIELD_R = T.infieldHalfWidth - APRON
+const FIELD_R = T.infieldHalfWidth // the grass runs right up to lane 1's line
 const GOAL_Z = HALF_S + FIELD_R - GOAL.inset // goal lines, from the centre
 const GOALS = [
   { position: [CX, Y.paving, CZ - GOAL_Z], yaw: 0 }, // north goal, facing south
@@ -223,13 +225,13 @@ export default function RunningTrack() {
       tex,
       geo: {
         field: field(FIELD_R, Y.paving),
-        aprons: merge([ring(FIELD_R, inner, Y.paving), ring(outer, outer + APRON, Y.paving)]),
+        apron: ring(outer, outer + APRON, Y.paving),
         track: ring(inner, outer, Y.paving),
         // lines on both edges + between the lanes
         lines: merge(
           Array.from({ length: T.laneCount + 1 }, (_, i) => {
             const r = inner + i * T.laneWidth
-            // (the two edge lines lap 3 cm over the aprons: no sliver of track beside them)
+            // (the two edge lines lap 3 cm over the grass / apron: no sliver of track beside them)
             const from = i === 0 ? r - 0.03 : i === T.laneCount ? r + 0.03 - LINE_W : r - LINE_W / 2
             return ring(from, from + LINE_W, Y.road)
           })
@@ -252,7 +254,7 @@ export default function RunningTrack() {
   return (
     <group name="runningTrack">
       <mesh geometry={p.geo.field} material={p.mat.field} />
-      <mesh geometry={p.geo.aprons} material={p.mat.apron} />
+      <mesh geometry={p.geo.apron} material={p.mat.apron} />
       <mesh geometry={p.geo.track} material={p.mat.track} />
       <mesh geometry={p.geo.lines} material={p.mat.line} />
       {GOALS.map(({ position, yaw }) => (

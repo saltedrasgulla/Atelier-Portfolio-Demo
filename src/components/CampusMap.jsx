@@ -93,7 +93,6 @@ export default function CampusMap({ anyModalOpen }) {
   const rootRef = useRef(null)
   const boxRef = useRef(null)
   const cartRef = useRef(null)
-  const closeRef = useRef(null)
   const lastPointer = useRef('mouse')
 
   const reduced = media('(prefers-reduced-motion: reduce)')
@@ -165,7 +164,8 @@ export default function CampusMap({ anyModalOpen }) {
     }
     document.addEventListener('keydown', onKey, true)
     document.addEventListener('keyup', onKey, true)
-    const t = setTimeout(() => closeRef.current?.focus(), 0)
+    // The dialog itself, not the ×: opening with M would draw the keyboard focus ring round it
+    const t = setTimeout(() => rootRef.current?.focus(), 0)
     return () => {
       document.removeEventListener('keydown', onKey, true)
       document.removeEventListener('keyup', onKey, true)
@@ -230,6 +230,7 @@ export default function CampusMap({ anyModalOpen }) {
   return (
     <div
       ref={rootRef}
+      tabIndex={-1}
       className={`cm-root${reduced ? ' cm-reduced' : ''}`}
       role="dialog"
       aria-modal="true"
@@ -238,6 +239,7 @@ export default function CampusMap({ anyModalOpen }) {
       onPointerDown={(e) => (lastPointer.current = e.pointerType || 'mouse')}
       onClick={(e) => e.target === e.currentTarget && close()}
       style={{
+        outline: 'none',
         position: 'fixed',
         inset: 0,
         zIndex: 2000,
@@ -283,15 +285,26 @@ export default function CampusMap({ anyModalOpen }) {
         <div className="cm-chip" style={{ position: 'absolute', left: '12px', top: '12px', pointerEvents: 'none' }}>
           CAMPUS MAP <span style={{ opacity: 0.6 }}>· M / ESC to close</span>
         </div>
+        {/* Plain × like the other boxes (2027-01-01, Vibhu; was a black square) */}
         <button
-          ref={closeRef}
-          className="cm-btn"
           aria-label="Close map"
           onClick={(e) => {
             e.stopPropagation()
             close()
           }}
-          style={{ position: 'absolute', right: '12px', top: '12px', width: '36px', height: '36px', fontSize: '24px', lineHeight: 1, padding: 0 }}
+          style={{
+            position: 'absolute',
+            top: '10px',
+            right: '12px',
+            width: '32px',
+            height: '32px',
+            background: 'transparent',
+            border: 'none',
+            color: 'rgba(242, 238, 232, 0.7)',
+            fontSize: '24px',
+            lineHeight: 1,
+            cursor: 'pointer',
+          }}
         >
           ×
         </button>

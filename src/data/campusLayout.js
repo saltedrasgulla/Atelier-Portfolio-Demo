@@ -15,13 +15,14 @@ export const Y = {
   line: 0.01, // painted lines
 }
 
-// 267 × 166 m ground; invisible perimeter walls 1 m inside its edge. East edge moved from x 65 to
+// 280 × 209 m ground; invisible perimeter walls 1 m inside its edge. East edge moved from x 65 to
 // 90 (2026-12-28) for the Skywalk's east ramp, then to 145 (2026-12-29) for the Skywalk's
 // north-east arm + east ramp + room to turn; every road / lawn / strip that ends at the edge
 // follows GROUND.x1. North edge moved from z -75 to -98 (2026-12-29) for the basketball court and
 // badminton hall Vibhu drew past it. East edge 145 → 180 (2026-12-31): the Skywalk grew 1.3× east
-// (2027-01-01: west edge -55 → -87, south edge 45 → 68, for the big bottom-left lawn Vibhu drew on the map)
-export const GROUND = { x0: -87, x1: 180, z0: -98, z1: 68 }
+// (2027-01-01: west edge -55 → -87, south edge 45 → 68, for the big bottom-left lawn Vibhu drew on the map;
+// then -87 → -100 and 68 → 96 for the running track at 1.3×, 96 → 111 for its longer straights)
+export const GROUND = { x0: -100, x1: 180, z0: -98, z1: 111 }
 
 // Thapar Skywalk + plaza (landmarks/Skywalk.jsx). Outline since 2026-12-31 = the real Main Block
 // as seen from the top on Google Maps (Vibhu's screenshot), turned 7.3° so its south side runs

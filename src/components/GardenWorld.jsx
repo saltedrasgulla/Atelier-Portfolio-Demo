@@ -16,7 +16,7 @@ import BadmintonHall from './landmarks/BadmintonHall'
 import RunningTrack from './landmarks/RunningTrack'
 
 /* The Thapar campus around the room (MULTIVERSE_PLAN.md; coordinates in
-   src/data/campusLayout.js, from Vibhu's top-down map): a 267 × 166 m light-green ground,
+   src/data/campusLayout.js, from Vibhu's top-down map): a 280 × 209 m light-green ground,
    deep-green lawn blocks, the tarmac road grid with curbs + markings and the Red Road strip
    (CampusRoad, which also draws the pad's driveway apron), five
    knockable bollards, the giant SALTED RASGULLA letters (CampusTitleLetters) with the campus
