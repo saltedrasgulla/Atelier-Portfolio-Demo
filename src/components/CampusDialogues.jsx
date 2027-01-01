@@ -38,10 +38,10 @@ export default function CampusDialogues() {
         if (s.dialogueSeq !== p.dialogueSeq) busyUntil = performance.now() + playTime(s.dialogueQueue)
       }),
       useWorldStore.subscribe((s, p) => {
-        if (s.worldMode !== p.worldMode) {
-          if (s.worldMode === 'OUTSIDE_ROOM') say('outside')
-          else if (s.worldMode === 'IN_ROOM') say('backInside')
-        }
+        // The first time out, the driving controls card comes first: the line waits until it's closed
+        const out = (w) => w.worldMode === 'OUTSIDE_ROOM' && w.hasSeenCampusControls
+        if (out(s) && !out(p)) say('outside')
+        else if (s.worldMode !== p.worldMode && s.worldMode === 'IN_ROOM') say('backInside')
         // Fast travel from the map: the new place speaks straight away
         if (s.cartTravelSeq !== p.cartTravelSeq && !s.cartTravelTarget?.race) busyUntil = 0
       }),
@@ -55,7 +55,8 @@ export default function CampusDialogues() {
     ]
 
     const check = () => {
-      if (!isOutside() || useWorldStore.getState().isMapOpen || useRaceStore.getState().raceState !== 'IDLE') return
+      const world = useWorldStore.getState()
+      if (!isOutside() || !world.hasSeenCampusControls || world.isMapOpen || useRaceStore.getState().raceState !== 'IDLE') return
       const now = performance.now()
       const at = campusZoneAt(cartTelemetry.position.x, cartTelemetry.position.z)
       if (at !== zone) {

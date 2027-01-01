@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { CONTROLS } from '../data/infoBoxes'
+import ControlsFigures from './ControlsFigures'
 
 // Two-column "what you do → what happens" list inside the Info box, split into slides
-// (Prev / Next). The box unmounts when closed, so it always reopens on the first slide.
+// (Prev / Next); the first slide is the Screen 5 figures (zoom, pan, click). The box unmounts when closed, so it always reopens on the first slide.
 const navBtn = (disabled) => ({
   background: 'none',
   border: '1px solid rgba(255, 255, 255, 0.28)',
@@ -25,17 +26,25 @@ export default function ControlsList() {
 
   return (
     <div>
-      <div style={{ fontSize: '12px', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'rgba(255, 255, 255, 0.5)', marginBottom: '12px' }}>
-        {slide.heading}
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '10px 24px', fontSize: '15px', lineHeight: 1.4 }}>
-        {slide.items.map(([action, effect]) => (
-          <div key={action} style={{ display: 'contents' }}>
-            <span style={{ fontWeight: 700, color: '#ffffff' }}>{action}</span>
-            <span style={{ color: 'rgba(255, 255, 255, 0.75)' }}>{effect}</span>
+      {slide.figures ? (
+        <div style={{ maxHeight: '52vh', overflowY: 'auto' }}>
+          <ControlsFigures />
+        </div>
+      ) : (
+        <>
+          <div style={{ fontSize: '12px', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'rgba(255, 255, 255, 0.5)', marginBottom: '12px' }}>
+            {slide.heading}
           </div>
-        ))}
-      </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'max-content 1fr', gap: '10px 24px', fontSize: '15px', lineHeight: 1.4 }}>
+            {slide.items.map(([action, effect]) => (
+              <div key={action} style={{ display: 'contents' }}>
+                <span style={{ fontWeight: 700, color: '#ffffff' }}>{action}</span>
+                <span style={{ color: 'rgba(255, 255, 255, 0.75)' }}>{effect}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '20px' }}>
         <button style={navBtn(page === 0)} disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
           ← Prev

@@ -49,6 +49,24 @@ export const useWorldStore = create((set, get) => ({
   },
   setBootStage: (stage) => set({ bootStage: stage }),
 
+  // Screen 5 (Screen5Controls): the controls card, once per page load, right after the Screen 4 swivel
+  isScreen5Open: false,
+  hasSeenScreen5: false,
+  openScreen5: () => {
+    const s = get()
+    if (!s.hasSeenScreen5 && !s.isScreen5Open && s.worldMode === 'IN_ROOM') set({ isScreen5Open: true })
+  },
+  closeScreen5: () => set({ isScreen5Open: false, hasSeenScreen5: true }),
+
+  // Its outdoor twin (CampusControlsModal): the driving keys, once per page load, the first time outside
+  isCampusControlsOpen: false,
+  hasSeenCampusControls: false,
+  openCampusControls: () => {
+    const s = get()
+    if (!s.hasSeenCampusControls && !s.isCampusControlsOpen && s.worldMode === 'OUTSIDE_ROOM') set({ isCampusControlsOpen: true })
+  },
+  closeCampusControls: () => set({ isCampusControlsOpen: false, hasSeenCampusControls: true }),
+
   worldMode: 'IN_ROOM', // 'IN_ROOM' | 'TRANSITIONING' | 'OUTSIDE_ROOM'
   transitionTo: null, // destination mode while TRANSITIONING
   openDoors: { entrance: false, balcony: false },
@@ -98,7 +116,7 @@ export const useWorldStore = create((set, get) => ({
     set({ worldMode: 'TRANSITIONING', transitionTo: 'OUTSIDE_ROOM', activeExitDoor: door, hasDriven: false })
   },
   enterRoom: () => {
-    if (get().worldMode !== 'OUTSIDE_ROOM') return
+    if (get().worldMode !== 'OUTSIDE_ROOM' || get().isCampusControlsOpen) return
     set({ worldMode: 'TRANSITIONING', transitionTo: 'IN_ROOM', activeCampusZone: null, isMapOpen: false })
   },
   // Called by CameraRig when a glide arrives: doors shut behind you, destination mode starts.

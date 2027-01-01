@@ -7,6 +7,7 @@ export const SCREENS = {
   // SCREEN 3 (RESERVED): Future intro screen with 3D model of me → transitions into Screen 4
   SCREEN_3_SELF_MODEL: 'SCREEN_3_SELF_MODEL',
   SCREEN_4_SWIVEL: 'SCREEN_4_SWIVEL',
+  SCREEN_5_CONTROLS: 'SCREEN_5_CONTROLS', // controls card once the swivel lands (Screen5Controls.jsx)
 }
 
 // Temporary waypoint recorder for Screen 4 (SwivelRecorderHud). Dev server only (App also checks

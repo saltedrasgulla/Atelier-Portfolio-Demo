@@ -26,6 +26,7 @@ export default function WorldControls({ anyModalOpen, onOpenCampusZone }) {
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== 'Enter' && e.key !== 'Escape') return
+      if (e.repeat) return // a held Enter (e.g. the one that closed the driving controls card) never walks you in
       if (e.defaultPrevented) return // already handled (e.g. Esc stepping back from the mirror)
       if (anyModalOpen || isTyping()) return
       const room = useElectricalStore.getState()

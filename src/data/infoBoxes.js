@@ -37,11 +37,13 @@ export const SHOW_LOVE = {
   ],
 }
 
-// Info (ⓘ) sidebar button: every control, split into two slides (Next / Prev in ControlsList).
+// Info (ⓘ) sidebar button: every control, split into slides (Next / Prev in ControlsList).
+// First the Screen 5 figures (ControlsFigures: zoom, pan, click), then the lists:
 // [what you do, what happens]
 export const CONTROLS = {
   title: 'How to Explore',
   slides: [
+    { figures: true },
     {
       heading: 'In the room',
       items: [

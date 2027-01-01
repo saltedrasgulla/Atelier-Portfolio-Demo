@@ -52,18 +52,20 @@ export default function DialogueBox({ children }) {
   const accent = line ? (SPEAKERS[line.speaker]?.color ?? '#ffffff') : MUTED
 
   // Intro banter once, shortly after the visitor presses START on the boot screen — after the
-  // Screen 4 camera swivel has finished (this box is hidden while it plays)
+  // Screen 4 camera swivel has finished (this box is hidden while it plays) and the Screen 5 controls
+  // card is closed
   const started = useWorldStore((s) => s.bootStage === 'STARTED')
   const swivelPlaying = useSwivelStore((s) => s.playing)
+  const screen5Open = useWorldStore((s) => s.isScreen5Open)
   const introFired = useRef(false)
   useEffect(() => {
-    if (!started || swivelPlaying || introFired.current) return
+    if (!started || swivelPlaying || screen5Open || introFired.current) return
     const t = setTimeout(() => {
       introFired.current = true
       triggerDialogue('intro')
     }, INTRO_DELAY_MS)
     return () => clearTimeout(t)
-  }, [started, swivelPlaying, triggerDialogue])
+  }, [started, swivelPlaying, screen5Open, triggerDialogue])
 
   // Type the current line
   useEffect(() => {

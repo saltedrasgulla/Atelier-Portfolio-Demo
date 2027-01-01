@@ -276,10 +276,10 @@ export default function GolfCart({ blocked }) {
   )
 
   // Driving keys — only outside, never with a modal / book / diary / the campus map open or
-  // while typing
+  // while typing, and the first time out only once the driving controls card is closed
   const canDrive = () => {
     const world = useWorldStore.getState()
-    if (world.worldMode !== 'OUTSIDE_ROOM' || world.isMapOpen || blockedRef.current || isTyping()) return false
+    if (world.worldMode !== 'OUTSIDE_ROOM' || world.isMapOpen || !world.hasSeenCampusControls || blockedRef.current || isTyping()) return false
     const r = useElectricalStore.getState()
     return !r.isBookOpen && !r.isDiaryOpen
   }

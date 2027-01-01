@@ -22,6 +22,8 @@ import WorldControls from './components/WorldControls'
 import CampusMap from './components/CampusMap'
 import OrbitDragGuard from './components/OrbitDragGuard'
 import BootOverlay from './components/BootOverlay'
+import Screen5Controls from './components/Screen5Controls'
+import CampusControlsModal from './components/CampusControlsModal'
 import SceneReadyProbe, { BootMark } from './components/SceneReadyProbe'
 import RenderQuality from './components/RenderQuality'
 import RoomExteriorShell from './components/RoomExteriorShell'
@@ -111,7 +113,9 @@ export default function App() {
   // Screen 4 swivel (right after START, or the dev recorder's preview) drives the camera itself
   const swivelPlaying = useSwivelStore((s) => s.playing)
   const hideHudForSwivel = useSwivelStore((s) => s.playing && s.hideHud)
-  const controlsEnabled = roomCamFree && !showWorld && !swivelPlaying
+  // Screen 5 (controls card after the swivel): no orbiting behind it
+  const screen5Open = useWorldStore((s) => s.isScreen5Open)
+  const controlsEnabled = roomCamFree && !showWorld && !swivelPlaying && !screen5Open
   const achievementsUiOpen = useAchievementStore((s) => s.isAchievementsOpen || s.isGateCodeModalOpen)
   const raceResultsOpen = useRaceStore((s) => s.isResultsModalOpen)
   const anyModalOpen =
@@ -210,6 +214,10 @@ export default function App() {
 
       {/* Black boot sequence: typing loader → START → fades out to reveal the room */}
       <BootOverlay />
+      {/* Screen 5: zoom / pan / click card, once, right after the Screen 4 swivel */}
+      <Screen5Controls anyModalOpen={anyModalOpen} />
+      {/* Driving keys card, once, the first time outside */}
+      <CampusControlsModal anyModalOpen={anyModalOpen} />
 
       <Canvas
         // 1. Desk mid-frame, EE 305 door (with its sign + handle) on the left, balcony door on the
