@@ -15,7 +15,7 @@
    slopes (stairs), where it also holds the cart back.
    Keys only work in OUTSIDE_ROOM and never while a modal / input has focus:
    W/↑ drive · S/↓ brake + reverse · A/D ←/→ steer · Space handbrake drift · Shift boost ·
-   R back to the parking pad (during a race: restart the lap).
+   R back to the parking pad (on the running track or during a race: lap from the start).
    Live position / velocity go to `cartTelemetry` (a plain object, no React re-renders) for
    CameraRig's follow camera. */
 
@@ -26,7 +26,7 @@ import * as THREE from 'three'
 import { useWorldStore, cartTelemetry, CART_SPAWN } from '../store/useWorldStore'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { useRaceStore, raceCart } from '../store/useRaceStore'
-import { railAssist } from '../data/raceLayout'
+import { railAssist, isOnTrack } from '../data/raceLayout'
 import CartTimer from './race/CartTimer'
 
 const T = {
@@ -289,7 +289,8 @@ export default function GolfCart({ blocked }) {
       if (e.code === 'KeyR') {
         if (e.repeat) return
         const race = useRaceStore.getState()
-        if (race.raceState === 'COUNTDOWN' || race.raceState === 'RACING') race.restartRace()
+        const p = cartTelemetry.position
+        if (race.raceState !== 'IDLE' || isOnTrack(p.x, p.z)) race.restartRace()
         else useWorldStore.getState().resetCart()
         return
       }

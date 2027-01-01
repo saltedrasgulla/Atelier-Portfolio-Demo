@@ -85,8 +85,9 @@ export const useRaceStore = create((set, get) => {
       if (get().raceState !== 'IDLE' || useWorldStore.getState().worldMode !== 'OUTSIDE_ROOM') return
       toGrid()
     },
+    // From any state (R on the track also starts a lap in free roam)
     restartRace: () => {
-      if (get().raceState !== 'IDLE') toGrid()
+      if (useWorldStore.getState().worldMode === 'OUTSIDE_ROOM') toGrid()
     },
     setCountdownStep: (countdownStep) => set({ countdownStep }),
     beginRacing: () => {

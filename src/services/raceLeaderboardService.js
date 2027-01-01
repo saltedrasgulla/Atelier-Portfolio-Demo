@@ -1,22 +1,12 @@
 /* Race leaderboard: the one file to change when it moves to a real backend (e.g. a Vercel function +
    Supabase / Upstash). Both functions are async and return the sorted Top 10.
-   Until then: this browser's localStorage, over 10 made-up campus times, emptied every Monday. */
+   Until then: this browser's localStorage, over one made-up time (ZEN), emptied every Monday. */
 
-const KEY = 'saltedrasgulla_race_leaderboard_v1'
+const KEY = 'saltedrasgulla_race_leaderboard_v2' // v2: laps saved before the board was cleared are left out
 export const TOP = 10
 
-const SEEDS = [
-  ['ZEN', 'NO', 25312],
-  ['VIB', 'IN', 26874],
-  ['LEO', 'FR', 28155],
-  ['EVY', 'JP', 29430],
-  ['SIA', 'IN', 30968],
-  ['COS', 'DE', 32241],
-  ['ARG', 'IT', 34087],
-  ['OAT', 'IN', 36519],
-  ['DAV', 'US', 39346],
-  ['TIE', 'IN', 43702],
-].map(([initials, country, timeMs]) => ({ id: `seed-${initials}`, initials, country, timeMs }))
+// The one time to beat on an empty board (the other nine made-up ones went 2027-01-01, Vibhu)
+const SEEDS = [{ id: 'seed-ZEN', initials: 'ZEN', country: 'NO', timeMs: 25312 }]
 
 // Next Monday 00:00, local time
 function nextReset() {

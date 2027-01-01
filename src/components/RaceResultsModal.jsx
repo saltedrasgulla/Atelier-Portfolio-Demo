@@ -112,20 +112,23 @@ export default function RaceResultsModal() {
   const close = useRaceStore((s) => s.closeResultsModal)
   const restart = useRaceStore((s) => s.restartRace)
 
+  const form = madeTop10 && !submitted
+
   useEffect(() => {
     if (!isOpen) return
     const onKey = (e) => {
       e.stopPropagation() // the game's shortcuts stay quiet behind the card
+      // R = the Restart button (not while the initials form is up: R may be a letter)
+      if (e.code === 'KeyR' && !form && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) restart()
       if (e.key !== 'Escape') return
       e.preventDefault()
       close()
     }
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)
-  }, [isOpen, close])
+  }, [isOpen, close, restart, form])
 
   if (!isOpen) return null
-  const form = madeTop10 && !submitted
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(8, 9, 12, 0.25)' }}>
@@ -162,7 +165,7 @@ export default function RaceResultsModal() {
         <div>
           <div style={{ fontSize: '18px' }}>Your time</div>
           <div style={{ fontFamily: MONO, fontWeight: 800, fontSize: '40px', lineHeight: 1.25 }}>{formatLap(time)}</div>
-          {best !== null && best < time && <div style={{ fontSize: '14px', color: 'rgba(255, 255, 255, 0.55)' }}>Your best: {formatLap(best)}</div>}
+          {best !== null && <div style={{ fontSize: '14px', color: 'rgba(255, 255, 255, 0.55)' }}>Your best: {formatLap(best)}</div>}
         </div>
         <div style={{ fontSize: '17px', color: madeTop10 ? LIME : '#ffffff' }}>
           {submitted ? 'You are on the board!' : madeTop10 ? 'You made the top 10!' : "Sorry, you didn't make it to the top 10."}

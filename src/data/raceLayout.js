@@ -55,6 +55,12 @@ export const FEATHER_FLAGS = [
   { x: SIDE_X, z: START_Z + 11.6, yaw: 0.72, text: 'EE 305  ·  SALTED RASGULLA', color: '#4B5FA8' },
 ]
 
+// Is the cart on the lanes (between the two guardrails, standing or not)? R there = lap from the start
+export const isOnTrack = (x, z) => {
+  const r = Math.hypot(x - CX, z - Math.min(CZ + HALF_S, Math.max(CZ - HALF_S, z)))
+  return r > RAIL_IN && r < RAIL_OUT
+}
+
 /* Yaw rate (rad/s) that turns a cart nosing into a guardrail to run along it. The driving model sets
    the heading itself, so without this a steep hit just pins the cart against the rail.
    dir = heading (unit, x / z); 0 when it isn't touching or isn't pointing into a rail. */
