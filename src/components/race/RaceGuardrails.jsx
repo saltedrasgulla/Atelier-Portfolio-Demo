@@ -1,6 +1,6 @@
 /* Pop-up guardrails round both edges of the track (the inner one keeps you off the football field) and
-   the red / white curbs on the two bends. Free roam: the rails sit under the lawn, hidden, with no
-   colliders. From the countdown until the race is over they stand up and slide the cart along. */
+   the pastel orange / cream curbs on the two bends. Free roam: the curbs are hidden, the rails sit under
+   the lawn with no colliders. From the countdown until the race is over they stand up and slide the cart along. */
 
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -85,10 +85,10 @@ function postMatrices() {
   return list
 }
 
-// Red / white blocks along both bends: on the pale apron outside, on the edge of the grass inside
+// Orange / cream blocks along both bends: on the pale apron outside, on the edge of the grass inside
 function curbGeometry() {
-  const red = new THREE.Color('#D94B43')
-  const white = new THREE.Color('#F4F4F0')
+  const orange = new THREE.Color('#F08A5D')
+  const cream = new THREE.Color('#FAF3E8')
   const out = quads()
   for (const [r0, r1] of [[R_IN - 0.62, R_IN - 0.07], [R_OUT + 0.07, R_OUT + T.apronWidth]]) {
     const blocks = Math.round((Math.PI * r1) / 1.9 / 2) * 2 + 1
@@ -98,7 +98,7 @@ function curbGeometry() {
         const a = a0 - (Math.PI * i) / (blocks * steps)
         const b = a0 - (Math.PI * (i + 1)) / (blocks * steps)
         const v = (r, t) => [CX + r * Math.cos(t), 0.011, cz + r * Math.sin(t)]
-        pushQuad(out, v(r0, a), v(r1, a), v(r1, b), v(r0, b), [0, 1, 0], Math.floor(i / steps) % 2 ? white : red)
+        pushQuad(out, v(r0, a), v(r1, a), v(r1, b), v(r0, b), [0, 1, 0], Math.floor(i / steps) % 2 ? cream : orange)
       }
     }
   }
@@ -161,7 +161,7 @@ export default function RaceGuardrails() {
 
   return (
     <>
-      <mesh geometry={p.curbs} material={p.paint} />
+      <mesh geometry={p.curbs} material={p.paint} visible={up} />
       <group ref={group} position={[0, DOWN, 0]} visible={false} name="raceGuardrails">
         <mesh geometry={p.inner} material={p.rail} />
         <mesh geometry={p.outer} material={p.rail} />

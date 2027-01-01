@@ -320,7 +320,14 @@ const ROAD_MID = (ROADS.upperEast.z0 + ROADS.upperEast.z1) / 2
 const AISLE_HALF = (ROADS.upperEast.z1 - ROADS.upperEast.z0) / 2 + 1
 const PX_LINE = gridLine(X_PW + PILLAR.edge, X_PE - PILLAR.edge)
 const PZ_LINE = [...gridLine(PLAZA_NORTH_IN + PILLAR.edge, ROAD_MID - AISLE_HALF), ...gridLine(ROAD_MID + AISLE_HALF, SOUTH_IN - PILLAR.edge)]
-const PILLARS = PX_LINE.flatMap((x) => PZ_LINE.map((z) => [x, z])).filter(([x, z]) => !nearLibrary(x, z, 1.0))
+// North–south lines (0 = westmost) that keep only their first and last pillar (Vibhu: too many poles)
+const OPEN_LINES = [1, 3]
+const REMOVED_LINES = [5] // …and the ones taken out completely
+const PILLARS = PX_LINE.flatMap((x, i) => {
+  if (REMOVED_LINES.includes(i)) return []
+  const line = PZ_LINE.filter((z) => !nearLibrary(x, z, 1.0)).map((z) => [x, z])
+  return OPEN_LINES.includes(i) ? [line[0], line[line.length - 1]] : line
+})
 // Ramps: low end x + height, high end x + height, north / south inner faces (functions of x).
 // Ramps that start on the ground start at the paving layer (visual) so they never fight it.
 const RAMPS = [

@@ -6,9 +6,11 @@ import { COUNTRIES, drawFlag } from './race/raceCanvas'
 /* Results card after a finished lap (Bruno Simon's, from Vibhu's screenshot): your time, then either
    initials + country for the Top 10 or a plain Restart. Closing it ends the race (guardrails go down). */
 
-const MONO = "'JetBrains Mono', monospace"
-const BODY = "'Nunito', system-ui, sans-serif"
-const LIME = '#A6FF3B'
+// Same fonts + colours as the dialogue box and the achievements panel
+const TITLE = "'Amatic SC', cursive"
+const BODY = "'Dosis', system-ui, sans-serif"
+const DIGITS = { fontFamily: "'Khand', sans-serif", fontWeight: 400 } // the times: like the 2026 on the desk diary
+const GREEN = '#CCE6B3' // pastel
 
 function FlagIcon({ code }) {
   const ref = useRef()
@@ -20,14 +22,16 @@ function FlagIcon({ code }) {
 }
 
 const BUTTON = {
-  padding: '10px 22px',
+  padding: '6px 26px 7px',
   background: 'transparent',
   color: '#ffffff',
-  border: '1.5px solid rgba(255, 255, 255, 0.55)',
-  borderRadius: '6px',
-  fontFamily: BODY,
+  border: '1px solid rgba(255, 255, 255, 0.45)',
+  borderRadius: '4px',
+  fontFamily: TITLE,
   fontWeight: 700,
-  fontSize: '17px',
+  fontSize: '26px',
+  letterSpacing: '2px',
+  lineHeight: 1.1,
   cursor: 'pointer',
 }
 
@@ -61,12 +65,12 @@ function ScoreForm() {
           width: '150px',
           padding: '6px 0 6px 0.3em',
           background: 'rgba(255, 255, 255, 0.06)',
-          border: '1.5px solid rgba(255, 255, 255, 0.3)',
-          borderRadius: '6px',
+          border: '1px solid rgba(255, 255, 255, 0.3)',
+          borderRadius: '4px',
           color: '#ffffff',
-          fontFamily: MONO,
-          fontWeight: 800,
-          fontSize: '32px',
+          fontFamily: BODY,
+          fontWeight: 700,
+          fontSize: '34px',
           letterSpacing: '0.3em',
           textAlign: 'center',
           outline: 'none',
@@ -86,8 +90,8 @@ function ScoreForm() {
             style={{
               padding: '4px',
               background: 'transparent',
-              border: `2px solid ${country === code ? LIME : 'transparent'}`,
-              borderRadius: '5px',
+              border: `2px solid ${country === code ? GREEN : 'transparent'}`,
+              borderRadius: '4px',
               opacity: country === code ? 1 : 0.6,
               cursor: 'pointer',
             }}
@@ -141,13 +145,14 @@ export default function RaceResultsModal() {
           width: 'min(420px, calc(100vw - 32px))',
           boxSizing: 'border-box',
           padding: '34px 30px 30px',
-          background: 'rgba(22, 23, 28, 0.92)',
+          background: 'rgba(20, 18, 24, 0.94)',
+          borderRadius: '6px',
           backdropFilter: 'blur(14px)',
           WebkitBackdropFilter: 'blur(14px)',
           boxShadow: '0 24px 60px rgba(0, 0, 0, 0.5)',
           color: '#ffffff',
           fontFamily: BODY,
-          fontWeight: 600,
+          fontWeight: 500,
           textAlign: 'center',
           display: 'flex',
           flexDirection: 'column',
@@ -163,11 +168,11 @@ export default function RaceResultsModal() {
           ×
         </button>
         <div>
-          <div style={{ fontSize: '18px' }}>Your time</div>
-          <div style={{ fontFamily: MONO, fontWeight: 800, fontSize: '40px', lineHeight: 1.25 }}>{formatLap(time)}</div>
-          {best !== null && <div style={{ fontSize: '14px', color: 'rgba(255, 255, 255, 0.55)' }}>Your best: {formatLap(best)}</div>}
+          <div style={{ fontFamily: TITLE, fontWeight: 700, fontSize: '36px', letterSpacing: '2px', lineHeight: 1 }}>Your time</div>
+          <div style={{ ...DIGITS, fontSize: '62px', letterSpacing: '1px', lineHeight: 1.1 }}>{formatLap(time)}</div>
+          {best !== null && <div style={{ fontSize: '16px', color: 'rgba(255, 255, 255, 0.6)' }}>Your best: <span style={{ ...DIGITS, fontSize: '19px', letterSpacing: '0.5px' }}>{formatLap(best)}</span></div>}
         </div>
-        <div style={{ fontSize: '17px', color: madeTop10 ? LIME : '#ffffff' }}>
+        <div style={{ fontSize: '19px', color: madeTop10 ? GREEN : '#ffffff' }}>
           {submitted ? 'You are on the board!' : madeTop10 ? 'You made the top 10!' : "Sorry, you didn't make it to the top 10."}
         </div>
         {form ? (

@@ -27,7 +27,6 @@ import { useWorldStore, cartTelemetry, CART_SPAWN } from '../store/useWorldStore
 import { useElectricalStore } from '../store/useElectricalStore'
 import { useRaceStore, raceCart } from '../store/useRaceStore'
 import { railAssist, isOnTrack } from '../data/raceLayout'
-import CartTimer from './race/CartTimer'
 
 const T = {
   accel: 6.5, // m/s² forward
@@ -659,7 +658,6 @@ export default function GolfCart({ blocked }) {
             </group>
           </group>
         ))}
-        <CartTimer />
       </RigidBody>
       <primitive ref={dustMesh} object={dustObj} name="cartDust" />
     </>

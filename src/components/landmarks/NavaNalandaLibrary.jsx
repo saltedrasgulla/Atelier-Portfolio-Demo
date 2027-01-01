@@ -5,7 +5,7 @@
    - Four storeys of 3.6 m (LIBRARY.storeys, Vibhu 2026-12-31), counted from the ground: the Skywalk
      plaza deck meets it 1.5 storeys up, over the open seating area under the deck.
    - Facade (2026-12-31, Vibhu's brief + photo; since 2027-01-01 the Skywalk's own cladding texture,
-     stoneCladding.js, with the louvers shaded into it: SHADE). Ground floor on a pale plinth = a
+     stoneCladding.js, with the louvers shaded into it: SHADE). Ground floor on a stone plinth = a
      colonnade of slim piers (groundPierCount along the 26 m south face, the other walls in
      proportion) in front of light-blue see-through glass, with a cream back wall, floor and ceiling
      behind it. Above it a plain fascia strip with LIBRARY (white, black outline) on the south face,
@@ -30,8 +30,6 @@ import { useWorldStore, cartTelemetry } from '../../store/useWorldStore'
 import { TILE, makeCladding } from './stoneCladding'
 
 const LIBRARY_PALETTE = {
-  plinthBase: '#CFCBC4', // pale concrete base
-
   glassTint: '#86C6F2', // pastel sky-blue ground-floor glass
   glassOpacity: 0.58,
   glassMullion: '#C2CDD6',
@@ -45,7 +43,7 @@ const LIBRARY_FACADE_CONFIG = {
   groundPierCount: 28, // along the 26 m south face; the other walls in proportion
   upperLouverTiers: 3,
 }
-// Self-glow of the glass, interior and plinth (the walls have none: same stone, same light as the
+// Self-glow of the glass and interior (the walls have none: same stone, same light as the
 // Skywalk)
 const GLOW = 0.45
 // Louver shading painted over the stone (alpha of a warm near-black / a warm white)
@@ -343,7 +341,7 @@ export default function NavaNalandaLibrary() {
       band: m({ ...glowMap(tex.band), roughness: 0.25 }),
       pier: m({ map: tex.stone, roughness: 0.92 }),
       parapet: m({ map: tex.stone, roughness: 0.92 }),
-      plinth: m({ ...glow(P.plinthBase), roughness: 0.9 }),
+      plinth: m({ map: tex.stone, roughness: 0.92 }),
       interiorWall: m({ ...glow(P.interiorBackWall), roughness: 0.95 }),
       interiorFloor: m({ ...glow(P.interiorFloor), roughness: 0.95 }),
       roof: m({ color: '#aaa59d', roughness: 0.95 }),
@@ -383,6 +381,7 @@ export default function NavaNalandaLibrary() {
     const plinth = new THREE.ExtrudeGeometry(shapeXZ(F), { depth: PLINTH_TOP - G, bevelEnabled: false })
     plinth.rotateX(-Math.PI / 2)
     plinth.translate(0, G, 0)
+    for (let i = 0, uv = plinth.attributes.uv; i < uv.count; i++) uv.setXY(i, uv.getX(i) / TILE, uv.getY(i) / TILE) // the walls' stone, same size
     const glassLine = insetPolygon(F, GLASS_IN)
     const floor = new THREE.ShapeGeometry(shapeXZ(glassLine))
     floor.rotateX(-Math.PI / 2)

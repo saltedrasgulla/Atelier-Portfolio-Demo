@@ -2,7 +2,7 @@
    Skywalk's raised plaza (Vibhu's brief + reference pictures, 2027-01-01; he calls this deck section
    "OAT", it is not the Open Air Theatre behind COS). Layout, textures and geometry; OATPlaza.jsx draws
    it, Skywalk.jsx uses the notch and fades the deck parts.
-   - Ground, from the walkway north: pale curb · grass verge · dark stone edging · striped block pavers,
+   - Ground, from the walkway north: grass verge · dark stone edging · striped block pavers,
      running on under the whole deck. All flat and flush: the campus ground collider carries the cart.
    - The deck has a notch cut out of its south edge beside the library; the staircase stands in it.
      South edge + notch edges = smooth concrete fascia with a red picket railing (the other deck edges
@@ -21,18 +21,18 @@ const OAT_PLAZA_CONFIG = {
   paverDarkStrip: '#BCC2CA',
   paverGrout: '#9FA5AE',
   paverEdgingDark: '#5A6068',
-  walkwayCurb: '#D8D4CA',
-  grassStripWidth: 2.6,
+  grassStripWidth: 2.78,
   paverStripBandWidth: 2.1, // each light / dark stripe (they run east–west)
 
   // Deck edge, underpass, staircase
-  concreteDeck: '#BFC4CA', // fascia + pillars
-  concreteStair: '#C6CBD1',
-  concreteStairTread: '#CFD4DA',
-  concreteFormSeam: '#A7ADB5',
+  concreteDeck: '#8C9299', // fascia + pillars: mid-grey cement
+  concreteStair: '#8F959C',
+  concreteStairTread: '#A6ACB3', // the steps: a little lighter than the walls…
+  riserGlow: 0.74, // …and their vertical faces a touch lighter than the flat ones (lower = less contrast)
+  concreteFormSeam: '#71777F',
 
-  oatRailingRed: '#BE2E2E',
-  underpassPipeRed: '#B52C2C',
+  oatRailingRed: '#8E4347', // dark, dusty red
+  underpassPipeRed: '#874044',
   underpassLightColor: '#F5F8FF',
 
   // Self-glow of each surface's own colour, so it shows at about its hex under the dim campus light
@@ -55,10 +55,8 @@ const UNDER = H - DECK_T
 const TOP = H + PARAPET
 const X_PW = PZ.x0 + WALL_T // west arm → deck seam
 
-const CURB = { w: 0.18, h: 0.03 }
 const EDGING_W = 0.14
-const Z_CURB = RED_STRIP.walkway.z0 // the walkway's north edge
-const Z_GRASS = Z_CURB - CURB.w
+const Z_GRASS = RED_STRIP.walkway.z0 // the walkway's north edge
 const Z_EDGE = Z_GRASS - C.grassStripWidth
 const Z_PAVE = Z_EDGE - EDGING_W
 const STRIP = { x0: SKYWALK.westArm.x0 - SKYWALK.landingL, x1: PZ.x1 } // west tip's landing → the library's east end
@@ -106,20 +104,25 @@ const RAIL = { picket: 0.028, gap: 0.14, post: 0.06, postGap: 2.1, rail: 0.05 }
 
 // ---------------------------------------------------------------------------
 // Colliders (convex hull points): the deck edges up to the railing's top (the stair's opening only up
-// to the deck), every step as its own block, open underneath, and the two cheek walls in short sectors.
+// to the deck), every step as its own block and the two cheek walls in short sectors. Open underneath
+// only where the whole cart fits (CART_CLEAR): its own collider is just the body, without the roof, so
+// under the low part of the flight it used to slip in and out through the concrete. There the
+// colliders reach the ground.
 // The golf cart drives the stairs: its tyres land on the real steps.
 // ---------------------------------------------------------------------------
 
 const hull = (pts) => new Float32Array(pts.flat())
 const SECTORS = 16
+const CART_CLEAR = 2.1 // the cart's roof + a little
+const foot = (pair) => (under(pair[1]) < CART_CLEAR ? () => G : under) // pair[1] = the lower end
 const RISE = (H - Y.paving) / STAIR.risers
 const STEP_A = (STAIR.a1 - STAIR.a0) / (STAIR.risers - 1) // one tread's angle
 const angles = (n) => Array.from({ length: n }, (_, i) => [STAIR.a0 + ((STAIR.a1 - STAIR.a0) * i) / n, STAIR.a0 + ((STAIR.a1 - STAIR.a0) * (i + 1)) / n])
 export const OAT_HULLS = [
   ...EDGES.map(({ x0, x1, z0, z1, flush }) => hull([x0, x1].flatMap((x) => [z0, z1].flatMap((z) => [[x, UNDER, z], [x, flush ? H : TOP, z]])))),
-  ...angles(STAIR.risers - 1).map((pair, i) => hull(pair.flatMap((a) => [R_IN, R_OUT].flatMap((r) => [onArc(r, a, under(a)), onArc(r, a, H - (i + 1) * RISE)])))),
+  ...angles(STAIR.risers - 1).map((pair, i) => hull(pair.flatMap((a) => [R_IN, R_OUT].flatMap((r) => [onArc(r, a, foot(pair)(a)), onArc(r, a, H - (i + 1) * RISE)])))),
   ...angles(SECTORS).flatMap((pair) =>
-    [[R_IN - STAIR.t, R_IN], [R_OUT, R_OUT + STAIR.t]].map((rs) => hull(pair.flatMap((a) => rs.flatMap((r) => [onArc(r, a, under(a)), onArc(r, a, cheekTop(a))]))))
+    [[R_IN - STAIR.t, R_IN], [R_OUT, R_OUT + STAIR.t]].map((rs) => hull(pair.flatMap((a) => rs.flatMap((r) => [onArc(r, a, foot(pair)(a)), onArc(r, a, cheekTop(a))]))))
   ),
 ]
 
@@ -202,16 +205,44 @@ function makeGrass() {
   })
 }
 
-// Smooth concrete, 2.4 m tile; `seam` = a formwork joint at the tile's edge (one tile = one panel)
+// Cement, 2.4 m tile: faint cloudy patches, very fine sand grain (two sizes, so it still shows from the
+// follow camera) and a few pinholes; `seam` = a formwork joint at the tile's edge (one tile = one panel)
+const CEMENT = { clouds: 90, cloudAlpha: 0.07, grain: 13, coarse: 9, pinholes: 420 }
 function makeConcrete(colour, seam) {
   const rand = seeded(seam ? 77 : 78)
-  return canvasTexture(512, 512, (g, S) => {
+  return canvasTexture(1024, 1024, (g, S) => {
     g.fillStyle = colour
     g.fillRect(0, 0, S, S)
-    speckle(g, rand, S, S, 3500, 0.05)
+    for (let i = 0; i < CEMENT.clouds; i++) {
+      const [x, y, r] = [rand() * S, rand() * S, 30 + rand() * 130]
+      const rgb = i % 2 ? '45, 50, 58' : '235, 238, 242'
+      for (const ox of [-S, 0, S]) {
+        for (const oy of [-S, 0, S]) {
+          const grad = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r)
+          grad.addColorStop(0, `rgba(${rgb}, ${CEMENT.cloudAlpha})`)
+          grad.addColorStop(1, `rgba(${rgb}, 0)`)
+          g.fillStyle = grad
+          g.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r)
+        }
+      }
+    }
+    // Grain: one offset per pixel + one per 4 px cell (~1 cm)
+    const cells = S / 4
+    const coarse = Float32Array.from({ length: cells * cells }, () => (rand() - 0.5) * 2 * CEMENT.coarse)
+    const img = g.getImageData(0, 0, S, S)
+    for (let i = 0; i < S * S; i++) {
+      const d = (rand() - 0.5) * 2 * CEMENT.grain + coarse[(i >> 12) * cells + ((i % S) >> 2)]
+      for (let k = 0; k < 3; k++) img.data[4 * i + k] += d
+    }
+    g.putImageData(img, 0, 0)
+    g.fillStyle = 'rgba(45, 50, 58, 0.35)'
+    for (let i = 0; i < CEMENT.pinholes; i++) {
+      const d = 1.5 + rand() * 2
+      g.fillRect(rand() * S, rand() * S, d, d)
+    }
     if (seam) {
       g.fillStyle = seam
-      g.fillRect(0, 0, 9, S)
+      g.fillRect(0, 0, 18, S)
     }
   })
 }
@@ -227,6 +258,7 @@ export function makeOatMaterials() {
     grass: makeGrass(),
     concrete: makeConcrete(C.concreteDeck),
     stair: makeConcrete(C.concreteStair, C.concreteFormSeam),
+    tread: makeConcrete(C.concreteStairTread),
   }
   const std = (props) => new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, ...props })
   const plain = (hex) => ({ color: hex, emissive: hex, emissiveIntensity: C.glow })
@@ -238,13 +270,14 @@ export function makeOatMaterials() {
       pavers: std(mapped(tex.pavers)),
       grass: std({ color: '#ffffff', map: tex.grass, roughness: 1 }),
       edging: std(plain(C.paverEdgingDark)),
-      curb: std(plain(C.walkwayCurb)),
       pillar: std(mapped(tex.concrete)),
     },
     fade: {
       concrete: fading(mapped(tex.concrete)),
       stair: fading(mapped(tex.stair)),
-      tread: fading(plain(C.concreteStairTread)),
+      tread: fading(mapped(tex.tread)),
+      // Mostly self-lit, so every riser round the curve stays just lighter than its tread
+      riser: fading({ ...mapped(tex.tread), color: '#a0a0a0', emissiveIntensity: C.riserGlow }),
       railing: fading({ ...plain(C.oatRailingRed), roughness: 0.55 }),
       pipe: fading({ ...plain(C.underpassPipeRed), roughness: 0.5 }),
       light: fading({ color: C.underpassLightColor, emissive: C.underpassLightColor, emissiveIntensity: 1 }),
@@ -363,13 +396,15 @@ function stairGeometry() {
   }
   // Steps: riser i drops from the level above, then tread i
   const treads = []
+  const faces = []
   for (let i = 0; i < risers; i++) {
     const a = a0 + i * STEP_A
     const y = H - (i + 1) * RISE
-    body.push(ribbon((k) => onArc(k ? R_OUT : R_IN, a, y), (k) => onArc(k ? R_OUT : R_IN, a, y + RISE), () => downhill(a), [0, 1], false))
+    faces.push(ribbon((k) => onArc(k ? R_OUT : R_IN, a, y), (k) => onArc(k ? R_OUT : R_IN, a, y + RISE), () => downhill(a), [0, 1], false))
+    if (i === 0) faces[0].translate(0.005, 0, 0) // the top one lies on the deck's concrete edge: 5 mm off it, or the two flicker
     if (i < risers - 1) treads.push(ribbon(edge(R_IN, () => y), edge(R_OUT, () => y), up, [a, a + STEP_A / 2, a + STEP_A]))
   }
-  return { body: merge(body), treads: merge(treads) }
+  return { body: merge(body), treads: merge(treads), faces: merge(faces) }
 }
 
 // Under the soffit: red conduits along the deck edges, rows of linear tube lights behind them
@@ -405,12 +440,12 @@ export function makeOatGeometry({ underPoly, pillars, pillarW }) {
       box(x0 - EDGING_W, x0, G, Y.road, PZ.z1, Z_PAVE),
       box(x1, x1 + EDGING_W, G, Y.road, PZ.z1, Z_PAVE),
     ]),
-    curb: box(x0, x1, G, Y.road + CURB.h, Z_GRASS, Z_CURB),
     pillars: merge(pillars.map(([x, z]) => box(x - w, x + w, G, UNDER, z - w, z + w))),
     fascia: merge(EDGES.map((e) => box(e.x0, e.x1, UNDER, e.flush ? H : H + UPSTAND, e.z0, e.z1))),
     railing: railingGeometry(),
     stair: stair.body,
     treads: stair.treads,
+    risers: stair.faces,
     pipes: under.pipes,
     tubes: under.tubes,
   }
