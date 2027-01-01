@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { DIALOGUES } from '../data/dialogues'
+import { isNightIST } from '../utils/istTime'
 
 export const useElectricalStore = create((set) => ({
   // Room music (RoomBGM.jsx plays it, MusicToggle.jsx is the speaker keycap / M key).
@@ -21,8 +22,9 @@ export const useElectricalStore = create((set) => ({
   toggleFairyLights: () => set((s) => ({ isFairyLightsOn: !s.isFairyLightsOn })),
 
   // Main tube light above the bed (TubeLight.jsx) — left rocker on the wall switch plate
-  // left of the desk (MainSwitchBox.jsx)
-  isMainLightOn: true,
+  // left of the desk (MainSwitchBox.jsx). Starts off from 6 pm to 6 am IST (night vibes), on during
+  // the day; only the starting state, the switch works as usual after that
+  isMainLightOn: !isNightIST(),
   toggleMainLight: () => set((s) => ({ isMainLightOn: !s.isMainLightOn })),
 
 
