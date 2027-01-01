@@ -66,13 +66,16 @@ const SPRING = {
   rollR2: 0.32,
 }
 const TYRE_HALF_W = 0.07 // cast width, a little inside the chassis hull so walls never count as ground
-const TYRE_GROUPS = interactionGroups([...Array(16).keys()], [...Array(16).keys()].filter((g) => g !== WALL_GROUP)) // all but Nirvana Park's path walls
+const TYRE_GROUPS = interactionGroups([...Array(16).keys()], [...Array(16).keys()].filter((g) => g !== WALL_GROUP)) // all but Nirvana Park's path walls and the theatre's walls + railings
 const GRAVITY = 18 // the exterior world's (App.jsx), applied by the driving model: the body's own gravityScale is 0
 const MAX_TILT = { pitch: 0.75, roll: 0.45 } // rad; pushed back beyond these (the cart never tips over)
 const CART_MASS = 1.73
 const SCRAPE = { speed: 7.5, slow: 30 } // along a race guardrail: down to this speed (m/s), this fast (m/s²)
 // Nirvana Park's lake, at full depth: share of the top speed and the pull left, extra slowing (m/s²), sideways grip
 const WATER = { speed: 0.62, pull: 0.85, drag: 7, grip: 7 }
+// Nose against a wall on an uphill slope: the speed the wall takes away would come out as lift and the cart
+// reared up it. From this slope (sin), when a step loses more than half its speed: push level for `time` s
+const STALL = { slope: 0.08, time: 0.2 }
 const REBOUND = { time: 0.34, grip: 0.8 } // off the race's rubber tyres: no pedals, sliding freely this long
 
 // Automatic gearbox: up to `max` m/s in each gear, `pull` × the accel above, `drag` × the coast
@@ -122,6 +125,9 @@ const resetSprings = (s) => {
   s.shift = 0
   s.slope = 0
   s.rebound = 0
+  s.stall = 0
+  s.push = 0
+  s.pitchRate = 0
 }
 const UP = new THREE.Vector3(0, 1, 0)
 const spawnQuat = new THREE.Quaternion()
@@ -248,6 +254,7 @@ export default function GolfCart({ blocked }) {
     fs: 0, yawRate: 0, braking: false, accelerating: false, hb: false, boost: false, latSpeed: 0,
     comp: [0, 0, 0, 0], down: [true, true, true, true], ride: [0, 0, 0, 0], // springs: compression (m, + = pushed up), tyre on the ground, drawn height
     gear: 0, shift: 0, slope: 0, landed: 0, rebound: 0,
+    stall: 0, push: 0, pitchRate: 0, // against a wall uphill; last step's speed along the ground + pitch rate
   })
   const blockedRef = useRef(blocked)
   useEffect(() => {
@@ -412,6 +419,12 @@ export default function GolfCart({ blocked }) {
     up.set(0, 1, 0).applyQuaternion(q)
     fwd.set(dir.x, 0, dir.z).normalize() // heading
 
+    s.stall = Math.max(0, s.stall - dt)
+    if (dir.y > STALL.slope && s.push > 0.05 && lv.x * fwd.x + lv.z * fwd.z < s.push * 0.5) {
+      s.stall = STALL.time
+      lv.y = Math.min(lv.y, 0)
+    }
+
     // Springs: fixed geometry only — not the cart, not sensor boxes, not loose bollards
     if (!tyre.current) tyre.current = new rapier.Cylinder(TYRE_HALF_W, WHEEL_R)
     const flags = rapier.QueryFilterFlags.EXCLUDE_SENSORS | rapier.QueryFilterFlags.EXCLUDE_DYNAMIC
@@ -531,10 +544,11 @@ export default function GolfCart({ blocked }) {
       if (fs > SCRAPE.speed) fs = moveToward(fs, SCRAPE.speed, SCRAPE.slow * dt)
     }
 
-    out.copy(dir).multiplyScalar(fs).add(lat)
+    out.copy(s.stall > 0 ? fwd : dir).multiplyScalar(fs).add(lat)
     if (grounded) out.addScaledVector(up, rise)
     else out.y = lv.y - GRAVITY * dt // airborne: gravity owns the vertical
     rb.setLinvel(out, true)
+    s.push = out.x * fwd.x + out.z * fwd.z
 
     // Pitch / roll from the springs (their own dampers settle them), pushed back past MAX_TILT and
     // eased level in the air; yaw from the steering, about the body's own up
@@ -545,9 +559,11 @@ export default function GolfCart({ blocked }) {
     const over = (v, max) => Math.sign(v) * Math.max(0, Math.abs(v) - max)
     const level = grounded ? 0 : 14
     const ease = Math.exp(-(grounded ? 1.5 : 3) * dt)
-    const pitchRate = (spin.dot(side) + (pitchAcc - level * pitch - 160 * over(pitch, MAX_TILT.pitch)) * dt) * ease
+    const pitchNow = s.stall > 0 ? Math.max(spin.dot(side), s.pitchRate) : spin.dot(side) // (the wall can't tip the nose up)
+    const pitchRate = (pitchNow + (pitchAcc - level * pitch - 160 * over(pitch, MAX_TILT.pitch)) * dt) * ease
     const rollRate = (spin.dot(dir) + (rollAcc - level * roll - 160 * over(roll, MAX_TILT.roll)) * dt) * ease
-    spin.copy(side).multiplyScalar(THREE.MathUtils.clamp(pitchRate, -5, 5))
+    s.pitchRate = THREE.MathUtils.clamp(pitchRate, -5, 5)
+    spin.copy(side).multiplyScalar(s.pitchRate)
     spin.addScaledVector(dir, THREE.MathUtils.clamp(rollRate, -5, 5)).addScaledVector(up, yawRate)
     rb.setAngvel(spin, true)
 

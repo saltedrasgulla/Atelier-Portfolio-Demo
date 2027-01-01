@@ -109,7 +109,7 @@ export const DIALOGUES = {
   ],
   theatre: [
     { speaker: 'Mr. Koal', text: 'The Open Air Theatre. Front row seats, and nobody performing.' },
-    { speaker: 'Leo', text: 'The stage is all yours. Just drive in from the side, not down the seats.' },
+    { speaker: 'Leo', text: 'The stage is all yours. Or drive right up the seats, nobody is sitting there.' },
   ],
   skywalk: [
     { speaker: 'Mr. Koal', text: "The Skywalk. Please don't drive off it." },

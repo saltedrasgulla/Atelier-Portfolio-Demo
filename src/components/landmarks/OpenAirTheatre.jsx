@@ -12,15 +12,21 @@
      front steps), stepped white wing blocks, a beige backdrop with the black OPEN AIR THEATRE
      board, and a dark-roofed backstage block 8.8 m deep behind it (so the cart
      can't get hidden behind the backdrop).
-   - Fixed colliders: the seats are one convex hull per slice, solid from the first riser up (the
-     cart drives in through the side-wall gaps, not up the seats or onto the stage).
+   - Fixed colliders: every row is its own step, so the cart drives up and down the seats and the
+     aisles tyre by tyre (Vibhu, 2027-01-01; before, they were walled off). Railings and pavilion
+     columns are solid: from the seats to the broad rows only through the aisles. The top edge is
+     closed (COS's roof has nothing to drive on). The cart gets on the stage up its front steps.
+   - The pavilions fade see-through while they hide the cart.
    Layout: OAT in src/data/campusLayout.js. */
 
-import { Suspense, useEffect, useMemo } from 'react'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Text } from '@react-three/drei'
-import { RigidBody, ConvexHullCollider, CuboidCollider } from '@react-three/rapier'
+import { RigidBody, ConvexHullCollider, CuboidCollider, interactionGroups } from '@react-three/rapier'
 import { COS, CURB_W, OAT, ROADS, Y } from '../../data/campusLayout'
+import { WALL_GROUP } from './nirvanaKit'
+import { useWorldStore, cartTelemetry } from '../../store/useWorldStore'
 
 const FONT = '/fonts/YanoneKaffeesatz-Bold.ttf'
 const C = COS.centre
@@ -62,6 +68,9 @@ const BACK_RAIL_SPANS = [
 ]
 // Pavilions over the aisle tops: radial r0 → r1, w wide across the aisle, slab underside `clear` above the landing
 const PAV = { r0: R_LAND + 0.25, r1: R_TOP - 0.9, w: 5.4, slabT: 0.45, clear: 2.7 }
+const PAV_COL = 0.28
+// Column centres in a pavilion's own frame [radial, tangent]
+const PAV_COLUMNS = [PAV.r0 + 0.35, PAV.r1 - 0.35].flatMap((r) => [-1, 1].map((s) => [r, s * (PAV.w / 2 - 0.35)]))
 
 /* ---------------- Stage end: floor, side walls, stage, wings, backdrop, backstage ---------------- */
 
@@ -81,7 +90,7 @@ const STAGE_OUTLINE = [
     return [C.x + ARC_R * Math.sin(t), ARC_CZ + ARC_R * Math.cos(t)]
   }),
 ]
-const FRONT_STEPS = { w: 2.6, d: 0.35, n: 2 }
+const FRONT_STEPS = { w: 2.6, d: 0.45, n: 4 } // 20 cm risers the cart can climb (2 of 33 cm until 2027-01-01)
 const BACKDROP = { x0: C.x - 7.2, x1: C.x + 7.2, z0: STAGE_BACK - 0.6, z1: STAGE_BACK, h: 5 }
 const BACKSTAGE = { x0: C.x - 6.5, x1: C.x + 6.5, z0: BACKDROP.z0 - 8.8, z1: BACKDROP.z0, h: 4.2 }
 // Side walls: inner face FW from the axis, an entrance gap (GAP) in each; south end tucked into the end wall
@@ -239,26 +248,62 @@ function stageGeometry() {
 /* ---------------- Colliders ---------------- */
 
 const hull = (pts) => new Float32Array(pts.flat())
-const FRONT_H = 1.2 // collider front: well above the 0.24 m riser (the cart's ball would hop it)
-const SEAT_SLICES = 24
-const SEAT_HULLS = Array.from({ length: SEAT_SLICES }, (_, i) => {
-  const a = A0 + ((A1 - A0) * i) / SEAT_SLICES
-  const e = A0 + ((A1 - A0) * (i + 1)) / SEAT_SLICES
-  return hull([a, e].flatMap((ang) => [pt(R_IN, ang, G), pt(R_IN, ang, FRONT_H), pt(R_LAND, ang, LAND_Y), pt(R_TOP, ang, TOP), pt(R_TOP, ang, G)]))
-})
+// Solid ring sector r0 → r1, y0 → y1, in straight slices at most ~2 m wide at the back
+const SLICE = 2
+const sectors = (r0, r1, a0, a1, y0, y1) => {
+  const n = Math.ceil(((a1 - a0) * R_TOP) / SLICE)
+  return Array.from({ length: n }, (_, i) =>
+    hull([i, i + 1].flatMap((k) => [r0, r1].flatMap((r) => [y0, y1].map((y) => pt(r, a0 + ((a1 - a0) * k) / n, y)))))
+  )
+}
+// The seats as drawn: one block per row; the aisles climb the thin rows in half-steps
+const SEAT_HULLS = COLUMNS.flatMap(({ a, b, aisle }) =>
+  STEPS.flatMap(({ kind, r0, r1, y0, y1 }) => {
+    if (!aisle || kind !== 'row') return sectors(r0, r1, a, b, G, y1)
+    const rh = (r0 + r1) / 2
+    return [...sectors(r0, rh, a, b, G, (y0 + y1) / 2), ...sectors(rh, r1, a, b, G, y1)]
+  })
+)
+// Railings, end walls and the top edge: much taller than drawn (the cart arrives nose-up and would hop
+// a real 0.9 m railing) and in WALL_GROUP, which the tyres ignore, or they'd climb them like a step
+const STOP_H = 2.2
+const STOP_HULLS = [
+  ...LANDING_RAIL_SPANS.flatMap(([a, b]) => sectors(R_LAND + 0.04, R_LAND + 0.3, a, b, LAND_Y - 0.1, LAND_Y + STOP_H)),
+  ...sectors(R_TOP - 0.16, R_TOP + 0.3, A0, A1, TOP - 0.1, TOP + STOP_H),
+]
 const wallPt = (a, r, y, z) => {
   const [tx, , tz] = tangent(a)
   return [C.x + r * Math.cos(a) + tx * z, y, C.z + r * Math.sin(a) + tz * z]
 }
-const WALL_HULLS = END_WALLS.map(({ a, side }) => hull([0, side * WALL_T].flatMap((z) => WALL_PROFILE.map(([r, y]) => wallPt(a, r, y, z)))))
+const WALL_HULLS = END_WALLS.map(({ a, side }) => hull([0, side * WALL_T].flatMap((z) => WALL_PROFILE.map(([r, y]) => wallPt(a, r, y === G ? G : y + STOP_H - PARAPET, z)))))
+const COLUMN_HULLS = AISLE_ANGLES.flatMap((a) =>
+  PAV_COLUMNS.map(([r, z]) =>
+    hull([-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [LAND_Y, LAND_Y + PAV.clear].map((y) => wallPt(a, r + (i * PAV_COL) / 2, y, z + (j * PAV_COL) / 2)))))
+  )
+)
 const STAGE_HULL = hull(STAGE_OUTLINE.flatMap(([x, z]) => [[x, G, z], [x, ST.h, z]]))
+// The stage's two straight sides, closed for the cart on top: off them it would wedge itself between
+// the stage and the wings. The curved front is open (it just drops to the floor)
+const STAGE_SIDE_HULLS = [-1, 1].map((s) =>
+  hull([ST.w / 2 - 0.1, ST.w / 2 + 0.2].flatMap((x) => [STAGE_BACK, STAGE_FRONT].flatMap((z) => [ST.h, ST.h + STOP_H].map((y) => [C.x + s * x, y, z]))))
+)
 const box = (x0, x1, y0, y1, z0, z1) => ({ x0, x1, y0, y1, z0, z1 })
 const sideX = (side) => (side > 0 ? [C.x + FW, C.x + FW + SIDE.t] : [C.x - FW - SIDE.t, C.x - FW])
 const wingX = (side, w) => (side > 0 ? [C.x + w.x, C.x + w.x + w.w] : [C.x - w.x - w.w, C.x - w.x])
 // Every box-shaped solid of the stage end (drawn with these colours, collided as cuboids)
 const BOXES = [
-  // front steps: the collider is full stage height (a stepped body would let the cart hop up)
-  { ...box(C.x - FRONT_STEPS.w / 2, C.x + FRONT_STEPS.w / 2, G, ST.h, APEX_Z - 0.12, APEX_Z + FRONT_STEPS.n * FRONT_STEPS.d), mat: null },
+  // front steps, from the stage down (the top one reaches back under the curved front)
+  ...Array.from({ length: FRONT_STEPS.n }, (_, j) => ({
+    ...box(
+      C.x - FRONT_STEPS.w / 2,
+      C.x + FRONT_STEPS.w / 2,
+      G,
+      (ST.h * (FRONT_STEPS.n - j)) / (FRONT_STEPS.n + 1),
+      j === 0 ? APEX_Z - 0.12 : APEX_Z + j * FRONT_STEPS.d,
+      APEX_Z + (j + 1) * FRONT_STEPS.d
+    ),
+    mat: 'row',
+  })),
   { ...box(BACKDROP.x0, BACKDROP.x1, G, BACKDROP.h, BACKDROP.z0, BACKDROP.z1), mat: 'backdrop' },
   { ...box(BACKSTAGE.x0, BACKSTAGE.x1, G, BACKSTAGE.h, BACKSTAGE.z0, BACKSTAGE.z1), mat: 'backstage' },
   ...[-1, 1].flatMap((side) => [
@@ -270,22 +315,55 @@ const BOXES = [
 
 /* ---------------- Pieces ---------------- */
 
+// Does the roof of the pavilion at angle `a` stand between the camera and the cart? Looks where the
+// line of sight crosses the slab's height; `margin` covers the cart's own size
+const FADE = { opacity: 0.16, margin: 1.2, lift: 1, rate: 6 }
+function roofHidesCart(a, cam, cart) {
+  const y0 = cart.y + FADE.lift
+  const t = (LAND_Y + PAV.clear + PAV.slabT / 2 - y0) / (cam.y - y0)
+  if (!(t > 0 && t < 1)) return false
+  const x = cart.x + (cam.x - cart.x) * t - C.x
+  const z = cart.z + (cam.z - cart.z) * t - C.z
+  const r = x * Math.cos(a) + z * Math.sin(a)
+  const side = z * Math.cos(a) - x * Math.sin(a)
+  return r > PAV.r0 - FADE.margin && r < PAV.r1 + FADE.margin && Math.abs(side) < PAV.w / 2 + FADE.margin
+}
+
 // Flat-roofed pavilion on four columns over an aisle top (frame: local x = radial, z = tangent)
-function Pavilion({ a, mats }) {
+function Pavilion({ a }) {
   const { r0, r1, w, slabT, clear } = PAV
   const rm = (r0 + r1) / 2
   const yU = LAND_Y + clear
-  const cols = [r0 + 0.35, r1 - 0.35].flatMap((r) => [-1, 1].map((s) => [r, s * (w / 2 - 0.35)]))
+  // Its own materials (each pavilion fades alone), always `transparent`: fading never recompiles a shader
+  const mats = useMemo(() => {
+    const m = (color, roughness = 0.92) => new THREE.MeshStandardMaterial({ color, roughness, flatShading: true, transparent: true })
+    return { pavilion: m('#d7d6d1'), column: m('#ebeae5'), dark: m('#2b2c30', 0.6) }
+  }, [])
+  useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats])
+  const faded = useRef({ opacity: 1, mats: null })
+  useFrame(({ camera }, dt) => {
+    const f = faded.current
+    const hides = useWorldStore.getState().worldMode !== 'IN_ROOM' && roofHidesCart(a, camera.position, cartTelemetry.position)
+    const target = hides ? FADE.opacity : 1
+    if (f.opacity === target && f.mats === mats) return
+    const o = THREE.MathUtils.damp(f.opacity, target, FADE.rate, dt)
+    f.opacity = Math.abs(o - target) < 0.002 ? target : o
+    f.mats = mats
+    for (const m of Object.values(mats)) {
+      m.opacity = f.opacity
+      m.depthWrite = f.opacity > 0.98
+    }
+  })
   return (
     <group position={[C.x, 0, C.z]} rotation={[0, -a, 0]}>
       <mesh position={[rm, yU + slabT / 2, 0]} material={mats.pavilion}>
         <boxGeometry args={[r1 - r0, slabT, w]} />
       </mesh>
-      {cols.map(([r, z], i) => {
+      {PAV_COLUMNS.map(([r, z], i) => {
         const yb = heightAt(Math.hypot(r, z))
         return (
           <mesh key={i} position={[r, (yb + yU) / 2, z]} material={mats.column}>
-            <boxGeometry args={[0.28, yU - yb, 0.28]} />
+            <boxGeometry args={[PAV_COL, yU - yb, PAV_COL]} />
           </mesh>
         )
       })}
@@ -328,9 +406,6 @@ export default function OpenAirTheatre() {
       wall: std('#e2dfd7'),
       coping: std('#f1efe9'),
       rail: std('#1f2023', { metalness: 0.3, roughness: 0.5 }),
-      pavilion: std('#d7d6d1'),
-      column: std('#ebeae5'),
-      dark: std('#2b2c30', { roughness: 0.6 }),
       floor: std('#d5d3ce', { flatShading: false }),
       stageTop: std('#6f7177'),
       stageSide: std('#d9d7d1'),
@@ -371,24 +446,12 @@ export default function OpenAirTheatre() {
         <mesh key={`c${i}`} geometry={g} material={mats.coping} />
       ))}
       {AISLE_ANGLES.map((a, i) => (
-        <Pavilion key={i} a={a} mats={mats} />
+        <Pavilion key={i} a={a} />
       ))}
 
       {/* ---- Stage (curved front, dark top), front steps, wings, side walls, backdrop, backstage ---- */}
       <mesh geometry={geo.stage} material={[mats.stageTop, mats.stageSide]} />
-      {Array.from({ length: FRONT_STEPS.n }, (_, j) => (
-        <Box
-          key={`fs${j}`}
-          x0={C.x - FRONT_STEPS.w / 2}
-          x1={C.x + FRONT_STEPS.w / 2}
-          y0={G}
-          y1={(ST.h * (FRONT_STEPS.n - j)) / (FRONT_STEPS.n + 1)}
-          z0={j === 0 ? APEX_Z - 0.12 : APEX_Z + j * FRONT_STEPS.d}
-          z1={APEX_Z + (j + 1) * FRONT_STEPS.d}
-          material={mats.row}
-        />
-      ))}
-      {BOXES.filter((b) => b.mat).map((b, i) => (
+      {BOXES.map((b, i) => (
         <Box key={`b${i}`} {...b} material={mats[b.mat]} />
       ))}
       <Box x0={BACKSTAGE.x0 - 0.3} x1={BACKSTAGE.x1 + 0.3} y0={BACKSTAGE.h} y1={BACKSTAGE.h + 0.25} z0={BACKSTAGE.z0} z1={BACKSTAGE.z1} material={mats.backRoof} />
@@ -406,8 +469,8 @@ export default function OpenAirTheatre() {
         {SEAT_HULLS.map((pts, i) => (
           <ConvexHullCollider key={`s${i}`} args={[pts]} />
         ))}
-        {WALL_HULLS.map((pts, i) => (
-          <ConvexHullCollider key={`w${i}`} args={[pts]} />
+        {[...STOP_HULLS, ...COLUMN_HULLS, ...WALL_HULLS, ...STAGE_SIDE_HULLS].map((pts, i) => (
+          <ConvexHullCollider key={`w${i}`} args={[pts]} collisionGroups={interactionGroups(WALL_GROUP)} />
         ))}
         <ConvexHullCollider args={[STAGE_HULL]} />
         {BOXES.map(({ x0, x1, y0, y1, z0, z1 }, i) => (
