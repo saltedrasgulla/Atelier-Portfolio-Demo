@@ -16,7 +16,7 @@ From Vibhu's top-down map *multiverse (tiet)* (2026-12-14): **-Z = North** (top 
 | Height layers (`Y`) | ground -0.02 · lawn -0.014 · paving -0.008 · curb -0.002 · road 0.004 · line 0.01 (6 mm apart → no z-fighting) |
 | Hostel pod (the room) | x 0 → 2.67, z 0 → 3.40 (outer shell x -0.075 → 2.825, z -0.1 → 3.63), in the plot south of the main E–W road, between the secondary and main N–S roads |
 | Paths | EE 305 entrance (+Z) south along x 0.497 to z 6.2, then east to the pad; balcony (-Z) north to z -6.1 |
-| Golf-cart parking pad | centre (4.6, 6.2), 2.6 × 2.6, asphalt apron east to the main road — the cart spawns / resets here facing the road (+X, yaw +π/2) |
+| Golf-cart parking pad | centre (4.6, 6.2), 2.6 × 2.6, asphalt apron east to the main road — the cart spawns here facing away from the road (−X, yaw −π/2, since 2027-01-01), straight at the title letters |
 | Main N–S road | x 6.5 → 13.5, full length (7 m) |
 | Main E–W road | z -15.25 → -8.75 (6.5 m), x -55 → 17.0 (east stub ends at the bollards) |
 | Secondary N–S road | x -12.5 → -7.5, from the E–W road south |

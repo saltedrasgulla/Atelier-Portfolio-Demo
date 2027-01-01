@@ -38,7 +38,7 @@ const SKIP_ENABLED = import.meta.env.DEV
 const FORCE_READY_MS = 15000 // safety net: never stuck on the loader if one asset never reports
 // START click sound (Vibhu's file, 2026-12-31): loaded with the boot screen, played on click / Enter
 const START_SOUND_URL = '/sounds/startbutton.mp3'
-const START_SOUND_VOLUME = 0.3
+const START_SOUND_VOLUME = 0.4
 
 const BG = '#060608'
 const MONO = "'JetBrains Mono', ui-monospace, Consolas, monospace"
