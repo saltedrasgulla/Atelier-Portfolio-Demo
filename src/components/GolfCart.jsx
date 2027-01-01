@@ -15,7 +15,7 @@
    slopes (stairs), where it also holds the cart back.
    Keys only work in OUTSIDE_ROOM and never while a modal / input has focus:
    W/↑ drive · S/↓ brake + reverse · A/D ←/→ steer · Space handbrake drift · Shift boost ·
-   R back to the parking pad.
+   R back to the parking pad (during a race: restart the lap).
    Live position / velocity go to `cartTelemetry` (a plain object, no React re-renders) for
    CameraRig's follow camera. */
 
@@ -25,6 +25,9 @@ import { RigidBody, ConvexHullCollider, useRapier, useBeforePhysicsStep } from '
 import * as THREE from 'three'
 import { useWorldStore, cartTelemetry, CART_SPAWN } from '../store/useWorldStore'
 import { useElectricalStore } from '../store/useElectricalStore'
+import { useRaceStore, raceCart } from '../store/useRaceStore'
+import { railAssist } from '../data/raceLayout'
+import CartTimer from './race/CartTimer'
 
 const T = {
   accel: 6.5, // m/s² forward
@@ -65,6 +68,8 @@ const TYRE_HALF_W = 0.07 // cast width, a little inside the chassis hull so wall
 const GRAVITY = 18 // the exterior world's (App.jsx), applied by the driving model: the body's own gravityScale is 0
 const MAX_TILT = { pitch: 0.75, roll: 0.45 } // rad; pushed back beyond these (the cart never tips over)
 const CART_MASS = 1.73
+const SCRAPE = { speed: 7.5, slow: 30 } // along a race guardrail: down to this speed (m/s), this fast (m/s²)
+const REBOUND = { time: 0.34, grip: 0.8 } // off the race's rubber tyres: no pedals, sliding freely this long
 
 // Automatic gearbox: up to `max` m/s in each gear, `pull` × the accel above, `drag` × the coast
 const GEARS = [
@@ -112,6 +117,7 @@ const resetSprings = (s) => {
   s.gear = 0
   s.shift = 0
   s.slope = 0
+  s.rebound = 0
 }
 const UP = new THREE.Vector3(0, 1, 0)
 const spawnQuat = new THREE.Quaternion()
@@ -237,7 +243,7 @@ export default function GolfCart({ blocked }) {
     steer: 0, spin: 0, roll: 0, pitch: 0,
     fs: 0, yawRate: 0, braking: false, accelerating: false, hb: false, boost: false, latSpeed: 0,
     comp: [0, 0, 0, 0], down: [true, true, true, true], ride: [0, 0, 0, 0], // springs: compression (m, + = pushed up), tyre on the ground, drawn height
-    gear: 0, shift: 0, slope: 0, landed: 0,
+    gear: 0, shift: 0, slope: 0, landed: 0, rebound: 0,
   })
   const blockedRef = useRef(blocked)
   useEffect(() => {
@@ -281,7 +287,10 @@ export default function GolfCart({ blocked }) {
     const down = (e) => {
       if (!canDrive() || e.ctrlKey || e.metaKey || e.altKey) return
       if (e.code === 'KeyR') {
-        if (!e.repeat) useWorldStore.getState().resetCart()
+        if (e.repeat) return
+        const race = useRaceStore.getState()
+        if (race.raceState === 'COUNTDOWN' || race.raceState === 'RACING') race.restartRace()
+        else useWorldStore.getState().resetCart()
         return
       }
       if (!DRIVE_KEYS.has(e.code)) return
@@ -342,7 +351,7 @@ export default function GolfCart({ blocked }) {
     cartTelemetry.velocity.set(0, 0, 0)
     cartTelemetry.speed = 0
     cartTelemetry.yaw = target.yaw
-    cartTelemetry.snapCamera = true
+    cartTelemetry.snapCamera = target.snap !== false
     // Arrivals are never on the pad or a kiosk pad (the sensors' exit events follow anyway)
     const world = useWorldStore.getState()
     world.setParkedOnPad(false)
@@ -362,16 +371,28 @@ export default function GolfCart({ blocked }) {
     const dt = w.timestep
     const s = st.current
     if (!canDrive()) keys.current.clear()
-    const k = keys.current
-    const fwdKey = k.has('KeyW') || k.has('ArrowUp')
-    const backKey = k.has('KeyS') || k.has('ArrowDown')
-    const left = k.has('KeyA') || k.has('ArrowLeft')
-    const right = k.has('KeyD') || k.has('ArrowRight')
-    const hb = k.has('Space')
-    const boost = k.has('ShiftLeft') || k.has('ShiftRight')
+    // Race countdown: pedals + steering dead (keys held through it work from green on)
+    const locked = raceCart.locked
+    s.rebound = Math.max(0, s.rebound - dt)
+    const pressed = (...codes) => !locked && codes.some((c) => keys.current.has(c))
+    const fwdKey = s.rebound === 0 && pressed('KeyW', 'ArrowUp')
+    const backKey = s.rebound === 0 && pressed('KeyS', 'ArrowDown')
+    const left = pressed('KeyA', 'ArrowLeft')
+    const right = pressed('KeyD', 'ArrowRight')
+    const hb = pressed('Space')
+    const boost = pressed('ShiftLeft', 'ShiftRight')
     if (fwdKey || backKey) store.markDriven()
 
     const lv = rb.linvel()
+    // Hit the race's rubber tyres: leave them at the given speed along their normal
+    if (raceCart.bounce) {
+      const b = raceCart.bounce
+      raceCart.bounce = null
+      const add = b.speed - (lv.x * b.x + lv.z * b.z)
+      lv.x += b.x * add
+      lv.z += b.z * add
+      s.rebound = REBOUND.time
+    }
     const av = rb.angvel()
     const r = rb.rotation()
     const p = rb.translation()
@@ -477,15 +498,25 @@ export default function GolfCart({ blocked }) {
       braking = Math.abs(fs) > 0.05
     }
 
-    // Lateral grip: kill the sideways slide (less while drifting)
-    lat.multiplyScalar(Math.exp(-(hb ? T.driftGrip : T.grip) * dt))
+    // Lateral grip: kill the sideways slide (less while drifting, hardly any off the tyres)
+    lat.multiplyScalar(Math.exp(-(s.rebound > 0 ? REBOUND.grip : hb ? T.driftGrip : T.grip) * dt))
+    if (locked) {
+      fs = 0
+      lat.set(0, 0, 0)
+    }
 
     // Speed-sensitive steering, inverted in reverse
     const steerIn = (left ? 1 : 0) - (right ? 1 : 0) // +yaw = turn left (local +X is the cart's left)
     s.steer = THREE.MathUtils.damp(s.steer, steerIn, 10, dt)
     const speedAbs = Math.abs(fs)
     const authority = THREE.MathUtils.clamp(speedAbs / T.steerFullAt, 0, 1) * (1 - 0.35 * THREE.MathUtils.clamp(speedAbs / T.boostMax, 0, 1))
-    const yawRate = s.steer * T.steerRate * authority * Math.sign(fs) * (hb ? 1.45 : 1)
+    let yawRate = s.steer * T.steerRate * authority * Math.sign(fs) * (hb ? 1.45 : 1)
+    // Racing: nose against a guardrail → swing along it, but scraping costs speed (no riding the rail on boost)
+    const assist = fwdKey && useRaceStore.getState().raceState === 'RACING' ? railAssist(p.x, p.z, fwd.x, fwd.z) : 0
+    if (assist !== 0) {
+      yawRate += assist
+      if (fs > SCRAPE.speed) fs = moveToward(fs, SCRAPE.speed, SCRAPE.slow * dt)
+    }
 
     out.copy(dir).multiplyScalar(fs).add(lat)
     if (grounded) out.addScaledVector(up, rise)
@@ -627,6 +658,7 @@ export default function GolfCart({ blocked }) {
             </group>
           </group>
         ))}
+        <CartTimer />
       </RigidBody>
       <primitive ref={dustMesh} object={dustObj} name="cartDust" />
     </>

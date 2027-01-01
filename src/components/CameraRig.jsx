@@ -6,6 +6,7 @@ import { MONITOR_SCREEN_ANCHOR, MONITOR_SCREEN_SIZE } from './monitorConfig'
 import { useWorldStore, cartTelemetry } from '../store/useWorldStore'
 import { MIRROR_ANCHOR, MIRROR_FOCUS_DIST, MIRROR_FILL_W, MIRROR_OUTER_W } from './mirrorConfig'
 import { almirahViewPose } from './furnitureConfig'
+import { useRaceStore } from '../store/useRaceStore'
 
 const FOCUS_FILL = 0.8 // screen fills ~80% of the limiting viewport dimension
 const FOCUS_SPEED = 4
@@ -23,6 +24,8 @@ const LOOK_AHEAD = 0.35 // s of velocity added to the look-at
 const LOOK_HEIGHT = 0.8 // look at the cart's middle, not its wheels
 const FOLLOW_LAMBDA = 4.5 // damp rate for camera position + look-at
 const SPEED_ZOOM = { max: 0.18, atSpeed: 14 } // offset × 1.0 → 1.18 as the cart speeds up
+// Race countdown: pull back and look up the track, so the three start lights are in view
+const COUNTDOWN_VIEW = { ahead: 3, up: 1.5, zoom: 0.2, rate: 3 }
 const WORLD_RATE = 5 // damp rate: settles in ~1.1–1.3 s at 60 fps
 const WORLD_EPS = 0.03
 const MAX_STEP = 1 / 30 // a slow frame (e.g. the garden's shaders compiling) can't skip the glide
@@ -61,7 +64,7 @@ export default function CameraRig() {
   const { gl } = useThree()
   const anchors = useRef({}) // focus anchors by name, looked up once
   // Outside follow distance (mouse wheel) + the damped speed zoom factor
-  const follow = useRef({ dist: FOLLOW_DIST.initial, zoom: 1 })
+  const follow = useRef({ dist: FOLLOW_DIST.initial, zoom: 1, grid: 0 })
 
   // Mouse wheel zooms the follow camera while outside (inside, OrbitControls own the wheel)
   useEffect(() => {
@@ -137,7 +140,10 @@ export default function CameraRig() {
         const speed01 = THREE.MathUtils.clamp(cartTelemetry.speed / SPEED_ZOOM.atSpeed, 0, 1)
         f.zoom = THREE.MathUtils.damp(f.zoom, 1 + SPEED_ZOOM.max * speed01, 2, dt)
         cartLookAt(worldTarget, LOOK_AHEAD)
-        worldPos.copy(FOLLOW_DIR).multiplyScalar(f.dist * f.zoom).add(worldTarget)
+        f.grid = THREE.MathUtils.damp(f.grid, useRaceStore.getState().raceState === 'COUNTDOWN' ? 1 : 0, COUNTDOWN_VIEW.rate, dt)
+        worldTarget.y += COUNTDOWN_VIEW.up * f.grid
+        worldTarget.z -= COUNTDOWN_VIEW.ahead * f.grid
+        worldPos.copy(FOLLOW_DIR).multiplyScalar(f.dist * f.zoom * (1 + COUNTDOWN_VIEW.zoom * f.grid)).add(worldTarget)
         if (cartTelemetry.snapCamera) {
           // Fast travel (campus map): jump straight to the follow pose — no flight across campus
           cartTelemetry.snapCamera = false

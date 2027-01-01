@@ -57,6 +57,8 @@ export const useAchievementStore = create(
 
       // Toasts (AchievementToast shows the first one)
       toastQueue: [],
+      // A toast that isn't a room task (the race medal): nothing is counted
+      pushToast: (t) => set((s) => ({ toastQueue: [...s.toastQueue, toast(t)] })),
       dismissToast: (id) => set((s) => ({ toastQueue: s.toastQueue.filter((t) => t.id !== id) })),
 
       recordProgress: (taskId, stepKey = 'done') => {

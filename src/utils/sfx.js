@@ -117,3 +117,89 @@ export function playChime(variant = 'task') {
     tone(c, { freq: freq * 2, start: t + i * 0.09, dur: 0.25, gain: 0.02 })
   })
 }
+
+/* ---- Time trial on the running track ---- */
+
+const safely = (play) => {
+  try {
+    const c = audio()
+    if (c) play(c, c.currentTime + 0.005)
+  } catch {
+    // audio not unlocked / unavailable: stay silent
+  }
+}
+
+// Filtered noise; the filter can glide (freq → glideTo)
+function noise(c, { start, dur, freq, glideTo, q = 1, gain = 0.2, type = 'bandpass', attack = 0.01 }) {
+  const len = Math.floor(c.sampleRate * dur)
+  const buf = c.createBuffer(1, len, c.sampleRate)
+  const d = buf.getChannelData(0)
+  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
+  const src = c.createBufferSource()
+  src.buffer = buf
+  const f = c.createBiquadFilter()
+  f.type = type
+  f.frequency.setValueAtTime(freq, start)
+  if (glideTo) f.frequency.exponentialRampToValueAtTime(glideTo, start + dur)
+  f.Q.value = q
+  const g = c.createGain()
+  g.gain.setValueAtTime(0.0001, start)
+  g.gain.exponentialRampToValueAtTime(gain, start + attack)
+  g.gain.exponentialRampToValueAtTime(0.0001, start + dur)
+  src.connect(f).connect(g).connect(c.destination)
+  src.start(start)
+}
+
+// Start lights: low pip per amber light, one long high tone on green
+export const playStartPip = () =>
+  safely((c, t) => {
+    tone(c, { freq: 392, start: t, dur: 0.22, gain: 0.13, type: 'square' })
+    tone(c, { freq: 196, start: t, dur: 0.22, gain: 0.08 })
+  })
+export const playStartGo = () =>
+  safely((c, t) => {
+    tone(c, { freq: 784, start: t, dur: 0.75, gain: 0.13, type: 'square' })
+    tone(c, { freq: 1568, start: t, dur: 0.5, gain: 0.04 })
+  })
+
+// Guardrails sliding out of the ground: short servo hum + clunk at the top
+export const playRailRise = () =>
+  safely((c, t) => {
+    tone(c, { freq: 70, glideTo: 150, start: t, dur: 0.45, gain: 0.07, type: 'sawtooth' })
+    noise(c, { start: t, dur: 0.45, freq: 500, glideTo: 1400, q: 2, gain: 0.05 })
+    tone(c, { freq: 160, glideTo: 80, start: t + 0.43, dur: 0.14, gain: 0.14, type: 'triangle' })
+  })
+
+// Checkpoint: two rising notes, a step higher at every gate
+export const playCheckpoint = (i = 0) =>
+  safely((c, t) => {
+    const base = [659.3, 740, 830.6][i] ?? 659.3
+    for (const [k, f] of [base, base * 1.5].entries()) {
+      tone(c, { freq: f, start: t + k * 0.08, dur: 0.35, gain: 0.1 })
+      tone(c, { freq: f * 2, start: t + k * 0.08, dur: 0.2, gain: 0.03 })
+    }
+  })
+
+export const playFinishFanfare = () =>
+  safely((c, t) => {
+    for (const [dt, f, dur] of [[0, 523.3, 0.16], [0.13, 659.3, 0.16], [0.26, 784, 0.16], [0.39, 1046.5, 0.7], [0.39, 784, 0.7], [0.39, 659.3, 0.7]]) {
+      tone(c, { freq: f, start: t + dt, dur, gain: 0.08, type: 'triangle' })
+      tone(c, { freq: f * 2, start: t + dt, dur: dur * 0.7, gain: 0.02 })
+    }
+  })
+
+// Bouncing off the rubber tyres: a thump with a wobbling "boing" on top
+export const playTyreBoing = (strength = 1) =>
+  safely((c, t) => {
+    const g = 0.12 + 0.1 * Math.min(1, strength)
+    tone(c, { freq: 130, glideTo: 55, start: t, dur: 0.2, gain: g })
+    tone(c, { freq: 180, glideTo: 420, start: t + 0.02, dur: 0.14, gain: g * 0.55, type: 'triangle' })
+    tone(c, { freq: 400, glideTo: 210, start: t + 0.15, dur: 0.2, gain: g * 0.35, type: 'triangle' })
+  })
+
+// A plastic barrel knocked over
+export const playBarrelKnock = () =>
+  safely((c, t) => {
+    noise(c, { start: t, dur: 0.09, freq: 700, q: 3, gain: 0.25, attack: 0.003 })
+    tone(c, { freq: 210, glideTo: 120, start: t, dur: 0.16, gain: 0.12, type: 'triangle' })
+  })

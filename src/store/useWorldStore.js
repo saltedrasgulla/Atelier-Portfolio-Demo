@@ -63,6 +63,7 @@ export const useWorldStore = create((set, get) => ({
 
   // Campus map (CampusMap.jsx): open only outside; while open the cart takes no input and stops.
   // Fast travel: cartTravelTarget = { x, z, yaw } + bump cartTravelSeq → GolfCart moves the body.
+  // (The race's grid snap uses it too: race: true, and snap: false lets the camera glide.)
   isMapOpen: false,
   cartTravelSeq: 0,
   cartTravelTarget: null,
@@ -72,8 +73,7 @@ export const useWorldStore = create((set, get) => ({
   closeMap: () => {
     if (get().isMapOpen) set({ isMapOpen: false })
   },
-  travelTo: ({ x, z, yaw }) =>
-    set((s) => ({ cartTravelTarget: { x, z, yaw }, cartTravelSeq: s.cartTravelSeq + 1 })),
+  travelTo: (target) => set((s) => ({ cartTravelTarget: target, cartTravelSeq: s.cartTravelSeq + 1 })),
 
   setDoorOpen: (doorName, isOpen) => set((s) => ({ openDoors: { ...s.openDoors, [doorName]: isOpen } })),
   toggleDoor: (doorName) => set((s) => ({ openDoors: { ...s.openDoors, [doorName]: !s.openDoors[doorName] } })),

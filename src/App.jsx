@@ -28,6 +28,9 @@ import RoomExteriorShell from './components/RoomExteriorShell'
 import GardenWorld from './components/GardenWorld'
 import GolfCart from './components/GolfCart'
 import DriveHud from './components/DriveHud'
+import RaceHud from './components/RaceHud'
+import RaceResultsModal from './components/RaceResultsModal'
+import { useRaceStore } from './store/useRaceStore'
 import { useWorldStore } from './store/useWorldStore'
 import { useAchievementStore } from './store/useAchievementStore'
 import AchievementTracker from './components/AchievementTracker'
@@ -109,8 +112,9 @@ export default function App() {
   const hideHudForSwivel = useSwivelStore((s) => s.playing && s.hideHud)
   const controlsEnabled = roomCamFree && !showWorld && !swivelPlaying
   const achievementsUiOpen = useAchievementStore((s) => s.isAchievementsOpen || s.isGateCodeModalOpen)
+  const raceResultsOpen = useRaceStore((s) => s.isResultsModalOpen)
   const anyModalOpen =
-    isInfoOpen || isDeskOpen || isContactOpen || isSpotifyOpen || isControlsOpen || isLoveOpen || achievementsUiOpen
+    raceResultsOpen || isInfoOpen || isDeskOpen || isContactOpen || isSpotifyOpen || isControlsOpen || isLoveOpen || achievementsUiOpen
 
   const openCampusZone = useCallback((zone) => {
     if (zone === 'CONTACT') setIsContactOpen(true)
@@ -191,6 +195,9 @@ export default function App() {
       <WorldControls anyModalOpen={anyModalOpen} onOpenCampusZone={openCampusZone} />
       {/* Outside: bottom-left driving keys hint */}
       <DriveHud />
+      {/* Running-track time trial: start prompt, race strip, results card */}
+      <RaceHud anyModalOpen={anyModalOpen} />
+      <RaceResultsModal />
 
       {/* Full-screen campus map (outside only): Map button / M → fast travel */}
       <CampusMap anyModalOpen={anyModalOpen} />

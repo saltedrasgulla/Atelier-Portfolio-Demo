@@ -1,0 +1,76 @@
+/* Time-trial circuit on the running track (Vibhu's brief + Bruno Simon screenshots, 2027-01-01).
+   Every position comes from RUNNING_TRACK_CONFIG, so the race follows the track if it moves or grows.
+   One lap = anticlockwise seen from above: east straight north (-Z) → north bend (CP 1) → west
+   straight south (+Z): barrels, CP 2, tyre chicane → south bend (CP 3) → finish under the gantry.
+   `r` = distance from the oval's spine, as in RunningTrack.jsx (x = ±r on the straights). */
+
+import { RUNNING_TRACK_CONFIG as T } from '../components/landmarks/RunningTrack'
+
+export const [CX, CZ] = T.center
+export const HALF_S = T.straightLength / 2
+export const R_IN = T.infieldHalfWidth // inner edge of lane 1
+export const R_OUT = T.trackOuterRadius // outer edge of the last lane
+export const R_MID = (R_IN + R_OUT) / 2
+export const LANES_W = R_OUT - R_IN
+
+// Guardrails: outside the pale apron, and on the grass just inside lane 1
+export const RAIL_IN = R_IN - 0.85
+export const RAIL_OUT = R_OUT + T.apronWidth + 0.25
+
+// Start / finish on the east straight
+export const START_X = CX + R_MID
+export const START_Z = CZ - 2 // the checkered line
+export const GRID = { x: START_X, z: START_Z + 2.7, yaw: Math.PI, w: 2.3, l: 3.5 } // the [ ] box, facing north
+export const GANTRY_Z = START_Z - 1.7
+
+// West straight, driven south: everything measured from its north end
+export const WEST_X = CX - R_MID
+const WEST_N = CZ - HALF_S
+export const BARRELS = [3, 7.6, 12.2, 16.8].map((d, i) => ({ x: WEST_X + (i % 2 ? -1.5 : 1.5), z: WEST_N + d }))
+
+// Ordered gates; the curtain spans `w` across the lanes (yaw turns its width off the X axis)
+export const CHECKPOINTS = [
+  { x: CX, z: CZ - HALF_S - R_MID, yaw: Math.PI / 2 }, // CP 1, north bend
+  { x: WEST_X, z: WEST_N + 21.5, yaw: 0 }, // CP 2, after the barrels
+  { x: CX, z: CZ + HALF_S + R_MID, yaw: Math.PI / 2 }, // CP 3, south bend
+  { x: START_X, z: START_Z - 0.95, yaw: 0 }, // FINISH
+]
+export const FINISH_INDEX = CHECKPOINTS.length - 1
+
+// Chicane: tyres face north (the cart comes from there), concrete behind. `tip` = the wall's free end.
+// 3.5 m is left between the tip and the opposite guardrail.
+const GAP = 3.5
+export const TYRE = { major: 0.44, minor: 0.26, flat: 0.8, pitch: 1.42, stacks: 5, high: 3 }
+export const WALLS = [
+  { z: WEST_N + 28.5, edge: CX - (R_OUT + 0.5), tip: CX - (RAIL_IN + GAP) }, // from the outer (west) edge
+  { z: WEST_N + 36.3, edge: CX - (R_IN - 0.5), tip: CX - (RAIL_OUT - GAP) }, // from the inner (east) edge
+]
+
+// Leaderboard corner: the strip of lawn between the outer guardrail and the west road
+const SIDE_X = CX + RAIL_OUT + 2.75
+export const MONOLITH = { x: SIDE_X, z: START_Z + 3.4, yaw: 0.72 }
+export const PODIUM = { x: SIDE_X + 0.1, z: START_Z + 8.2, yaw: 0.72 }
+export const FEATHER_FLAGS = [
+  { x: SIDE_X - 0.5, z: START_Z - 5.2, yaw: 0.72, text: 'TIET', color: '#C9474C' },
+  { x: SIDE_X, z: START_Z + 11.6, yaw: 0.72, text: 'EE 305  ·  SALTED RASGULLA', color: '#4B5FA8' },
+]
+
+/* Yaw rate (rad/s) that turns a cart nosing into a guardrail to run along it. The driving model sets
+   the heading itself, so without this a steep hit just pins the cart against the rail.
+   dir = heading (unit, x / z); 0 when it isn't touching or isn't pointing into a rail. */
+const ASSIST = { rate: 5, reach: 0.1, front: 1.28, side: 0.7 }
+export function railAssist(px, pz, dx, dz) {
+  const cz = Math.min(CZ + HALF_S, Math.max(CZ - HALF_S, pz))
+  const r = Math.hypot(px - CX, pz - cz) || 1
+  const nx = (px - CX) / r
+  const nz = (pz - cz) / r
+  const out = dx * nx + dz * nz // > 0: towards the outer rail
+  const into = Math.abs(out)
+  const gap = out > 0 ? RAIL_OUT - r : r - RAIL_IN
+  if (into < 0.03 || gap > ASSIST.front * into + ASSIST.side * Math.sqrt(1 - Math.min(1, into * into)) + ASSIST.reach) return 0
+  // Along the rail: the racing direction, unless the cart is clearly going the other way
+  const back = dx * nz - dz * nx < -0.3 ? -1 : 1
+  const tx = nz * back
+  const tz = -nx * back
+  return Math.sign(tx * dz - tz * dx) * ASSIST.rate * into
+}

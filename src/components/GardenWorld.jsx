@@ -14,6 +14,7 @@ import { BUILDING_SCALE, scaleAboutPivot } from './buildingScale'
 import BasketballCourt from './landmarks/BasketballCourt'
 import BadmintonHall from './landmarks/BadmintonHall'
 import RunningTrack from './landmarks/RunningTrack'
+import RaceCircuit from './race/RaceCircuit'
 
 /* The Thapar campus around the room (MULTIVERSE_PLAN.md; coordinates in
    src/data/campusLayout.js, from Vibhu's top-down map): a 280 × 209 m light-green ground,
@@ -137,6 +138,7 @@ export default function GardenWorld() {
       <BasketballCourt />
       <BadmintonHall />
       <RunningTrack />
+      <RaceCircuit />
 
       {/* Golf-cart parking pad */}
       <group

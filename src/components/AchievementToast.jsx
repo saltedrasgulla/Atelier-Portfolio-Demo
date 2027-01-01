@@ -9,7 +9,7 @@ import { playChime } from '../utils/sfx'
    shrinks toward the right while the toast is up; small grey subtitle on the gate / 100 %
    toasts only (the passcode lives there; task toasts have none since 2026-12-31) and the n/10 count. Was a rounded 10 px pill with a border + round ✓ icon. */
 
-const DURATION = { task: 3500, gate: 5500, perfect: 5000 }
+const DURATION = { task: 3500, gate: 5500, perfect: 5000, medal: 4500 }
 const LIME = '#c4f59a'
 const CARD_BG = 'rgba(30, 26, 34, 0.97)' // dark plum-black, like the reference
 // Size of the whole toast (text, padding, gaps, bar); 0.85 since 2026-12-31 (Vibhu: "0.85× everything")
@@ -54,7 +54,7 @@ export default function AchievementToast() {
       onClick={(e) => {
         e.currentTarget.blur()
         dismissToast(toast.id)
-        useAchievementStore.getState().openAchievements()
+        if (toast.variant !== 'medal') useAchievementStore.getState().openAchievements() // the race medal isn't in the panel
       }}
       style={{
         position: 'fixed',
