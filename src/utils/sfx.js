@@ -1,5 +1,5 @@
 /* Tiny synthesized UI sounds (Web Audio, no audio files). They respect the room's mute toggle
-   (useElectricalStore.musicMuted — the speaker keycap / M key), except the race's start lights, and only ever play right after a
+   (useElectricalStore.musicMuted — the speaker keycap / M key), except the race's start lights and the door handles, and only ever play right after a
    click or key press, so the browser lets the AudioContext start. */
 
 import { useElectricalStore } from '../store/useElectricalStore'
@@ -30,7 +30,7 @@ function tone(c, { freq, start, dur, gain = 0.12, type = 'sine', glideTo }) {
 
 // Locked door: two dry latch clicks + a low wooden thunk
 export function playLockedRattle() {
-  const c = audio()
+  const c = audio(true)
   if (!c) return
   const t = c.currentTime
   for (const [dt, f] of [[0, 1900], [0.09, 1500], [0.2, 1700]]) {
@@ -55,7 +55,7 @@ export function playLockedRattle() {
 // Door handle latch release (~35 ms): high-passed noise tick + a faint metallic ping
 export function playLatchClick() {
   try {
-    const c = audio()
+    const c = audio(true)
     if (!c) return
     const t = c.currentTime
     const len = Math.floor(c.sampleRate * 0.012)
