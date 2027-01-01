@@ -77,9 +77,9 @@ const skylight = (x0, x1, apexX, depth) => [
 const SKYLIGHTS = [skylight(PZ.x0 + 6, PZ.x0 + 20, PZ.x0 + 12.5, 3.6), skylight(PZ.x0 + 30, PZ.x0 + 44, PZ.x0 + 36.5, 3.2)]
 const RIM = { h: 0.5, t: 0.22 }
 
-// Campus map only (MapCapture): the ramps' paving tinted a little warmer so they read apart from
-// the flat plaza (Vibhu, 2026-12-29)
-const RAMP_MAP = { mapTint: '#ffd8a6' }
+// Campus map only (MapCapture): a see-through light-grey layer over the ramps' paving so they read
+// apart from the flat plaza (Vibhu, 2027-01-01; the warm tint before it came out orange)
+const RAMP_MAP = { mapVeil: { color: '#d3dbde', opacity: 0.75 } }
 
 // ---------------------------------------------------------------------------
 // Textures (canvas, seeded)

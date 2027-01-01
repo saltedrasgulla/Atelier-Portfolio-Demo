@@ -8,7 +8,8 @@ import { GROUND, RED_STRIP, ROADS } from '../data/campusLayout'
    down into public/map/campus-map.webp + campus-map.json for the campus map (CampusMap.jsx).
 
    Run again whenever the campus changes:
-     1. npm run dev, open the site (any stage — the room is fine; S skips the boot)
+     1. npm run dev, open the site and step OUTSIDE (from the room the map comes out darker when the
+        main light is off, and the hostel at its indoor size); cart out of the lake
      2. in the browser console:  await captureCampusMap()
         (captureCampusMap({ force: true }) saves even if the bounds look wrong)
    The dev server's save step (vite.config.js, serve only) writes both files into public/map/.
@@ -18,9 +19,9 @@ import { GROUND, RED_STRIP, ROADS } from '../data/campusLayout'
    userData.mapHide left out), pads them 5 %, and renders one orthographic frame looking
    straight down (camera.up = (0, 0, -1) → +X right, +Z down) at the same metres-per-pixel on
    both axes, in soft even light. Tree canopies (userData.mapCanopy) that cover a road or path
-   are hidden for the shot; the rest stay. Map-only looks: a mesh with userData.mapTint (a
-   colour, e.g. the Skywalk ramps) is drawn with that colour multiplied into a copy of its
-   material; everything under a userData.mapSolid group (the library, which fades see-through
+   are hidden for the shot; the rest stay. Map-only looks: a mesh with userData.mapVeil
+   ({ color, opacity }, e.g. the Skywalk ramps) gets a see-through layer of that colour on top;
+   everything under a userData.mapSolid group (the library, which fades see-through
    while it hides the cart) is drawn fully opaque. Everything is put back afterwards. */
 
 const OUT_PX = 2048 // long side of the image
@@ -112,18 +113,10 @@ export default function MapCapture() {
             hiddenCanopies.push(o.parent?.position.toArray().map((n) => +n.toFixed(1)))
           }
         })
-        // Map-only looks: tinted copies (mapTint), fade-able buildings fully opaque (mapSolid)
+        // Map-only looks: coloured layers (mapVeil), fade-able buildings fully opaque (mapSolid)
+        const veiled = []
         scene.traverse((o) => {
-          if (o.isMesh && o.userData.mapTint) {
-            const orig = o.material
-            const tinted = orig.clone()
-            tinted.color.multiply(new THREE.Color(o.userData.mapTint))
-            o.material = tinted
-            undo.push(() => {
-              o.material = orig
-              tinted.dispose()
-            })
-          }
+          if (o.isMesh && o.userData.mapVeil) veiled.push(o)
           if (o.userData.mapSolid) {
             o.traverse((m) => {
               if (!m.isMesh) return
@@ -133,6 +126,17 @@ export default function MapCapture() {
               undo.push(() => Object.assign(m.material, { opacity, depthWrite }))
             })
           }
+        })
+        veiled.forEach((o) => {
+          const veil = new THREE.Mesh(
+            o.geometry,
+            new THREE.MeshBasicMaterial({ ...o.userData.mapVeil, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+          )
+          o.add(veil)
+          undo.push(() => {
+            o.remove(veil)
+            veil.material.dispose()
+          })
         })
         world.updateMatrixWorld(true)
 

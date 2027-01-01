@@ -121,16 +121,6 @@ export const BADMINTON = {
   ridgeH: 8.5,
   door: { x: 37.6, w: 3.4, h: 3.2 }, // west half: the net runs N–S through the middle
 }
-// Calm sage grass round the basketball court (2026-12-31): from the main road's curb to just short
-// of the badminton hall, 3 m past the fence north + south; the N / E / S edges fade into the lawn
-// over `feather` m. Colour: TIET_COURT_PALETTE.fenceGrass in BasketballCourt.jsx.
-export const BASKETBALL_GRASS = {
-  x0: ROADS.mainNS.x1 + CURB_W,
-  x1: BADMINTON.x0 - 0.2,
-  z0: BASKETBALL.z0 - 3,
-  z1: BASKETBALL.z1 + 3,
-  feather: 2,
-}
 
 // East arm past the bollards: Red Road (south) · soil planter bed (the "verge") · cream walkway
 // (north), all three to the east edge (bed + walkway extended from x 41, Vibhu 2026-12-28).

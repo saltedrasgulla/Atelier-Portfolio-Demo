@@ -3,8 +3,8 @@
    - Acrylic court in the sun-washed TIET palette (2026-12-31, Vibhu's photo of the real court;
      TIET_COURT_PALETTE below): teal-green playing floor, dusty-rose keys that end in the OUTER
      free-throw semicircle only (filled + outlined, no inner half), dusty-rose centre circle, chalky
-     white lines (one canvas texture, a faint acrylic grain), cerulean surround. Calm sage grass
-     round the fence (BASKETBALL_GRASS in campusLayout.js) instead of the bright lawn.
+     white lines (one canvas texture, a faint acrylic grain), cerulean surround. The lawn runs
+     right up to it (the darker grass patch round the fence went 2027-01-01, Vibhu).
    - Two hoops: slate-navy padded base behind each baseline, off-white steel pole + angled arm up to
      a white backboard with the orange target square, orange rim with a white wire net (real 3.05 m
      rim height; the floor plan is ~0.8 scale).
@@ -18,7 +18,7 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { RigidBody, CuboidCollider, CylinderCollider } from '@react-three/rapier'
-import { BASKETBALL as B, BASKETBALL_GRASS as GRASS, Y } from '../../data/campusLayout'
+import { BASKETBALL as B, Y } from '../../data/campusLayout'
 
 // Sun-washed TIET palette (Vibhu's brief, 2026-12-31). Tweak here.
 const TIET_COURT_PALETTE = {
@@ -28,7 +28,6 @@ const TIET_COURT_PALETTE = {
   lines: '#F1F3EF', // crisp chalky off-white acrylic lines
   hoopArm: '#E9ECEF', // off-white steel pole + angled support arm
   hoopPad: '#334E7B', // muted deep slate-navy pole padding (was bright blue)
-  fenceGrass: '#739362', // calm muted sage grass round the fence (was the bright lawn)
 }
 const P = TIET_COURT_PALETTE
 
@@ -147,35 +146,6 @@ function grainTexture(repeat) {
   const tex = new THREE.CanvasTexture(c)
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping
   tex.repeat.set(repeat[0], repeat[1])
-  tex.colorSpace = THREE.SRGBColorSpace
-  return tex
-}
-
-// Sage patch alpha: opaque inside, smooth fade to 0 over GRASS.feather m at the north, east and
-// south edges; the west edge stays hard (it meets the road curb). White, so the colour is the material's.
-function grassFadeTexture() {
-  const W = GRASS.x1 - GRASS.x0
-  const H = GRASS.z1 - GRASS.z0
-  const PX = 8 // texels per metre
-  const c = document.createElement('canvas')
-  c.width = Math.ceil(W * PX)
-  c.height = Math.ceil(H * PX)
-  const ctx = c.getContext('2d')
-  const img = ctx.createImageData(c.width, c.height)
-  const f = GRASS.feather
-  for (let j = 0; j < c.height; j++) {
-    const z = ((j + 0.5) / c.height) * H // metres from the north edge
-    for (let i = 0; i < c.width; i++) {
-      const x = ((i + 0.5) / c.width) * W // metres from the west edge
-      const d = Math.min(W - x, z, H - z) // distance to the nearest feathered edge
-      const t = Math.min(1, Math.max(0, d / f))
-      const k = (j * c.width + i) * 4
-      img.data[k] = img.data[k + 1] = img.data[k + 2] = 255
-      img.data[k + 3] = Math.round(255 * t * t * (3 - 2 * t))
-    }
-  }
-  ctx.putImageData(img, 0, 0)
-  const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
   return tex
 }
@@ -302,7 +272,6 @@ export default function BasketballCourt() {
       court: courtTexture(),
       surround: grainTexture([(B.x1 - B.x0) / 3, (B.z1 - B.z0) / 3]),
       chain: chainLinkTexture(),
-      grassFade: grassFadeTexture(),
     }),
     []
   )
@@ -311,7 +280,6 @@ export default function BasketballCourt() {
     return {
       court: std({ map: tex.court, roughness: 0.75 }),
       surround: std({ map: tex.surround, color: P.outerApron, roughness: 0.8 }),
-      grass: std({ color: P.fenceGrass, alphaMap: tex.grassFade, transparent: true, depthWrite: false, roughness: 1 }),
       pad: std({ color: P.hoopPad, roughness: 0.6 }),
       arm: std({ color: P.hoopArm, metalness: 0.25, roughness: 0.4 }),
       steel: std({ color: '#9ea4aa', metalness: 0.5, roughness: 0.45 }),
@@ -349,15 +317,7 @@ export default function BasketballCourt() {
 
   return (
     <group name="basketballCourt">
-      {/* ---- Surfaces: sage grass round the fence (between the lawn and the paving), cerulean
-          surround, court ---- */}
-      <mesh
-        material={mats.grass}
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[(GRASS.x0 + GRASS.x1) / 2, (Y.lawn + Y.paving) / 2, (GRASS.z0 + GRASS.z1) / 2]}
-      >
-        <planeGeometry args={[GRASS.x1 - GRASS.x0, GRASS.z1 - GRASS.z0]} />
-      </mesh>
+      {/* ---- Surfaces: cerulean surround, court ---- */}
       <mesh material={mats.surround} rotation={[-Math.PI / 2, 0, 0]} position={[CX, Y.paving, CZ]}>
         <planeGeometry args={[B.x1 - B.x0, B.z1 - B.z0]} />
       </mesh>
