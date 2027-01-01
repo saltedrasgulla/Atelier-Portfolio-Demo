@@ -29,7 +29,8 @@ const stopAll = {
   onWheel: (e) => e.stopPropagation(),
 }
 
-export default function DialogueBox() {
+// children: a strip shown right under the card, as wide as it (the race keys)
+export default function DialogueBox({ children }) {
   const dialogueQueue = useElectricalStore((s) => s.dialogueQueue)
   const index = useElectricalStore((s) => s.currentDialogueIndex)
   const dialogueSeq = useElectricalStore((s) => s.dialogueSeq)
@@ -189,6 +190,7 @@ export default function DialogueBox() {
               tracks hoverHint / HOVER_HINTS, nothing shows it now.) */}
         </div>
       </div>
+      {children}
     </div>
   )
 }

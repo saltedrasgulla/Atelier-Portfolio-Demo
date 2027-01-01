@@ -70,10 +70,10 @@ export function paintedMaterial({ glow = 0.3, roughness = 0.8, metalness = 0, in
   m.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
-      `#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * ${glow.toFixed(3)};`
+      `#include <emissivemap_fragment>\ntotalEmissiveRadiance += ${rest.map ? 'diffuseColor' : 'vColor'}.rgb * ${glow.toFixed(3)};`
     )
   }
-  m.customProgramCacheKey = () => `race-paint-${glow}`
+  m.customProgramCacheKey = () => `race-paint-${glow}-${rest.map ? 'map' : 'flat'}`
   return m
 }
 

@@ -2,11 +2,10 @@ import { useEffect, useRef } from 'react'
 import { useRaceStore, raceTimingRef } from '../store/useRaceStore'
 import { useWorldStore, cartTelemetry } from '../store/useWorldStore'
 import { useElectricalStore } from '../store/useElectricalStore'
-import { CHECKPOINTS } from '../data/raceLayout'
 import { formatLap } from '../utils/lapTime'
 
-/* Race UI over the canvas: the START RACE prompt while the cart is in the [ ] box, a slim strip (keys +
-   gate dots) at the top while racing, and the lap timer bottom-left, above the gear / keys chips. Keys: Enter / Space start, Esc leaves the race (R =
+/* Race UI over the canvas: the START RACE prompt while the cart is in the [ ] box, the lap timer
+   bottom-left, above the gear / keys chips, and RaceStrip (the R / ESC keys) right under the dialogue box while racing. Keys: Enter / Space start, Esc leaves the race (R =
    restart lives in GolfCart, with the normal reset). */
 
 const CHIP = {
@@ -78,12 +77,50 @@ function LapTimer() {
   )
 }
 
+const STRIP_KEY = { color: '#ffffff', fontSize: '26.4px' }
+
+// Rendered inside DialogueBox's column, so it is as wide as the box and stays under it when a long line
+// makes the box taller (at the top middle it hid the track ahead)
+export function RaceStrip() {
+  const outside = useWorldStore((s) => s.worldMode === 'OUTSIDE_ROOM')
+  const raceState = useRaceStore((s) => s.raceState)
+  if (!outside || (raceState !== 'COUNTDOWN' && raceState !== 'RACING')) return null
+  return (
+    <div
+      style={{
+        marginTop: '8px',
+        boxSizing: 'border-box',
+        padding: '5px 12px',
+        background: '#000000',
+        color: 'rgba(255, 255, 255, 0.72)', // the keys are pure white (STRIP_KEY)
+        borderRadius: '2px',
+        fontFamily: "'Amatic SC', cursive",
+        fontWeight: 700,
+        fontSize: '22.8px',
+        letterSpacing: '1.2px',
+        whiteSpace: 'nowrap',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '14px',
+      }}
+    >
+      <span>
+        <span style={STRIP_KEY}>R</span> · RESTART LAP
+      </span>
+      <span style={{ opacity: 0.45 }}>·</span>
+      <span>
+        <span style={STRIP_KEY}>ESC</span> · EXIT RACE
+      </span>
+    </div>
+  )
+}
+
 export default function RaceHud({ anyModalOpen }) {
   const outside = useWorldStore((s) => s.worldMode === 'OUTSIDE_ROOM')
   const mapOpen = useWorldStore((s) => s.isMapOpen)
   const raceState = useRaceStore((s) => s.raceState)
   const inBox = useRaceStore((s) => s.isInStartBox)
-  const next = useRaceStore((s) => s.nextCheckpointIndex)
 
   useEffect(() => {
     const onKey = (e) => {
@@ -105,7 +142,6 @@ export default function RaceHud({ anyModalOpen }) {
   }, [anyModalOpen])
 
   if (!outside) return null
-  const racing = raceState === 'COUNTDOWN' || raceState === 'RACING'
   const prompt = raceState === 'IDLE' && inBox && !anyModalOpen && !mapOpen
 
   return (
@@ -133,28 +169,6 @@ export default function RaceHud({ anyModalOpen }) {
       </button>
 
       {raceState !== 'IDLE' && <LapTimer />}
-
-      {racing && (
-        <div style={{ ...CHIP, top: '18px', transform: 'translateX(-50%)', pointerEvents: 'none', padding: '4px 18px', fontSize: '20px', letterSpacing: '1.5px', display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <span>R · RESTART LAP</span>
-          <span style={{ opacity: 0.45 }}>·</span>
-          <span>ESC · EXIT RACE</span>
-          <span style={{ display: 'flex', gap: '7px' }} aria-label={`Checkpoints passed: ${next} of ${CHECKPOINTS.length}`}>
-            {CHECKPOINTS.map((_, i) => (
-              <span
-                key={i}
-                style={{
-                  width: '10px',
-                  height: '10px',
-                  borderRadius: '50%',
-                  background: i < next ? '#A6FF3B' : i === next && raceState === 'RACING' ? '#2AF5D6' : 'rgba(255, 255, 255, 0.25)',
-                  transition: 'background 0.2s ease',
-                }}
-              />
-            ))}
-          </span>
-        </div>
-      )}
     </>
   )
 }

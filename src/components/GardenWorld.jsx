@@ -18,7 +18,7 @@ import RaceCircuit from './race/RaceCircuit'
 
 /* The Thapar campus around the room (MULTIVERSE_PLAN.md; coordinates in
    src/data/campusLayout.js, from Vibhu's top-down map): a 280 × 209 m light-green ground,
-   deep-green lawn blocks, the tarmac road grid with curbs + markings and the Red Road strip
+   pastel green lawn blocks, the tarmac road grid with curbs + markings and the Red Road strip
    (CampusRoad, which also draws the pad's driveway apron), five
    knockable bollards, the giant SALTED RASGULLA letters (CampusTitleLetters) with the campus
    sun's shadows around them (CampusShadows), COS Market (NW) and the Skywalk plaza with the Nava
@@ -32,7 +32,7 @@ import RaceCircuit from './race/RaceCircuit'
      outside also goes back in. */
 
 const GRASS = '#a8e06c'
-const LAWN = '#1ca84d'
+const LAWN = '#acf59a' // pastel green (looks darker in the campus light)
 const PATH = '#e4cf9f'
 const PAD = '#4b505a'
 const PAD_LINE = '#f4efe4'
@@ -112,7 +112,7 @@ export default function GardenWorld() {
       </mesh>
       <ExteriorColliders />
 
-      {/* Deep-green lawn blocks */}
+      {/* Pastel green lawn blocks */}
       {LAWNS.map((l, i) => (
         <Rect key={i} {...l} y={Y.lawn} color={LAWN} />
       ))}

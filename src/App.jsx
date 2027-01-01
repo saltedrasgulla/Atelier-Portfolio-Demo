@@ -28,7 +28,7 @@ import RoomExteriorShell from './components/RoomExteriorShell'
 import GardenWorld from './components/GardenWorld'
 import GolfCart from './components/GolfCart'
 import DriveHud from './components/DriveHud'
-import RaceHud from './components/RaceHud'
+import RaceHud, { RaceStrip } from './components/RaceHud'
 import RaceResultsModal from './components/RaceResultsModal'
 import { useRaceStore } from './store/useRaceStore'
 import { useWorldStore } from './store/useWorldStore'
@@ -177,7 +177,9 @@ export default function App() {
 
       {/* Leo / Mr. Koal banter + hover hints */}
       <SwivelHideable hidden={hideHudForSwivel}>
-        <DialogueBox />
+        <DialogueBox>
+          <RaceStrip />
+        </DialogueBox>
       </SwivelHideable>
 
       {/* Room music (hidden YouTube player, "Daydream") + top-left speaker keycap (M to toggle) */}
@@ -195,7 +197,7 @@ export default function App() {
       <WorldControls anyModalOpen={anyModalOpen} onOpenCampusZone={openCampusZone} />
       {/* Outside: bottom-left driving keys hint */}
       <DriveHud />
-      {/* Running-track time trial: start prompt, race strip, results card */}
+      {/* Running-track time trial: start prompt, lap timer, results card */}
       <RaceHud anyModalOpen={anyModalOpen} />
       <RaceResultsModal />
 

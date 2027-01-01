@@ -149,7 +149,7 @@ export const RED_STRIP = {
 // 5 knockable bollards on the grass between the main road and the Red Road
 export const BOLLARDS = { x: 17.6, z0: -15.25, z1: -8.75, count: 5 } // size + look: BOLLARD_CONFIG in Bollards.jsx
 
-// Deep-green lawn blocks
+// Pastel green lawn blocks
 export const LAWNS = [
   { x0: GROUND.x0, x1: -14.5, z0: EW.z1 + 2, z1: GROUND.z1 }, // bottom-left, west of the secondary road
   { x0: 15.5, x1: GROUND.x1, z0: -6.75 + RED_STRIP_SHIFT, z1: GROUND.z1 }, // bottom-right, south of the Red Road (0.9 m gap kept)

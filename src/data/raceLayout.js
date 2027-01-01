@@ -19,7 +19,7 @@ export const RAIL_OUT = R_OUT + T.apronWidth + 0.25
 // The pop-up guardrails' front faces, a little clear of the curbs (RaceGuardrails.jsx)
 export const CURB_IN = R_IN - 0.62 // the curbs' far edges: on the grass inside lane 1,
 export const CURB_OUT = R_OUT + T.apronWidth // on the pale apron outside
-export const CURB_OFFSET = 0.38
+export const CURB_OFFSET = 0.24 // (+ the rail's 0.36 depth just fits in front of the gantry's towers)
 export const FENCE_IN = CURB_IN - CURB_OFFSET
 export const FENCE_OUT = CURB_OUT + CURB_OFFSET
 
@@ -29,15 +29,22 @@ export const START_Z = CZ - 2 // the checkered line
 export const GRID = { x: START_X, z: START_Z + 2.7, yaw: Math.PI, w: 2.3, l: 3.5 } // the [ ] box, facing north
 export const GANTRY_Z = START_Z - 1.7
 
+// Barrels: a zigzag through the north-east bend, the first one after the start (Vibhu's circle on the
+// map; they stood on the west straight, right before the chicane). Degrees round the bend from its start
+export const BARRELS = [20, 28, 36, 44, 52, 60, 68].map((deg, i) => {
+  const a = (deg * Math.PI) / 180
+  const r = R_MID + (i % 2 ? 1.5 : -1.5)
+  return { x: CX + r * Math.cos(a), z: CZ - HALF_S - r * Math.sin(a) }
+})
+
 // West straight, driven south: everything measured from its north end
 export const WEST_X = CX - R_MID
 const WEST_N = CZ - HALF_S
-export const BARRELS = [3, 7.6, 12.2, 16.8].map((d, i) => ({ x: WEST_X + (i % 2 ? -1.5 : 1.5), z: WEST_N + d }))
 
 // Ordered gates; the curtain spans `w` across the lanes (yaw turns its width off the X axis)
 export const CHECKPOINTS = [
   { x: CX, z: CZ - HALF_S - R_MID, yaw: Math.PI / 2 }, // CP 1, north bend
-  { x: WEST_X, z: WEST_N + 21.5, yaw: 0 }, // CP 2, after the barrels
+  { x: WEST_X, z: WEST_N + 21.5, yaw: 0 }, // CP 2, before the chicane
   { x: CX, z: CZ + HALF_S + R_MID, yaw: Math.PI / 2 }, // CP 3, south bend
   { x: START_X, z: START_Z - 0.95, yaw: 0 }, // FINISH
 ]

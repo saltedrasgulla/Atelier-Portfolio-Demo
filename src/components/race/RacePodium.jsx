@@ -43,7 +43,8 @@ function drawTime(g, w, h, text) {
   g.fillStyle = '#1F2028'
   g.fillRect(0, 0, w, h)
   g.fillStyle = '#FFFFFF'
-  g.font = "800 92px 'JetBrains Mono', monospace"
+  g.font = "700 104px 'Dosis', sans-serif"
+  g.letterSpacing = '4px'
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   g.fillText(text, w / 2, h / 2 + 6)

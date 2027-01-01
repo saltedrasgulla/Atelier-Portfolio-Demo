@@ -1,5 +1,5 @@
-/* West straight, in driving order: four knockable traffic barrels in a zigzag, then two staggered
-   chicane walls of concrete blocks with stacks of rubber tyres on the side you hit. The tyres throw
+/* In driving order: seven knockable traffic barrels in a zigzag through the north-east bend, then, on the
+   west straight, two staggered chicane walls of concrete blocks with stacks of rubber tyres on the side you hit. The tyres throw
    the cart back (raceCart.bounce → GolfCart's physics step) and the stack jiggles.
    They stand there in free roam too; barrels go back to their spots at every race start / restart. */
 
@@ -11,7 +11,7 @@ import { useRaceStore, raceCart, bounceCart } from '../../store/useRaceStore'
 import { useWorldStore, cartTelemetry } from '../../store/useWorldStore'
 import { playTyreBoing, playBarrelKnock } from '../../utils/sfx'
 import { BARRELS, WALLS, TYRE } from '../../data/raceLayout'
-import { useBuilt, at, box, paint, merge, paintedMaterial, castShadows, shadowDecal, quads, toGeometry, CHARCOAL } from './raceKit'
+import { useBuilt, at, box, paint, merge, paintedMaterial, canvasTexture, castShadows, shadowDecal, quads, toGeometry, CHARCOAL } from './raceKit'
 
 // The looks of the chicane. Its layout (spacing, stacks, gap to drive through) is TYRE / WALLS in raceLayout.js
 const CHICANE_BARRIER_CONFIG = {
@@ -34,7 +34,8 @@ const CHICANE_BARRIER_CONFIG = {
   blockTopDepth: 0.43,
   blockHeight: 1.2, // just under the stacks (1.25)
   blockChamfer: 0.045,
-  concreteColor: '#8C857D',
+  concreteColor: '#8F9196', // × the texture below, which darkens it
+  concreteTile: 2.4, // m one texture tile covers
   concreteRoughness: 0.91,
   concreteEnds: 0.42, // shade of the blocks' ends, so each one reads on its own
 }
@@ -44,7 +45,10 @@ const ORANGE = '#F56A24'
 
 /* ---------------- Barrels ---------------- */
 const BARREL = { h: 1.12, r: 0.42, top: 0.33, base: 0.56, baseH: 0.12 }
-const REST_Y = BARREL.h / 2 + 0.006 // body origin = middle of the whole barrel
+const BARREL_SCALE = 1.4 // everything above × this
+// Heavy and grippy: a nudge hardly moves one, only a fast hit sends it sliding (the cart weighs 1.73)
+const BARREL_WEIGHT = { mass: 1.1, friction: 1, damping: 0.8 }
+const REST_Y = (BARREL.h / 2) * BARREL_SCALE + 0.006 // body origin = middle of the whole barrel
 
 function barrelParts() {
   const { h, r, top, base, baseH } = BARREL
@@ -63,7 +67,7 @@ function barrelParts() {
   const y = baseH + body + 0.05
   for (const s of [-1, 1]) parts.push(box([0.06, 0.09, 0.1], [s * 0.11, y + 0.045, 0], '#DB5414'))
   parts.push(box([0.28, 0.05, 0.1], [0, y + 0.11, 0], '#DB5414'))
-  parts.forEach((g) => g.translate(0, -h / 2, 0))
+  parts.forEach((g) => g.translate(0, -h / 2, 0).scale(BARREL_SCALE, BARREL_SCALE, BARREL_SCALE))
   return parts
 }
 
@@ -88,11 +92,11 @@ function Barrels({ geometry, material }) {
       type="dynamic"
       colliders={false}
       position={[b.x, REST_Y, b.z]}
-      linearDamping={0.6}
-      angularDamping={0.6}
+      linearDamping={BARREL_WEIGHT.damping}
+      angularDamping={BARREL_WEIGHT.damping}
       onCollisionEnter={(e) => e.other.rigidBodyObject?.name === 'golfCart' && cartTelemetry.speed > 1 && playBarrelKnock()}
     >
-      <CylinderCollider args={[BARREL.h / 2, BARREL.r]} mass={0.4} friction={0.5} restitution={0.25} />
+      <CylinderCollider args={[(BARREL.h / 2) * BARREL_SCALE, BARREL.r * BARREL_SCALE]} mass={BARREL_WEIGHT.mass} friction={BARREL_WEIGHT.friction} restitution={0.1} />
       <mesh geometry={geometry} material={material} />
     </RigidBody>
   ))
@@ -157,7 +161,7 @@ function tyreGeometry() {
 }
 
 // Chunky block, sloping in evenly to its top, its long top edges worn to a light chamfer
-function blockGeometry({ x, z, len }) {
+function blockGeometry({ x, z, len }, n) {
   const { blockHeight: h, blockBottomDepth: d, blockTopDepth: top, blockChamfer: e } = C
   const shape = new THREE.Shape()
   const pts = [[-d / 2, 0], [d / 2, 0], [top / 2, h - e], [top / 2 - e, h], [e - top / 2, h], [-top / 2, h - e]]
@@ -165,35 +169,109 @@ function blockGeometry({ x, z, len }) {
   const g = new THREE.ExtrudeGeometry(shape, { depth: len, bevelEnabled: false })
   paint(at(g, [x - len / 2, 0, z], [0, Math.PI / 2, 0]), C.concreteColor)
   const { position, normal, color } = g.attributes
+  const uv = new Float32Array(normal.count * 2)
   for (let i = 0; i < normal.count; i++) {
     const [nx, ny, nz] = [normal.getX(i), normal.getY(i), normal.getZ(i)]
     const up = position.getY(i) / h // darker towards the ground
-    let k = (0.62 + 0.42 * up) * (nz > 0 ? 1 : 0.75)
+    let k = (0.74 + 0.3 * up) * (nz > 0 ? 1 : 0.8)
     if (Math.abs(nx) > 0.9) k = C.concreteEnds * (0.75 + 0.35 * up)
     else if (ny > 0.9) k = 1.3
     else if (ny > 0.5) k = 1.75
     color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k)
+    // (every block from its own stretch of the texture)
+    const side = Math.abs(nz) > 0.9
+    const along = Math.abs(nx) > 0.9 ? position.getZ(i) : position.getX(i)
+    const across = side ? position.getY(i) : Math.abs(nx) > 0.9 ? 1.2 + position.getY(i) : 1.4 + position.getZ(i) - z
+    uv.set([along / C.concreteTile + n * 0.37, across / C.concreteTile], i * 2)
   }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
   return g
 }
 
+/* Cast concrete, multiplied onto the blocks' grey. Lower half = the sides, ground to top edge (so the
+   stains run down from the edge and the foot is grimy); upper half = tops and ends. */
+function concreteTexture() {
+  let seed = 7
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  return canvasTexture(1024, 1024, (g, S) => {
+    g.fillStyle = '#D2D2D2'
+    g.fillRect(0, 0, S, S)
+    // Drawn again one tile over where it crosses an edge, so the tile repeats
+    const wrapped = (x, r, draw) => {
+      for (const d of [-S, 0, S]) if (x + d > -r && x + d < S + r) draw(x + d)
+    }
+    const blot = (x, y, r, rgb, alpha) =>
+      wrapped(x, r, (px) => {
+        const grad = g.createRadialGradient(px, y, 0, px, y, r)
+        grad.addColorStop(0, `rgba(${rgb}, ${alpha})`)
+        grad.addColorStop(1, `rgba(${rgb}, 0)`)
+        g.fillStyle = grad
+        g.fillRect(px - r, y - r, 2 * r, 2 * r)
+      })
+    // Cloudy mottling, big to small
+    for (const [count, r, alpha] of [[60, 130, 0.13], [260, 45, 0.13], [900, 16, 0.17]]) {
+      for (let i = 0; i < count; i++) blot(rand() * S, rand() * S, r * (0.5 + rand()), rand() < 0.5 ? '40, 42, 46' : '255, 254, 250', alpha * rand())
+    }
+    // Water stains from the top edge, grime at the foot
+    for (let i = 0; i < 34; i++) {
+      const w = 5 + rand() * 26
+      const h = S * (0.08 + rand() * 0.3)
+      const a = 0.05 + rand() * 0.13
+      wrapped(rand() * S, w, (x) => {
+        const grad = g.createLinearGradient(0, S / 2, 0, S / 2 + h)
+        grad.addColorStop(0, `rgba(36, 36, 38, ${a})`)
+        grad.addColorStop(1, 'rgba(36, 36, 38, 0)')
+        g.fillStyle = grad
+        g.fillRect(x - w / 2, S / 2, w, h)
+      })
+    }
+    for (let i = 0; i < 120; i++) blot(rand() * S, S - rand() * 30, 20 + rand() * 60, '38, 36, 34', 0.16 * rand())
+    // Fine grain
+    const img = g.getImageData(0, 0, S, S)
+    for (let i = 0; i < img.data.length; i += 4) {
+      const d = (rand() - 0.5) * 44
+      for (let k = 0; k < 3; k++) img.data[i + k] += d
+    }
+    g.putImageData(img, 0, 0)
+    // Pale bits of gravel, then air holes with a lit lower lip
+    for (let i = 0; i < 700; i++) {
+      g.fillStyle = `rgba(250, 248, 242, ${0.15 + rand() * 0.4})`
+      g.fillRect(rand() * S, rand() * S, 1.5 + rand() * 4, 1.5 + rand() * 4)
+    }
+    for (let i = 0; i < 200; i++) {
+      const [x, y, r] = [rand() * S, rand() * S, 2 + rand() ** 3 * 8]
+      for (const [dy, c] of [[r * 0.35, 'rgba(255, 255, 255, 0.5)'], [0, 'rgba(34, 34, 38, 0.8)']]) {
+        g.fillStyle = c
+        g.beginPath()
+        g.ellipse(x, y + dy, r, r * (0.6 + rand() * 0.3), rand() * 3, 0, Math.PI * 2)
+        g.fill()
+      }
+    }
+  })
+}
+
 function build() {
+  const cement = concreteTexture()
+  cement.wrapS = cement.wrapT = THREE.RepeatWrapping
+
   const blocks = BLOCKS.map(blockGeometry)
   const stacks = STACKS.map((s) => new THREE.CylinderGeometry(OUTER, OUTER, STACK_H, 12).translate(s.x, STACK_H / 2, s.z))
   const shadow = shadowDecal(castShadows([...blocks, ...stacks]), 48)
   stacks.forEach((g) => g.dispose())
   return {
     shadow,
+    cement,
     blocks: merge(blocks),
     barrel: merge(barrelParts()),
     tyre: tyreGeometry(),
-    concrete: paintedMaterial({ glow: 0.25, roughness: C.concreteRoughness }),
+    concrete: paintedMaterial({ glow: 0.25, roughness: C.concreteRoughness, map: cement }),
     plastic: paintedMaterial({ glow: 0.32, roughness: 0.55 }),
     rubber: paintedMaterial({ glow: C.tyreGlow, roughness: C.tyreRoughness, metalness: C.tyreMetalness }),
   }
 }
 
 const JIGGLE = 0.32 // s
+const BOUNCE = 0.65 // how hard the tyres throw the cart back (1 felt unreal, Vibhu)
 const m4 = new THREE.Matrix4()
 const q4 = new THREE.Quaternion()
 const pos = new THREE.Vector3()
@@ -250,7 +328,7 @@ export default function RaceObstacles() {
     const j = jiggle.current[k]
     if (into < 0.8 || raceCart.bounce || j.t < 0.12) return // a brush along them isn't a hit
     Object.assign(j, { t: 0, x, z })
-    bounceCart(x, z, THREE.MathUtils.clamp(into * 0.68, 3.8, 9.5))
+    bounceCart(x, z, BOUNCE * THREE.MathUtils.clamp(into * 0.68, 3.8, 9.5))
     playTyreBoing(into / 9)
   }
 
