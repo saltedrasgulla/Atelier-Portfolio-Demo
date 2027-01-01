@@ -1,7 +1,9 @@
 import { useEffect, useMemo } from 'react'
+import LightPool from './LightPool'
 import { RigidBody, CylinderCollider } from '@react-three/rapier'
 import * as THREE from 'three'
 import { NW_SHIFT, Y } from '../data/campusLayout'
+import { asLamp } from '../utils/campusSkyShader'
 
 /* Campus streetlamps (Phase 3): 5 minimal lamps along the main crossroads & COS plaza edge (warm
    emissive bulbs), each with a thin fixed Rapier collider.
@@ -29,12 +31,12 @@ export default function CampusFoliage() {
       bulbGeo: new THREE.BoxGeometry(0.26, 0.05, 0.16),
 
       poleMat: new THREE.MeshStandardMaterial({ color: '#2a2d34', roughness: 0.65, flatShading: true }),
-      bulbMat: new THREE.MeshStandardMaterial({
+      bulbMat: asLamp(new THREE.MeshStandardMaterial({
         color: '#fff4cf',
         emissive: '#ffda75',
         emissiveIntensity: 1.5,
         roughness: 0.3,
-      }),
+      })),
     }
 
     return { shared }
@@ -58,6 +60,7 @@ export default function CampusFoliage() {
           <mesh geometry={shared.armGeo} material={shared.poleMat} position={[0.36, 4.26, 0]} />
           <mesh geometry={shared.housingGeo} material={shared.poleMat} position={[0.72, 4.22, 0]} />
           <mesh geometry={shared.bulbGeo} material={shared.bulbMat} position={[0.72, 4.17, 0]} />
+          <LightPool position={[0.72, Y.line - Y.ground + 0.008, 0]} size={[9, 9]} strength={0.5} />
         </group>
       ))}
 

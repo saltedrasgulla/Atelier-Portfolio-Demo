@@ -4,6 +4,7 @@
 
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { ENABLE_CAMPUS_ATMOSPHERE } from '../../data/dayCycleConfig'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 // The dark squares of the start line and the chicane's dark tyres: pastel charcoal
@@ -96,7 +97,7 @@ export function redraw(mesh, draw) {
   map.needsUpdate = true
 }
 
-/* ---------------- Drawn shadows ---------------- */
+/* ---------------- Drawn shadows (only while the campus atmosphere is off) ---------------- */
 
 // High sun from the south-south-east, so the truss's lattice lands on the lanes past the line
 const SUN = { azimuth: THREE.MathUtils.degToRad(60), elevation: THREE.MathUtils.degToRad(50) }
@@ -155,6 +156,7 @@ export function shadowDecal(outlines, ppm = 72, y = 0.016) {
   })
   const geometry = new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(x0 + w / 2, y, z0 + d / 2)
   const material = new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.38, depthWrite: false })
+  material.visible = !ENABLE_CAMPUS_ATMOSPHERE // the campus sun casts real ones
   return { map, geometry, material }
 }
 

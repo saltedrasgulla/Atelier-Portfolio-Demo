@@ -4,16 +4,20 @@
 
 import * as THREE from 'three'
 import { NIRVANA_PARK_CONFIG as C, PARK_RECT } from './nirvanaKit'
+import { campusSkyUniform } from '../../utils/campusSkyShader'
 
 export const RIPPLES = 24
 export const RIPPLE_LIFE = 2.6 // s
 
 const vertexShader = /* glsl */ `
   varying vec2 vPos;
+  #include <fog_pars_vertex>
   void main() {
     vec4 world = modelMatrix * vec4(position, 1.0);
     vPos = world.xz;
-    gl_Position = projectionMatrix * viewMatrix * world;
+    vec4 mvPosition = viewMatrix * world;
+    gl_Position = projectionMatrix * mvPosition;
+    #include <fog_vertex>
   }
 `
 
@@ -31,6 +35,7 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uFoam;
   uniform float uOpacity;
   varying vec2 vPos;
+  #include <fog_pars_fragment>
 
   float hash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -107,6 +112,7 @@ const fragmentShader = /* glsl */ `
     alpha = mix(alpha, 0.96, foam);
     gl_FragColor = vec4(color, alpha);
     #include <colorspace_fragment>
+    #include <fog_fragment>
   }
 `
 
@@ -118,7 +124,10 @@ export function makeWaterMaterial({ map, mapTransform }) {
     transparent: true,
     depthWrite: false,
     toneMapped: false, // the configured colours as they are
+    fog: true, // the campus mood's tint + fog (utils/campusSkyShader.js)
     uniforms: {
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+      campusSky: campusSkyUniform,
       uTime: { value: 0 },
       uCartPos: { value: new THREE.Vector3(0, -1000, 0) },
       uCartInWater: { value: 0 },

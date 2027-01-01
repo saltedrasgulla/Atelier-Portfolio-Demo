@@ -280,6 +280,8 @@ export default function BadmintonHall() {
 
   const opacity = useRef(1)
   const skinOpacity = useRef(1)
+  const hall = useRef()
+  const shaded = useRef(true)
   useFrame((state, dt) => {
     const outside = useWorldStore.getState().worldMode !== 'IN_ROOM'
     cartPoint.copy(cartTelemetry.position).y += FADE.lift
@@ -288,13 +290,21 @@ export default function BadmintonHall() {
     const p = cartTelemetry.position
     const cartInside = outside && p.x > H.x0 && p.x < H.x1 && p.z > H.z0 && p.z < H.z1
     fadeMaterials(skinOpacity, skin, cartInside ? 1 : target, dt)
+    // With the cart inside, the see-through shell lets the sun in too (or the court lies in the dark)
+    if (shaded.current === cartInside) {
+      shaded.current = !cartInside
+      const mats = Object.values(shell)
+      hall.current.traverse((o) => {
+        if (o.isMesh && mats.includes(o.material)) o.castShadow = !cartInside
+      })
+    }
   })
 
   const slopeW = (HALF_D + OVER.eave) / Math.cos(SLOPE)
   const roofL = H.x1 - H.x0 + 2 * OVER.gable
   const run = HALF_D + OVER.eave
   return (
-    <group name="badmintonHall">
+    <group ref={hall} name="badmintonHall">
       {/* ---- Inside: concrete-grey floor, periwinkle apron + mint mat + court (one plane), net ---- */}
       <mesh material={mats.floor} rotation={[-Math.PI / 2, 0, 0]} position={[CX, Y.paving, CZ]}>
         <planeGeometry args={[H.x1 - H.x0 - 2 * T, H.z1 - H.z0 - 2 * T]} />

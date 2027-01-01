@@ -7,6 +7,7 @@
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { asLamp } from '../../utils/campusSkyShader'
 import { CuboidCollider } from '@react-three/rapier'
 import { useRaceStore } from '../../store/useRaceStore'
 import { playCheckpoint, playFinishFanfare } from '../../utils/sfx'
@@ -97,7 +98,7 @@ function Confetti() {
   return <instancedMesh ref={mesh} args={[p.geo, p.mat, BITS]} frustumCulled={false} visible={false} userData={{ mapHide: true }} />
 }
 function buildConfetti() {
-  return { geo: new THREE.PlaneGeometry(1, 1), mat: new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }) }
+  return { geo: new THREE.PlaneGeometry(1, 1), mat: asLamp(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false })) }
 }
 
 /* ---------------- Curtains ---------------- */

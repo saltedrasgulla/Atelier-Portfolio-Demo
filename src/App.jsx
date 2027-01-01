@@ -1,5 +1,5 @@
-import { Suspense, lazy, useCallback, useState } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { Suspense, lazy, useCallback, useRef, useState } from 'react'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { Physics } from '@react-three/rapier'
 import Room from './components/Room'
@@ -44,6 +44,7 @@ import LockedGateBanner from './components/LockedGateBanner'
 import { SHOW_SWIVEL_RECORDER, useSwivelStore } from './components/swivelConfig'
 import SwivelPlayer from './components/SwivelPlayer'
 import BuildingScaleGroup from './components/BuildingScaleGroup'
+import { ENABLE_CAMPUS_ATMOSPHERE, atmosphereStateRef } from './data/dayCycleConfig'
 
 // Dev-only campus-map capture tool (MapCapture.jsx) — never part of the production bundle
 const MapCapture = import.meta.env.DEV ? lazy(() => import('./components/MapCapture')) : null
@@ -72,8 +73,9 @@ const exitIfFocused = () => {
 }
 
 // Room-wide light follows the main-light rocker (TubeLight's switch), so the tube seems to light the
-// whole room evenly (Vibhu, 2026-12-30). Inside the room only: outside, the campus keeps the old
-// fixed levels. Own component so a switch flick doesn't re-render App. Lights stay mounted (no
+// whole room evenly (Vibhu, 2026-12-30). Inside the room only: outside, CampusAtmosphere's sky and sun
+// take over and these fade to 0 on the way out (`outside` = the old fixed campus levels, used while its
+// kill-switch is off). Own component so a switch flick doesn't re-render App. Lights stay mounted (no
 // shader recompiles), only intensities change.
 const ROOM_LIGHT = {
   ambient: { on: 0.8, off: 0.3, outside: 0.35 },
@@ -81,12 +83,20 @@ const ROOM_LIGHT = {
 }
 function RoomLighting({ inRoom }) {
   const mainOn = useElectricalStore((s) => s.isMainLightOn)
-  const level = (l) => (inRoom ? (mainOn ? l.on : l.off) : l.outside)
+  const ambient = useRef()
+  const fill = useRef()
+  const level = (l) => (inRoom || ENABLE_CAMPUS_ATMOSPHERE ? (mainOn ? l.on : l.off) : l.outside)
+  useFrame(() => {
+    if (!ENABLE_CAMPUS_ATMOSPHERE) return
+    const k = 1 - atmosphereStateRef.fade // 1 in the room, 0 outside
+    ambient.current.intensity = level(ROOM_LIGHT.ambient) * k
+    fill.current.intensity = level(ROOM_LIGHT.fill) * k
+  })
   return (
     <>
-      <ambientLight intensity={level(ROOM_LIGHT.ambient)} />
+      <ambientLight ref={ambient} intensity={level(ROOM_LIGHT.ambient)} />
       {/* Studio fill light */}
-      <directionalLight position={[6, 8, 5]} intensity={level(ROOM_LIGHT.fill)} />
+      <directionalLight ref={fill} position={[6, 8, 5]} intensity={level(ROOM_LIGHT.fill)} />
     </>
   )
 }
@@ -233,8 +243,9 @@ export default function App() {
         dpr={FULL_DPR}
         onPointerMissed={exitIfFocused}
       >
-        {/* Black void inside the room, sky once you step outside */}
-        <color attach="background" args={[showWorld ? '#c9e1e8' : '#0a0a0c']} />
+        {/* Black void inside the room; outside, CampusAtmosphere draws its sky over it (plain blue with
+            the kill-switch off) */}
+        <color attach="background" args={[showWorld && !ENABLE_CAMPUS_ATMOSPHERE ? '#c9e1e8' : '#0a0a0c']} />
 
         {/* Ambient + studio fill: brighter with the main light on (room only) */}
         <RoomLighting inRoom={!showWorld} />

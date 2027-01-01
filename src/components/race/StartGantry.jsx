@@ -6,6 +6,7 @@
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { asLamp } from '../../utils/campusSkyShader'
 import { CuboidCollider } from '@react-three/rapier'
 import { useRaceStore } from '../../store/useRaceStore'
 import { CX, RAIL_IN, RAIL_OUT, LANES_W, START_X, START_Z, GANTRY_Z, GRID } from '../../data/raceLayout'
@@ -237,8 +238,8 @@ function build() {
   const strip = stripTexture()
   const lit = { amber: lensTexture(G.amber), green: lensTexture(G.green) }
   const see = { transparent: true, opacity: 0, depthWrite: false, toneMapped: false }
-  const lens = () => new THREE.MeshBasicMaterial({ map: lit.amber, ...see })
-  const glow = () => new THREE.MeshBasicMaterial({ map: halo, blending: THREE.AdditiveBlending, ...see })
+  const lens = () => asLamp(new THREE.MeshBasicMaterial({ map: lit.amber, ...see }))
+  const glow = () => new THREE.MeshBasicMaterial({ map: halo, blending: THREE.AdditiveBlending, fog: false, ...see })
   return {
     shadow,
     halo,

@@ -3,6 +3,7 @@ import { useThree } from '@react-three/fiber'
 import { useProgress } from '@react-three/drei'
 import * as THREE from 'three'
 import { GROUND, RED_STRIP, ROADS } from '../data/campusLayout'
+import { ENABLE_CAMPUS_ATMOSPHERE } from '../data/dayCycleConfig'
 
 /* DEV ONLY (App.jsx lazy-loads it only under `npm run dev`): renders the real campus straight
    down into public/map/campus-map.webp + campus-map.json for the campus map (CampusMap.jsx).
@@ -93,6 +94,7 @@ export default function MapCapture() {
       set({ frameloop: 'never' }) // nothing else renders while we stage the shot
       const prevWorldVis = world.visible
       const prevBg = scene.background
+      const prevFog = scene.fog
       const prevDpr = gl.getPixelRatio()
       const prevSize = gl.getSize(new THREE.Vector2())
       const lights = []
@@ -188,10 +190,16 @@ export default function MapCapture() {
         cam.updateProjectionMatrix()
         cam.updateMatrixWorld()
 
-        // Soft, even light for the shot (on top of the scene's ambient + fill)
-        const hemi = new THREE.HemisphereLight('#ffffff', '#c9d4b8', 0.9)
-        scene.add(hemi)
-        lights.push(hemi)
+        // Soft, even light for the shot, whatever the time of day is out there: the campus's sky and sun
+        // are hidden (CampusAtmosphere is mapHide) and its fog off, the old flat campus light stands in
+        scene.fog = null
+        lights.push(new THREE.HemisphereLight('#ffffff', '#c9d4b8', 0.9))
+        if (ENABLE_CAMPUS_ATMOSPHERE) {
+          const fill = new THREE.DirectionalLight('#ffffff', 1.2)
+          fill.position.set(6, 8, 5)
+          lights.push(new THREE.AmbientLight('#ffffff', 0.35), fill)
+        }
+        scene.add(...lights)
         scene.background = new THREE.Color(BG)
 
         gl.setPixelRatio(1)
@@ -224,6 +232,7 @@ export default function MapCapture() {
         restore.forEach(([o, v]) => (o.visible = v))
         world.visible = prevWorldVis
         scene.background = prevBg
+        scene.fog = prevFog
         gl.setPixelRatio(prevDpr)
         gl.setSize(prevSize.x, prevSize.y, false)
         set({ frameloop: 'always' })

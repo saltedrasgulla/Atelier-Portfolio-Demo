@@ -5,6 +5,7 @@
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import { asLamp } from '../../utils/campusSkyShader'
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
 import { useRaceStore } from '../../store/useRaceStore'
 import { cartTelemetry } from '../../store/useWorldStore'
@@ -55,7 +56,7 @@ function build() {
   const shadow = shadowDecal(castShadows(parts, new THREE.Matrix4().makeRotationY(PODIUM.yaw).setPosition(PODIUM.x, 0, PODIUM.z)), 48)
   const time = canvasTexture(640, 124, (g) => g.fillRect(0, 0, 640, 124))
   const numbers = STEPS.map((s) => numberTexture(String(s.rank), SHADES[s.rank].ink))
-  const basic = (map, rest) => new THREE.MeshBasicMaterial({ map, toneMapped: false, ...rest })
+  const basic = (map, rest) => asLamp(new THREE.MeshBasicMaterial({ map, toneMapped: false, ...rest })) // lit boards: same at night
   return {
     shadow,
     tex: { time, numbers },

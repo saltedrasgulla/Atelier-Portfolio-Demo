@@ -17,6 +17,7 @@
 
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { asLamp } from '../../utils/campusSkyShader'
 import { RigidBody, CuboidCollider, CylinderCollider } from '@react-three/rapier'
 import { BASKETBALL as B, Y } from '../../data/campusLayout'
 
@@ -289,7 +290,7 @@ export default function BasketballCourt() {
       net: new THREE.MeshBasicMaterial({ color: '#ffffff', wireframe: true, transparent: true, opacity: 0.85 }),
       post: std({ color: '#1f5c30', roughness: 0.6, metalness: 0.2 }),
       lampBody: std({ color: '#2b2d31', roughness: 0.5 }),
-      lamp: new THREE.MeshStandardMaterial({ color: '#fffbe8', emissive: '#fff6d8', emissiveIntensity: 1.4 }),
+      lamp: asLamp(new THREE.MeshStandardMaterial({ color: '#fffbe8', emissive: '#fff6d8', emissiveIntensity: 1.4 })),
     }
   }, [tex])
   // one chain-link material per fence run (its own texture repeat: 4 diamonds per metre)

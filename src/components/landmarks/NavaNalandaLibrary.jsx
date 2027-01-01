@@ -21,6 +21,7 @@
 
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { asLamp } from '../../utils/campusSkyShader'
 import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RigidBody, ConvexHullCollider } from '@react-three/rapier'
@@ -351,7 +352,7 @@ export default function NavaNalandaLibrary() {
       skylight: m({ color: '#e9e6df', roughness: 0.6 }),
       plant: m({ color: '#8e8a84', roughness: 0.8 }),
       // never writes depth: its see-through background would cut a hole into the wall
-      sign: new THREE.MeshBasicMaterial({ map: sign.map, transparent: true, depthWrite: false }),
+      sign: asLamp(new THREE.MeshBasicMaterial({ map: sign.map, transparent: true, depthWrite: false })),
     }
   }, [tex, sign])
   const opacity = useRef(1)

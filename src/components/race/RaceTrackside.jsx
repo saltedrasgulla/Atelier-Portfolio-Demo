@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { asLamp } from '../../utils/campusSkyShader'
 import { useFrame } from '@react-three/fiber'
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
 import { useRaceStore } from '../../store/useRaceStore'
@@ -147,7 +148,7 @@ function build() {
   const title = canvasTexture(...TITLE_PX, titleFace)
   const titleGlow = canvasTexture(TITLE_PX[0] + 2 * GLOW_PAD, TITLE_PX[1] + 2 * GLOW_PAD, titleHalo)
   const cloth = FLAGS.map((f) => canvasTexture(256, 1056, drawFeather(f)))
-  const basic = (map, rest) => new THREE.MeshBasicMaterial({ map, toneMapped: false, ...rest })
+  const basic = (map, rest) => asLamp(new THREE.MeshBasicMaterial({ map, toneMapped: false, ...rest })) // lit boards: same at night
   return {
     shadow,
     tex: { board, title, titleGlow, cloth },
@@ -165,7 +166,7 @@ function build() {
       // (blended, not cut out with alphaTest: that left jagged edges)
       title: basic(title, { transparent: true, depthWrite: false }),
       titleSide: basic(title, { transparent: true, depthWrite: false, color: '#d9822e' }),
-      titleGlow: basic(titleGlow, { transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }),
+      titleGlow: basic(titleGlow, { transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
       cloth: cloth.map((map) => new THREE.MeshStandardMaterial({ map, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.35, roughness: 0.9, side: THREE.DoubleSide })),
     },
   }

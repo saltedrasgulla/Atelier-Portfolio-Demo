@@ -3,6 +3,7 @@ import { useProgress } from '@react-three/drei'
 import { useWorldStore } from '../store/useWorldStore'
 import { track } from '../utils/analytics'
 import { loadWebFonts } from '../utils/loadFonts'
+import { campusWarmUp } from '../utils/warmUpCampus'
 
 /* Full-screen black boot sequence (outside <Canvas>, above everything):
    Screen 1 (bootStage LOADING) — one witty Amatic SC line at a time, centred exactly where START
@@ -91,7 +92,9 @@ export default function BootOverlay() {
     else showFont()
     const fw = setTimeout(showFont, FONT_WAIT_MS)
     const t = setTimeout(() => setMinPassed(true), MIN_MS)
-    const f = setTimeout(() => useWorldStore.getState().setSceneReady(), FORCE_READY_MS)
+    const f = setTimeout(() => {
+      if (!campusWarmUp.running) useWorldStore.getState().setSceneReady() // (the warm-up has its own limit)
+    }, FORCE_READY_MS)
     return () => {
       clearTimeout(t)
       clearTimeout(f)

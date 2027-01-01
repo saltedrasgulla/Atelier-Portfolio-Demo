@@ -22,6 +22,7 @@ export { NIRVANA_PARK_CONFIG }
 
 const RING_EVERY = 1.5 // m driven per ring…
 const RING_MIN_GAP = 0.13 // …at most one per this many seconds (24 rings have to last)
+const NO_CAST = { noCast: true }
 const RING_IDLE = 1.1 // s between the faint rings of a standing cart
 
 // Vertex colours with a faint glow of their own (`aGlow`: 0 on the lawn, so it matches the lawn around)
@@ -127,9 +128,10 @@ export default function NirvanaPark() {
 
   return (
     <group name="nirvanaPark">
-      <mesh geometry={park.terrain.geometry} material={park.groundMaterial} />
-      <mesh geometry={park.hill} material={park.groundMaterial} />
-      <mesh geometry={park.path} material={park.pathMaterial} />
+      {/* (the ground itself only takes shadows: CampusAtmosphere) */}
+      <mesh geometry={park.terrain.geometry} material={park.groundMaterial} userData={NO_CAST} />
+      <mesh geometry={park.hill} material={park.groundMaterial} userData={NO_CAST} />
+      <mesh geometry={park.path} material={park.pathMaterial} userData={NO_CAST} />
       <mesh geometry={park.details} material={park.detailMaterial} />
       {/* Before the other see-through things (the cart's windshield is above it) */}
       <mesh ref={water} geometry={park.water} material={park.waterMaterial} renderOrder={-1} />

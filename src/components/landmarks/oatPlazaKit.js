@@ -11,6 +11,7 @@
      lands heading back west in front of the deck. */
 
 import * as THREE from 'three'
+import { asLamp } from '../../utils/campusSkyShader'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { LIBRARY, RED_STRIP, SKYWALK, Y } from '../../data/campusLayout'
 import { seeded } from './stoneCladding'
@@ -273,7 +274,7 @@ export function makeOatMaterials() {
       pillar: std(mapped(tex.concrete)),
       // The tube lights stay at 60 % while the deck above them fades to 20 % (Vibhu; 100 % was too much).
       // They're drawn after the faded deck (renderOrder in OATPlaza), not tinted by it
-      light: fading({ color: C.underpassLightColor, emissive: C.underpassLightColor, emissiveIntensity: 1, opacity: 0.6 }),
+      light: asLamp(fading({ color: C.underpassLightColor, emissive: C.underpassLightColor, emissiveIntensity: 1, opacity: 0.6 })),
     },
     fade: {
       concrete: fading(mapped(tex.concrete)),

@@ -23,6 +23,8 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { RigidBody, ConvexHullCollider, useRapier, useBeforePhysicsStep, interactionGroups } from '@react-three/rapier'
 import * as THREE from 'three'
+import { asLamp } from '../utils/campusSkyShader'
+import LightPool from './LightPool'
 import { useWorldStore, cartTelemetry, CART_SPAWN } from '../store/useWorldStore'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { useRaceStore, raceCart } from '../store/useRaceStore'
@@ -269,8 +271,8 @@ export default function GolfCart({ blocked }) {
       tire: new THREE.MeshStandardMaterial({ color: '#232427', roughness: 0.9, flatShading: true }),
       hub: new THREE.MeshStandardMaterial({ color: '#c9cbcf', roughness: 0.4, flatShading: true }),
       glass: new THREE.MeshStandardMaterial({ color: '#9fb3c4', roughness: 0.1, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }),
-      head: new THREE.MeshStandardMaterial({ color: '#fff1d6', emissive: '#ffcf8a', emissiveIntensity: 1.6, roughness: 0.3 }),
-      tail: new THREE.MeshStandardMaterial({ color: '#b3161b', emissive: '#ff2a2a', emissiveIntensity: 0.5, roughness: 0.4 }),
+      head: asLamp(new THREE.MeshStandardMaterial({ color: '#fff1d6', emissive: '#ffcf8a', emissiveIntensity: 1.6, roughness: 0.3 })),
+      tail: asLamp(new THREE.MeshStandardMaterial({ color: '#b3161b', emissive: '#ff2a2a', emissiveIntensity: 0.5, roughness: 0.4 })),
     }),
     []
   )
@@ -681,6 +683,8 @@ export default function GolfCart({ blocked }) {
         <group ref={chassis}>
           <CartBody m={m} tailRef={tailRef} />
         </group>
+        {/* headlights on the ground ahead, at night */}
+        <LightPool position={[0, 0.035, 4]} size={[6, 9]} strength={0.6} color="#ffd795" />
         {WHEELS.map(([x, z], i) => (
           <group key={i} position={[x, WHEEL_R, z]} ref={wheels[i]}>
             <group ref={i === 0 ? steerL : i === 1 ? steerR : undefined}>

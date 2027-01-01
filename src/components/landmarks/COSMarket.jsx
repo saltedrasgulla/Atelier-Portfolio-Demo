@@ -18,6 +18,7 @@
 
 import { Suspense, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
+import { asLamp } from '../../utils/campusSkyShader'
 import { Text } from '@react-three/drei'
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
 import { COS, COS_BAYS, COS_KIOSKS, ROADS, Y } from '../../data/campusLayout'
@@ -500,7 +501,7 @@ export default function COSMarket() {
       concrete: new THREE.MeshStandardMaterial({ ...paleGlow('#C0BEB9'), roughness: 0.85, flatShading: true }),
       canopy: new THREE.MeshStandardMaterial({ ...paleGlow('#9B9B99'), roughness: 0.85, flatShading: true }),
       deck: new THREE.MeshStandardMaterial({ color: '#d98a84', roughness: 0.95, flatShading: true }),
-      shop: new THREE.MeshStandardMaterial({ color: '#4a3326', emissive: '#ffb562', emissiveIntensity: 0.35, roughness: 0.9 }),
+      shop: asLamp(new THREE.MeshStandardMaterial({ color: '#4a3326', emissive: '#ffb562', emissiveIntensity: 0.35, roughness: 0.9 })),
       ceiling: new THREE.MeshStandardMaterial({ color: '#3a2c25', roughness: 0.9 }),
       plaza: new THREE.MeshStandardMaterial({
         map: plazaTex.map,
@@ -510,18 +511,18 @@ export default function COSMarket() {
         metalness: 0,
       }),
       kioskPad: new THREE.MeshStandardMaterial({ color: '#2b2f36', roughness: 0.92 }),
-      kioskBorderIdle: new THREE.MeshStandardMaterial({
+      kioskBorderIdle: asLamp(new THREE.MeshStandardMaterial({
         color: '#f4efe4',
         emissive: '#ffe7a8',
         emissiveIntensity: 0.18,
         roughness: 0.85,
-      }),
-      kioskBorderActive: new THREE.MeshStandardMaterial({
+      })),
+      kioskBorderActive: asLamp(new THREE.MeshStandardMaterial({
         color: '#fff6d6',
         emissive: '#ffe7a8',
         emissiveIntensity: 0.95,
         roughness: 0.6,
-      }),
+      })),
     }),
     [brickTex, plazaTex]
   )

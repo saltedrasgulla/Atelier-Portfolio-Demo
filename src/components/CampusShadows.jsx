@@ -1,4 +1,5 @@
-/* Campus shadows (2026-12-29): a shadow-only sun + a transparent shadow catcher around the hostel
+/* (Only used while ENABLE_CAMPUS_ATMOSPHERE is off since 2027-01-02: CampusAtmosphere.jsx has the real sun.)
+   Campus shadows (2026-12-29): a shadow-only sun + a transparent shadow catcher around the hostel
    plot, so the SALTED RASGULLA letters (and the hostel building) cast crisp raking shadows on the
    grass, paths and road without changing a single campus colour.
    - The sun is a DirectionalLight with intensity 0: it adds no light (every campus colour is tuned
@@ -19,10 +20,9 @@
      renders or samples the shadow map. */
 
 import { useEffect, useMemo } from 'react'
-import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Y } from '../data/campusLayout'
-import { useWorldStore } from '../store/useWorldStore'
+import { useMuteRoomShadows } from './useMuteRoomShadows'
 
 // Middle of the shadowed area: between the hostel and the letters (the letters' old centre; they moved
 // 2.4 m south 2027-01-01, and following them would fade out the building's own shadow)
@@ -78,24 +78,7 @@ export default function CampusShadows({ hole }) {
     return { sun, catcherGeo, catcherMat }
   }, [hole])
 
-  // Outside: mute the room furniture's castShadow (everything that isn't in the exterior group)
-  const scene = useThree((s) => s.scene)
-  const worldMode = useWorldStore((s) => s.worldMode)
-  useEffect(() => {
-    if (worldMode === 'IN_ROOM') return
-    const exterior = scene.getObjectByName('exteriorWorld')
-    const muted = []
-    scene.children.forEach((child) => {
-      if (child === exterior) return
-      child.traverse((o) => {
-        if (o.isMesh && o.castShadow) {
-          o.castShadow = false
-          muted.push(o)
-        }
-      })
-    })
-    return () => muted.forEach((o) => (o.castShadow = true))
-  }, [worldMode, scene])
+  useMuteRoomShadows()
 
   useEffect(
     () => () => {

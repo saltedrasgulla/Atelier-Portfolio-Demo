@@ -7,6 +7,9 @@ import CampusFoliage from './CampusFoliage'
 import Bollards from './Bollards'
 import CampusTitleLetters from './CampusTitleLetters'
 import CampusShadows from './CampusShadows'
+import CampusAtmosphere from './CampusAtmosphere'
+import { ENABLE_CAMPUS_ATMOSPHERE } from '../data/dayCycleConfig'
+import { LAMP_DEFINES } from '../utils/campusSkyShader'
 import COSMarket from './landmarks/COSMarket'
 import OpenAirTheatre from './landmarks/OpenAirTheatre'
 import Skywalk from './landmarks/Skywalk'
@@ -145,8 +148,8 @@ export default function GardenWorld() {
       <CampusFoliage />
       <Bollards />
       <CampusTitleLetters />
-      {/* Shadow-only sun + shadow catcher around the hostel plot (hole over the hostel) */}
-      <CampusShadows hole={SHADOW_HOLE} />
+      {/* Sky, day cycle, fog, sun + shadows (kill-switch off: the old shadow-only sun + catcher round the plot) */}
+      {ENABLE_CAMPUS_ATMOSPHERE ? <CampusAtmosphere /> : <CampusShadows hole={SHADOW_HOLE} />}
       <COSMarket />
       <OpenAirTheatre />
       <Skywalk />
@@ -183,7 +186,7 @@ export default function GardenWorld() {
         ].map(([x, z, w, d], i) => (
           <mesh key={i} rotation={flat} position={[x, 0.003, z]}>
             <planeGeometry args={[w, d]} />
-            <meshStandardMaterial color={PAD_LINE} emissive="#ffe7a8" emissiveIntensity={parked ? 0.7 : 0} roughness={0.9} />
+            <meshStandardMaterial defines={LAMP_DEFINES} color={PAD_LINE} emissive="#ffe7a8" emissiveIntensity={parked ? 0.7 : 0} roughness={0.9} />
           </mesh>
         ))}
       </group>
