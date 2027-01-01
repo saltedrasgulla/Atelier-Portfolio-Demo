@@ -24,7 +24,9 @@ export const NIRVANA_PARK_CONFIG = {
   waterDepth: 1.05, // ~56 % of the cart's 1.875 m
   bankSlopeWidth: 3.2, // underwater ramp round the whole shore, ~20°
 
-  hillHeight: 2.55,
+  hillHeight: 4.27, // 14 ft (Vibhu; 2.55 before)
+  hillRun: 9.5, // m from the water up to the full height: ~34° at the steepest. Much steeper and the hill hides the cart from the follow camera
+  hillCutSlope: 0.65, // …and how steeply it drops from there to the walls of the path
   pathwayClearWidth: 3.6,
   wallThickness: 0.38,
   wallHeightAbovePath: 1.85,
@@ -143,7 +145,8 @@ export function pathZ(x) {
   )
 }
 
-const HILL = { x0: px(160), full: px(262), reach: 12.5 } // grows out of the lawn from x0 on; `reach` = m from the water to the crest
+// Grows out of the lawn from x0 on: a low neck (`neck` × the height), then steeply up in the round end of the bay
+const HILL = { x0: px(160), neckTo: px(235), neck: 0.32, from: px(246), full: px(284) }
 const PATH_END = { shore: px(377), into: px(377) + 2.6 } // last metres run down the bank under water
 const WALL = { x0: px(222), x1: px(360), taper: 11, low: 0.3 } // wall ends this high above the path, full height after `taper`
 const HALF_PATH = C.pathwayClearWidth / 2
@@ -162,12 +165,20 @@ const wallTop = (x) => pathY(x) + WALL.low + (C.wallHeightAbovePath - WALL.low) 
 const PARAPET = 0.6 // the walls stand this far out of the hill's grass (the cart bumps against them)
 
 // The hill either side of the path, `v` = metres from the path's line (north negative)
-const hillRise = (x, d) => C.hillHeight * smooth(0, HILL.reach, -d) * smooth(HILL.x0, HILL.full, x)
+const hillRise = (x, d) =>
+  C.hillHeight * smooth(0, C.hillRun, -d) * (HILL.neck * smooth(HILL.x0, HILL.neckTo, x) + (1 - HILL.neck) * smooth(HILL.from, HILL.full, x))
+// The lower of two heights with the crease between them rounded off
+function softMin(a, b) {
+  const k = Math.min(0.8, 0.35 * Math.min(a, b))
+  if (k < 0.01) return Math.min(a, b)
+  const h = Math.min(1, Math.max(0, 0.5 + (b - a) / (2 * k)))
+  return b + (a - b) * h - k * h * (1 - h)
+}
 function hillY(x, v) {
   const d = lakeDistance(x, pathZ(x) + v)
   if (d > 0) return bankY(d) - 0.12
-  const cap = (hasWall(x) ? wallTop(x) - 0.22 - (PARAPET - 0.22) * wallRise(x) : pathY(x) - 0.01) + 0.55 * (Math.abs(v) - EDGE)
-  return Math.min(Y.lawn + 0.01 + hillRise(x, d), Math.max(cap, Y.lawn - 0.03))
+  const cap = (hasWall(x) ? wallTop(x) - 0.22 - (PARAPET - 0.22) * wallRise(x) : pathY(x) - 0.01) + C.hillCutSlope * (Math.abs(v) - EDGE)
+  return softMin(Y.lawn + 0.01 + hillRise(x, d), Math.max(cap, Y.lawn - 0.03))
 }
 
 // Drawn ground height anywhere in the park (0 outside): the cart's R key checks it
