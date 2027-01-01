@@ -21,12 +21,13 @@
 
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { RigidBody, ConvexHullCollider, useRapier, useBeforePhysicsStep } from '@react-three/rapier'
+import { RigidBody, ConvexHullCollider, useRapier, useBeforePhysicsStep, interactionGroups } from '@react-three/rapier'
 import * as THREE from 'three'
 import { useWorldStore, cartTelemetry, CART_SPAWN } from '../store/useWorldStore'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { useRaceStore, raceCart } from '../store/useRaceStore'
 import { railAssist, isOnTrack } from '../data/raceLayout'
+import { NIRVANA_PARK_CONFIG as PARK, WALL_GROUP, inPark, parkGroundY } from './landmarks/nirvanaKit'
 
 const RESPAWN_LIFT = 0.35 // m: R drops the cart from just above, clear of a slope under it
 const T = {
@@ -65,10 +66,13 @@ const SPRING = {
   rollR2: 0.32,
 }
 const TYRE_HALF_W = 0.07 // cast width, a little inside the chassis hull so walls never count as ground
+const TYRE_GROUPS = interactionGroups([...Array(16).keys()], [...Array(16).keys()].filter((g) => g !== WALL_GROUP)) // all but Nirvana Park's path walls
 const GRAVITY = 18 // the exterior world's (App.jsx), applied by the driving model: the body's own gravityScale is 0
 const MAX_TILT = { pitch: 0.75, roll: 0.45 } // rad; pushed back beyond these (the cart never tips over)
 const CART_MASS = 1.73
 const SCRAPE = { speed: 7.5, slow: 30 } // along a race guardrail: down to this speed (m/s), this fast (m/s²)
+// Nirvana Park's lake, at full depth: share of the top speed and the pull left, extra slowing (m/s²), sideways grip
+const WATER = { speed: 0.62, pull: 0.85, drag: 7, grip: 7 }
 const REBOUND = { time: 0.34, grip: 0.8 } // off the race's rubber tyres: no pedals, sliding freely this long
 
 // Automatic gearbox: up to `max` m/s in each gear, `pull` × the accel above, `drag` × the coast
@@ -322,7 +326,7 @@ export default function GolfCart({ blocked }) {
     const rb = body.current
     if (!rb) return
     const at = rb.translation()
-    const inPlace = useWorldStore.getState().cartResetInPlace && at.y > -1 // (below the ground: the pad)
+    const inPlace = useWorldStore.getState().cartResetInPlace && at.y > parkGroundY(at.x, at.z) - 1 // (below the ground: the pad)
     const [x, y, z] = inPlace ? [at.x, at.y + RESPAWN_LIFT, at.z] : CART_SPAWN.position
     const yaw = inPlace ? cartTelemetry.yaw : CART_SPAWN.yaw
     rb.setTranslation({ x, y, z }, true)
@@ -334,6 +338,7 @@ export default function GolfCart({ blocked }) {
     cartTelemetry.position.set(x, y, z)
     cartTelemetry.velocity.set(0, 0, 0)
     cartTelemetry.speed = 0
+    cartTelemetry.wet = 0
     if (!inPlace) useWorldStore.getState().setParkedOnPad(true)
   }, [resetSeq])
 
@@ -354,6 +359,7 @@ export default function GolfCart({ blocked }) {
     cartTelemetry.position.set(target.x, y, target.z)
     cartTelemetry.velocity.set(0, 0, 0)
     cartTelemetry.speed = 0
+    cartTelemetry.wet = 0
     cartTelemetry.yaw = target.yaw
     cartTelemetry.snapCamera = target.snap !== false
     // Arrivals are never on the pad or a kiosk pad (the sensors' exit events follow anyway)
@@ -419,7 +425,7 @@ export default function GolfCart({ blocked }) {
       const [x, z] = WHEELS[i]
       point.set(x, WHEEL_R + SPRING.up, z).applyQuaternion(q)
       point.set(p.x + point.x, p.y + point.y, p.z + point.z)
-      const hit = w.castShape(point, castQ, down, tyre.current, 0, SPRING.up + SPRING.droop, true, flags, undefined, undefined, rb)
+      const hit = w.castShape(point, castQ, down, tyre.current, 0, SPRING.up + SPRING.droop, true, flags, TYRE_GROUPS, undefined, rb)
       const toi = hit ? (hit.time_of_impact ?? hit.toi) : null
       const was = s.comp[i]
       // (toi 0 = the tyre started inside something: keep the last height)
@@ -440,7 +446,10 @@ export default function GolfCart({ blocked }) {
     }
     const grounded = touching > 0
     s.slope = THREE.MathUtils.damp(s.slope, grounded ? dir.y : 0, 8, dt)
-    const steep = Math.abs(s.slope) > LOW.slope
+    const steep = Math.abs(s.slope) > LOW.slope && !inPark(p.x, p.z) // (its banks and hill are smooth, no stairs)
+    // Only the lake lies below the ground: how deep the wheels are in it
+    const wet = THREE.MathUtils.clamp((PARK.waterSurfaceY - p.y) / PARK.waterDepth, 0, 1)
+    const ease01 = (v) => 1 + (v - 1) * wet
 
     // Motion split into forward / sideways (/ up) in the driving plane
     vel.set(lv.x, lv.y, lv.z)
@@ -474,23 +483,23 @@ export default function GolfCart({ blocked }) {
       } else if (s.gear > 0 && speedNow < GEARS[s.gear - 1].max * SHIFT.down) s.gear--
     }
     const gear = GEARS[s.gear]
-    const pull = s.shift > 0 ? 0 : gear.pull
+    const pull = s.shift > 0 ? 0 : gear.pull * ease01(WATER.pull)
     let braking = false
     if (fwdKey && !backKey) {
-      const max = boost ? T.boostMax : T.maxSpeed
+      const max = (boost ? T.boostMax : T.maxSpeed) * ease01(WATER.speed)
       const acc = (boost ? T.boostAccel : T.accel) * pull
       if (fs < 0) {
         fs += T.brake * dt
         if (fs > 0) fs = Math.min(fs, acc * dt)
         braking = fs < 0
-      } else fs = fs < max ? Math.min(max, fs + acc * dt) : moveToward(fs, max, T.coast * dt)
+      } else fs = fs < max ? Math.min(max, fs + acc * dt) : moveToward(fs, max, (T.coast + WATER.drag * wet) * dt)
     } else if (backKey && !fwdKey) {
       if (fs > 0) {
         fs -= T.brake * dt
         if (fs < 0) fs = Math.max(fs, -T.reverseAccel * dt)
         braking = fs > 0
       } else fs = Math.max(-T.reverseMax, fs - T.reverseAccel * dt)
-    } else fs = moveToward(fs, 0, T.coast * gear.drag * dt)
+    } else fs = moveToward(fs, 0, (T.coast * gear.drag + 2 * wet) * dt)
     if (steep && Math.abs(fs) > LOW.speed) fs = moveToward(fs, Math.sign(fs) * LOW.speed, LOW.hold * dt) // engine braking
     if (hb) {
       fs = moveToward(fs, 0, T.handbrake * dt)
@@ -503,7 +512,7 @@ export default function GolfCart({ blocked }) {
     }
 
     // Lateral grip: kill the sideways slide (less while drifting, hardly any off the tyres)
-    lat.multiplyScalar(Math.exp(-(s.rebound > 0 ? REBOUND.grip : hb ? T.driftGrip : T.grip) * dt))
+    lat.multiplyScalar(Math.exp(-(s.rebound > 0 ? REBOUND.grip : hb ? T.driftGrip : THREE.MathUtils.lerp(T.grip, WATER.grip, wet)) * dt))
     if (locked) {
       fs = 0
       lat.set(0, 0, 0)
@@ -554,6 +563,7 @@ export default function GolfCart({ blocked }) {
     cartTelemetry.position.set(p.x, p.y, p.z)
     cartTelemetry.velocity.copy(out)
     cartTelemetry.speed = speedAbs
+    cartTelemetry.wet = wet
     cartTelemetry.yaw = Math.atan2(fwd.x, fwd.z) // heading (forward = (sin yaw, cos yaw)), for the map
     cartTelemetry.ready = true
   })
@@ -602,7 +612,7 @@ export default function GolfCart({ blocked }) {
     const dust = dustSim.current
     const dustInst = dustMesh.current
     dust.timer -= dt
-    if (kicking && dust.timer <= 0) {
+    if (kicking && dust.timer <= 0 && cartTelemetry.wet < 0.05) {
       dust.timer = 0.045
       for (const sx of [-1, 1]) {
         const puff = dust.puffs[dust.next]

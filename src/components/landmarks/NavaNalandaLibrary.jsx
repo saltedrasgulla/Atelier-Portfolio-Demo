@@ -19,15 +19,15 @@
      the cart over much of the plaza): a segment-vs-prism test per frame, opacity damped.
    One fixed convex-hull collider (the footprint is convex). */
 
-import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
-import { Text } from '@react-three/drei'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RigidBody, ConvexHullCollider } from '@react-three/rapier'
 import { LIBRARY, SKYWALK, Y } from '../../data/campusLayout'
 import { useWorldStore, cartTelemetry } from '../../store/useWorldStore'
 import { TILE, makeCladding } from './stoneCladding'
+import { makeLibrarySign } from './librarySign'
 
 const LIBRARY_PALETTE = {
   glassTint: '#86C6F2', // pastel sky-blue ground-floor glass
@@ -48,7 +48,7 @@ const LIBRARY_FACADE_CONFIG = {
 const GLOW = 0.45
 // Louver shading painted over the stone (alpha of a warm near-black / a warm white)
 const SHADE = { recess: 0.38, finSide: 0.14, finLight: 0.12, finVary: 0.08, lip: 0.25 }
-const FONT = '/fonts/YanoneKaffeesatz-Bold.ttf'
+const SIGN_SIZE = { capHeight: 0.546, border: 0.03 } // metres (border, Vibhu: 0.05, 0.014, 0.02 before)
 
 const F = LIBRARY.footprint // [x, z], counter-clockwise
 const G = Y.ground
@@ -327,7 +327,10 @@ export default function NavaNalandaLibrary() {
     const facade = makeFacade(stone.image)
     return { stone, facade: facade.map, facadeBump: facade.bump, glass: makeGlass(false), band: makeGlass(true) }
   }, [])
-  const signRef = useRef()
+  const sign = useMemo(
+    () => makeLibrarySign({ ...SIGN_SIZE, fill: LIBRARY_PALETTE.signFill, borderColor: LIBRARY_PALETTE.signBorder }),
+    []
+  )
   // Always `transparent` (opacity 1 when not faded), so fading never swaps shader programs
   const mats = useMemo(() => {
     const P = LIBRARY_PALETTE
@@ -347,8 +350,10 @@ export default function NavaNalandaLibrary() {
       roof: m({ color: '#aaa59d', roughness: 0.95 }),
       skylight: m({ color: '#e9e6df', roughness: 0.6 }),
       plant: m({ color: '#8e8a84', roughness: 0.8 }),
+      // never writes depth: its see-through background would cut a hole into the wall
+      sign: new THREE.MeshBasicMaterial({ map: sign.map, transparent: true, depthWrite: false }),
     }
-  }, [tex])
+  }, [tex, sign])
   const opacity = useRef(1)
   useFrame((state, dt) => {
     const outside = useWorldStore.getState().worldMode !== 'IN_ROOM'
@@ -360,12 +365,7 @@ export default function NavaNalandaLibrary() {
     opacity.current = next
     for (const mat of Object.values(mats)) {
       mat.opacity = next
-      mat.depthWrite = next > 0.98 && mat !== mats.glass
-    }
-    const sign = signRef.current // troika text: its own material, faded through its props (applied at render, no re-layout)
-    if (sign) {
-      sign.fillOpacity = next
-      sign.outlineOpacity = next
+      mat.depthWrite = next > 0.98 && mat !== mats.glass && mat !== mats.sign
     }
   })
   const geo = useMemo(() => {
@@ -410,8 +410,9 @@ export default function NavaNalandaLibrary() {
       Object.values(geo).flat().forEach((g) => g.dispose())
       Object.values(mats).forEach((m) => m.dispose())
       Object.values(tex).forEach((t) => t.dispose())
+      sign.map.dispose()
     },
-    [geo, mats, tex]
+    [geo, mats, tex, sign]
   )
 
   return (
@@ -424,25 +425,10 @@ export default function NavaNalandaLibrary() {
       <mesh geometry={geo.ceiling} material={mats.interiorWall} renderOrder={-1} />
       <mesh geometry={geo.interiorWall} material={mats.interiorWall} renderOrder={-1} />
       <mesh geometry={geo.glass} material={mats.glass} />
-      <Suspense fallback={null}>
-        <Text
-          ref={signRef}
-          font={FONT}
-          position={SIGN.position}
-          rotation={[0, SIGN.rotY, 0]}
-          fontSize={0.78}
-          letterSpacing={0.18}
-          anchorX="center"
-          anchorY="middle"
-          color={LIBRARY_PALETTE.signFill}
-          outlineWidth={0.05}
-          outlineBlur={0}
-          sdfGlyphSize={128}
-          outlineColor={LIBRARY_PALETTE.signBorder}
-        >
-          LIBRARY
-        </Text>
-      </Suspense>
+      {/* after the wall it hangs on (both are in the transparent queue) */}
+      <mesh position={SIGN.position} rotation={[0, SIGN.rotY, 0]} material={mats.sign} renderOrder={1}>
+        <planeGeometry args={[sign.width, sign.height]} />
+      </mesh>
       {geo.bands.map((g, i) => (
         <mesh key={`b${i}`} geometry={g} material={mats.band} />
       ))}

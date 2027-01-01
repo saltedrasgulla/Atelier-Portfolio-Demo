@@ -3,6 +3,7 @@
    map marker's landing spot (mapPlaces.js) except the hostel's must fall in its own zone. */
 
 import { BADMINTON, BASKETBALL, COS, LIBRARY, OAT, RED_STRIP, ROADS, SKYWALK } from './campusLayout'
+import { inPark } from '../components/landmarks/nirvanaKit'
 import { CX, CZ, HALF_S, RAIL_OUT } from './raceLayout'
 
 const NEAR_TRACK = 8 // m outside the outer guardrail
@@ -31,6 +32,7 @@ const skywalk = [inRect(westTip), inRect(westArm), inRect(plaza, 2), inRect(east
 
 const ZONES = [
   { id: 'track', has: (x, z) => Math.hypot(x - CX, z - Math.min(CZ + HALF_S, Math.max(CZ - HALF_S, z))) < RAIL_OUT + NEAR_TRACK },
+  { id: 'nirvana', has: inPark },
   { id: 'redRoad', has: inRect({ x0: RED_STRIP.x0, ...RED_STRIP.redRoad }, 1) },
   { id: 'library', has: inRect(libraryBox, { w: 3, e: 6, s: 10 }) },
   { id: 'skywalk', has: (x, z) => skywalk.some((has) => has(x, z)) },

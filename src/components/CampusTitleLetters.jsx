@@ -28,7 +28,8 @@ import { sayOnHit } from '../utils/sayOnHit'
 import { cartCovers } from '../utils/cartCovers'
 
 const FONT_URL = '/fonts/YanoneKaffeesatz-Bold.ttf'
-const BEVEL = { bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.015, bevelSegments: 2 }
+const SCALE = TITLE_LETTERS.scale
+const BEVEL = { bevelEnabled: true, bevelThickness: 0.02 * SCALE, bevelSize: 0.015 * SCALE, bevelSegments: 2 }
 // The ground collider's top is the road surface (Y.road); the grass is drawn 2.4 cm lower. Each
 // collider stops this much short of its letter's bottom, so a standing letter meets the grass.
 const SINK = Y.road - Y.ground
@@ -42,6 +43,8 @@ const SLEEP_AFTER_FRAMES = 3
 // a tip-over spin; above it a push along the cart's motion, a sideways scatter (away from the
 // cart's centre line), a lift starting past upFrom, and a tumble (spin across the motion) + twist.
 const LAUNCH = { nudgeBelow: 2, nudgeSpin: 0.09, forward: 0.3, side: 0.2, up: 0.55, upFrom: 1.5, spin: 0.06, twist: 0.01, cooldown: 120 }
+// Same mass but bigger: a letter's inertia grows with its size squared, so the spins do too
+const SPIN = SCALE * SCALE
 const PUSH = BODY.mass * 5 // click shove (N·s) → ~5 m/s
 const LIFT = BODY.mass * 1.2
 const FACE = { color: '#faf7f2', roughness: 0.45, metalness: 0, emissive: '#fff6e6', emissiveIntensity: 0.07 }
@@ -122,7 +125,7 @@ function launch(rb) {
   const ax = fz
   const az = -fx
   if (speed < LAUNCH.nudgeBelow) {
-    const t = m * Math.max(speed, 1) * LAUNCH.nudgeSpin
+    const t = m * Math.max(speed, 1) * LAUNCH.nudgeSpin * SPIN
     rb.applyTorqueImpulse({ x: ax * t, y: 0, z: az * t }, true)
     return
   }
@@ -142,8 +145,8 @@ function launch(rb) {
     },
     true
   )
-  const t = m * speed * LAUNCH.spin * r
-  rb.applyTorqueImpulse({ x: ax * t, y: m * speed * LAUNCH.twist * (Math.random() * 2 - 1), z: az * t }, true)
+  const t = m * speed * LAUNCH.spin * SPIN * r
+  rb.applyTorqueImpulse({ x: ax * t, y: m * speed * LAUNCH.twist * SPIN * (Math.random() * 2 - 1), z: az * t }, true)
 }
 
 export default function CampusTitleLetters() {

@@ -26,7 +26,7 @@ export default function OATPlaza({ mats, underPoly, pillars, pillarW }) {
         <mesh geometry={geo.treads} material={fade.tread} />
         <mesh geometry={geo.risers} material={fade.riser} />
         <mesh geometry={geo.pipes} material={fade.pipe} />
-        <mesh geometry={geo.tubes} material={fade.light} />
+        <mesh geometry={geo.tubes} material={solid.light} renderOrder={2} />
       </group>
       <RigidBody type="fixed" colliders={false}>
         {OAT_HULLS.map((pts, i) => (

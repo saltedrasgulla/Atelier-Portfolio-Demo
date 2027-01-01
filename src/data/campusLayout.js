@@ -168,17 +168,19 @@ export const DOOR_X = 0.497 // both doorways' centre line
 // Giant "SALTED RASGULLA" physics letters (CampusTitleLetters.jsx, moved out of the room
 // 2026-12-29): one line on the open hostel-plot grass west of the hostel, parallel to the main
 // N–S road and the plot's long axis, facing east (yaw π/2) so the text reads toward −Z (north) =
-// up-right on screen from the starting follow camera. Clear of the hostel (2.9 m), the paths
-// (3 m) and the west road's curb (4.2 m). CampusShadows centres the campus sun on it.
+// up-right on screen from the starting follow camera. 1.3× since 2027-01-01 (Vibhu), slid along its own
+// line away from the hostel: z 4.3 → 14.5 (was 3.1 → 10.9), so its end is further from the building too.
+const TITLE_SCALE = 1.3
 export const TITLE_LETTERS = {
   text: 'SALTED RASGULLA',
-  height: 1.0, // cap height incl. bevel (m)
-  depth: 0.24, // extrusion; + 2 × 2 cm bevel = 0.28 m thick
-  gap: 0.1, // between neighbouring letters' boxes
-  wordGap: 0.5, // between SALTED and RASGULLA
-  kern: { LT: -0.18 }, // pairs whose boxes leave a visible hole (L's empty top-right + T's bottom-left)
+  scale: TITLE_SCALE, // everything below is at 1× (1 m letters) times this; so are the bevel and the hit spin
+  height: 1.0 * TITLE_SCALE, // cap height incl. bevel (m)
+  depth: 0.24 * TITLE_SCALE, // extrusion; + 2 bevels = 0.28 m thick at 1×
+  gap: 0.1 * TITLE_SCALE, // between neighbouring letters' boxes
+  wordGap: 0.5 * TITLE_SCALE, // between SALTED and RASGULLA
+  kern: { LT: -0.18 * TITLE_SCALE }, // pairs whose boxes leave a visible hole (L's empty top-right + T's bottom-left)
   yaw: Math.PI / 2,
-  centre: { x: -3.0, z: 7.0 },
+  centre: { x: -3.0, z: 9.4 },
 }
 
 // COS Market (landmarks/COSMarket.jsx): a red-brick arcade on a ring around a centre to the

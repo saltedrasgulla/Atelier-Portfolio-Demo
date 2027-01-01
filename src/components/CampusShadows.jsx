@@ -21,10 +21,12 @@
 import { useEffect, useMemo } from 'react'
 import { useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { TITLE_LETTERS, Y } from '../data/campusLayout'
+import { Y } from '../data/campusLayout'
 import { useWorldStore } from '../store/useWorldStore'
 
-const CENTRE = TITLE_LETTERS.centre
+// Middle of the shadowed area: between the hostel and the letters (the letters' old centre; they moved
+// 2.4 m south 2027-01-01, and following them would fade out the building's own shadow)
+const CENTRE = { x: -3, z: 7 }
 const SUN = {
   azimuth: THREE.MathUtils.degToRad(20), // from due east, turned toward the south (+Z)
   elevation: THREE.MathUtils.degToRad(24),

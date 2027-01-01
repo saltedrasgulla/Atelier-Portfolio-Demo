@@ -204,3 +204,19 @@ export const playBarrelKnock = () =>
     noise(c, { start: t, dur: 0.09, freq: 700, q: 3, gain: 0.25, attack: 0.003 })
     tone(c, { freq: 210, glideTo: 120, start: t, dur: 0.16, gain: 0.12, type: 'triangle' })
   })
+
+/* ---- Nirvana Park's lake ---- */
+
+// Cart driving into the water: a low whoosh + a brighter spray on top
+export const playSplash = (strength = 1) =>
+  safely((c, t) => {
+    const g = 0.08 + 0.12 * strength
+    noise(c, { start: t, dur: 0.55, freq: 900, glideTo: 260, q: 0.7, gain: g, attack: 0.03 })
+    noise(c, { start: t + 0.05, dur: 0.4, freq: 3200, glideTo: 1500, q: 0.8, gain: g * 0.4, attack: 0.05 })
+  })
+// Wading: a soft slosh, a little different each time
+export const playWade = (strength = 1) =>
+  safely((c, t) => {
+    const f = 420 + Math.random() * 260
+    noise(c, { start: t, dur: 0.3, freq: f, glideTo: f * 0.6, q: 1.2, gain: 0.02 + 0.03 * strength, attack: 0.08 })
+  })

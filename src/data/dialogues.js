@@ -95,6 +95,10 @@ export const DIALOGUES = {
     { speaker: 'Mr. Koal', text: "{lap} and a podium. Fine. I'm impressed. A little." },
     { speaker: 'Leo', text: 'Now defend it. Press R for another lap.' },
   ],
+  nirvana: [
+    { speaker: 'Mr. Koal', text: 'Nirvana Park. People come here to find peace. You brought a golf cart.' },
+    { speaker: 'Leo', text: "The lake is shallow. Drive straight in, I won't tell anyone." },
+  ],
   redRoad: [
     { speaker: 'Mr. Koal', text: "The Red Road. People walk here. You're in a golf cart." },
     { speaker: 'Leo', text: 'It goes all the way east. Hold Shift if nobody is looking.' },

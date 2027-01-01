@@ -248,7 +248,7 @@ function makeConcrete(colour, seam) {
 }
 
 // ---------------------------------------------------------------------------
-// Materials. `fade` = everything on / under the deck + the staircase: always transparent, Skywalk
+// Materials. `fade` = everything on / under the deck (but the tube lights) + the staircase: always transparent, Skywalk
 // fades them with the deck
 // ---------------------------------------------------------------------------
 
@@ -271,6 +271,9 @@ export function makeOatMaterials() {
       grass: std({ color: '#ffffff', map: tex.grass, roughness: 1 }),
       edging: std(plain(C.paverEdgingDark)),
       pillar: std(mapped(tex.concrete)),
+      // The tube lights stay at 60 % while the deck above them fades to 20 % (Vibhu; 100 % was too much).
+      // They're drawn after the faded deck (renderOrder in OATPlaza), not tinted by it
+      light: fading({ color: C.underpassLightColor, emissive: C.underpassLightColor, emissiveIntensity: 1, opacity: 0.6 }),
     },
     fade: {
       concrete: fading(mapped(tex.concrete)),
@@ -280,7 +283,6 @@ export function makeOatMaterials() {
       riser: fading({ ...mapped(tex.tread), color: '#a0a0a0', emissiveIntensity: C.riserGlow }),
       railing: fading({ ...plain(C.oatRailingRed), roughness: 0.55 }),
       pipe: fading({ ...plain(C.underpassPipeRed), roughness: 0.5 }),
-      light: fading({ color: C.underpassLightColor, emissive: C.underpassLightColor, emissiveIntensity: 1 }),
     },
   }
 }

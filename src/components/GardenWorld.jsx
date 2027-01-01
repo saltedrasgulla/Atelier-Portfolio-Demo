@@ -1,3 +1,4 @@
+import { useEffect, useMemo } from 'react'
 import { RigidBody, CuboidCollider } from '@react-three/rapier'
 import { useWorldStore, PARKING_PAD } from '../store/useWorldStore'
 import { Y, GROUND, LAWNS, DOOR_X } from '../data/campusLayout'
@@ -14,6 +15,8 @@ import { BUILDING_SCALE, scaleAboutPivot } from './buildingScale'
 import BasketballCourt from './landmarks/BasketballCourt'
 import BadmintonHall from './landmarks/BadmintonHall'
 import RunningTrack from './landmarks/RunningTrack'
+import NirvanaPark from './landmarks/NirvanaPark'
+import { PARK_RECT, aroundHole, rectWithHole } from './landmarks/nirvanaKit'
 import RaceCircuit from './race/RaceCircuit'
 
 /* The Thapar campus around the room (MULTIVERSE_PLAN.md; coordinates in
@@ -22,7 +25,7 @@ import RaceCircuit from './race/RaceCircuit'
    (CampusRoad, which also draws the pad's driveway apron), three
    knockable bollards, the giant SALTED RASGULLA letters (CampusTitleLetters) with the campus
    sun's shadows around them (CampusShadows), COS Market (NW) and the Skywalk plaza with the Nava
-   Nalanda library (NE), the running track + football field (SW). The hostel room sits in its plot
+   Nalanda library (NE), the running track + football field (SW), Nirvana Park's lake + hill (SE). The hostel room sits in its plot
    south of the main E–W road; a path runs from the EE 305 entrance to the golf-cart parking
    pad beside the main N–S road. Always rendered; lives inside the exterior <Physics> (App.jsx),
    which is paused while you're in the room.
@@ -69,14 +72,30 @@ function Rect({ x0, x1, z0, z1, y, color }) {
   )
 }
 
+// Ground or lawn cut open where Nirvana Park's terrain goes
+function CutRect({ rect, y, color, ...props }) {
+  const geometry = useMemo(() => rectWithHole(rect, PARK_RECT, y), [rect, y])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  return (
+    <mesh geometry={geometry} {...props}>
+      <meshStandardMaterial color={color} roughness={1} />
+    </mesh>
+  )
+}
+const PARK_LAWN = LAWNS[1]
+const SLABS = aroundHole(GROUND, PARK_RECT)
+
 function ExteriorColliders() {
   const hx = GW / 2
   const hz = GD / 2
   return (
     <RigidBody type="fixed" colliders={false}>
       {/* Ground: thick slab whose top is the road surface (the cart's wheels sit on the asphalt;
-          grass / lawns a few mm lower don't show the difference) */}
-      <CuboidCollider args={[hx, 0.5, hz]} position={[GC.x, Y.road - 0.5, GC.z]} />
+          grass / lawns a few mm lower don't show the difference), in four pieces round Nirvana Park,
+          which has its own terrain */}
+      {SLABS.map(({ x0, x1, z0, z1 }, i) => (
+        <CuboidCollider key={i} args={[(x1 - x0) / 2, 0.5, (z1 - z0) / 2]} position={[(x0 + x1) / 2, Y.road - 0.5, (z0 + z1) / 2]} />
+      ))}
       {/* Hostel pod */}
       <CuboidCollider
         args={[(POD.x1 - POD.x0) / 2, POD.h / 2, (POD.z1 - POD.z0) / 2]}
@@ -106,16 +125,13 @@ export default function GardenWorld() {
   return (
     <group>
       {/* Ground (2 cm below the room floor: no z-fighting) */}
-      <mesh rotation={flat} position={[GC.x, Y.ground, GC.z]} receiveShadow>
-        <planeGeometry args={[GW, GD]} />
-        <meshStandardMaterial color={GRASS} roughness={1} />
-      </mesh>
+      <CutRect rect={GROUND} y={Y.ground} color={GRASS} receiveShadow />
       <ExteriorColliders />
 
       {/* Pastel green lawn blocks */}
-      {LAWNS.map((l, i) => (
-        <Rect key={i} {...l} y={Y.lawn} color={LAWN} />
-      ))}
+      {LAWNS.map((l, i) =>
+        l === PARK_LAWN ? <CutRect key={i} rect={l} y={Y.lawn} color={LAWN} /> : <Rect key={i} {...l} y={Y.lawn} color={LAWN} />
+      )}
 
       {/* Paths: EE 305 entrance (+Z) south, then east to the parking pad; balcony (-Z) north */}
       <Rect x0={PATH_X - pathW / 2} x1={PATH_X + pathW / 2} z0={ENTRANCE_PATH_Z} z1={turnZ + pathW / 2} y={Y.paving} color={PATH} />
@@ -139,6 +155,7 @@ export default function GardenWorld() {
       <BadmintonHall />
       <RunningTrack />
       <RaceCircuit />
+      <NirvanaPark />
 
       {/* Golf-cart parking pad */}
       <group

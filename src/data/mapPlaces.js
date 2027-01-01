@@ -22,6 +22,7 @@ import {
   cosPolar,
 } from './campusLayout'
 import { RUNNING_TRACK_CONFIG as TRACK } from '../components/landmarks/RunningTrack'
+import { HILL_CENTRE, PATH_MOUTH } from '../components/landmarks/nirvanaKit'
 import { GRID } from './raceLayout'
 
 // Hostel pod (the room) footprint centre — RoomExteriorShell / GardenWorld POD
@@ -97,6 +98,14 @@ const RAW = [
     // right in the race's start box, facing the gantry: the START RACE prompt shows straight away
     spawn: { x: GRID.x, z: GRID.z },
     yaw: GRID.yaw,
+  },
+  {
+    id: 'nirvana',
+    name: 'Nirvana Park',
+    position: HILL_CENTRE,
+    // on the pathway in front of the hill, facing the cut through it
+    spawn: PATH_MOUTH,
+    face: HILL_CENTRE,
   },
   {
     id: 'basketball',
