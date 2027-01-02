@@ -8,18 +8,43 @@
    - Two hoops: slate-navy padded base behind each baseline, off-white steel pole + angled arm up to
      a white backboard with the orange target square, orange rim with a white wire net (real 3.05 m
      rim height; the floor plan is ~0.8 scale).
-   - Green chain-link fence (canvas mesh, translucent) on dark green posts, a gate on the road side,
-     four floodlight poles. (The concrete apron from the road to the gate and the
+   - Green chain-link fence (CourtFence.jsx: dark green frame that never moves, nets that rattle when
+     bumped and pop out on boost), a gate on the road side, four floodlight poles. (The concrete apron from the road to the gate and the
      blue BASKETBALL COURT board on the road-side fence went 2026-12-31, Vibhu: the board faced the
      road, so the fixed follow camera only ever saw its back. The two team benches and the loose
      basketball went too.)
-   Fixed colliders on the fence, poles and hoops. Layout: BASKETBALL in src/data/campusLayout.js. */
+   Fixed colliders on the poles and hoops. Layout: BASKETBALL in src/data/campusLayout.js. */
 
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { asLamp } from '../../utils/campusSkyShader'
 import { RigidBody, CuboidCollider, CylinderCollider } from '@react-three/rapier'
 import { BASKETBALL as B, Y } from '../../data/campusLayout'
+import CourtFence from './CourtFence'
+
+// The fence's nets (Vibhu's brief, 2027-01-02). Speeds in m/s, measured straight into the fence: the cart does 9, 14 on boost
+const COURT_FENCE_NET_CONFIG = {
+  boostBreakMinSpeed: 4.5, // holding Shift: from here a net pops out
+  normalBreakMinSpeed: 10.5, // without boost (the cart only does 9 then, so in practice: boost only)
+  minImpactNormalSpeed: 1.8, // slower than this nothing happens (no jitter while scraping along)
+
+  // A net that holds
+  rattleDuration: 0.55, // s
+  rattleMaxBulge: 0.14, // m it flexes outwards
+  rattleFrequency: 38, // rad/s
+  neighborRattleFactor: 0.28, // how much of it the nets either side feel
+
+  // A net that goes
+  panelMass: 1.15,
+  launchForwardBoost: 1.15, // × the cart's speed
+  launchUpwardImpulse: 2.4, // m/s up
+  launchSpinStrength: 3.2, // rad/s, tipping over forwards
+  cartPassThroughDamp: 0.84, // the share of its speed the cart keeps
+  panelThickness: 0.06,
+  postAssist: { time: 0.45, speed: 3 }, // about to break through: slid off a post's line in the last `time` s, at most `speed` m/s
+  resetNetsOnRoomReturn: true,
+  resetNetsOnR: true, // like the title letters and the bollards
+}
 
 // Sun-washed TIET palette (Vibhu's brief, 2026-12-31). Tweak here.
 const TIET_COURT_PALETTE = {
@@ -36,9 +61,6 @@ const CX = (B.x0 + B.x1) / 2
 const CZ = (B.z0 + B.z1) / 2
 const { w: CW, l: CL } = B.court
 const S = CW / 15 // floor-plan scale vs FIBA (court markings scale with it)
-const FENCE_H = 3
-const POST_STEP = 2.5
-const GATE = { z0: B.gateZ - B.gateW / 2, z1: B.gateZ + B.gateW / 2 }
 const RIM_Y = 3.05
 // Hoop: pole base this far behind the baseline, board face this far in front of it (FIBA 1.2 × S)
 const HOOP = { poleBack: 1.15, board: 1.2 * S, rimR: 0.23 }
@@ -151,44 +173,6 @@ function grainTexture(repeat) {
   return tex
 }
 
-// Chain-link: translucent green with diamond wires; mipmaps blend it to a tint from far away
-function chainLinkTexture() {
-  const c = document.createElement('canvas')
-  c.width = c.height = 64
-  const ctx = c.getContext('2d')
-  ctx.fillStyle = 'rgba(46, 140, 82, 0.2)'
-  ctx.fillRect(0, 0, 64, 64)
-  ctx.strokeStyle = 'rgba(24, 92, 50, 0.95)'
-  ctx.lineWidth = 3
-  ctx.beginPath()
-  ctx.moveTo(0, 32)
-  ctx.lineTo(32, 0)
-  ctx.lineTo(64, 32)
-  ctx.lineTo(32, 64)
-  ctx.closePath()
-  ctx.stroke()
-  const tex = new THREE.CanvasTexture(c)
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = 4
-  return tex
-}
-
-/* ---------------- Fence runs (gate gap on the west side) ---------------- */
-
-// [ax, az, bx, bz]
-const FENCE_RUNS = [
-  [B.x0, B.z0, B.x1, B.z0],
-  [B.x1, B.z0, B.x1, B.z1],
-  [B.x1, B.z1, B.x0, B.z1],
-  [B.x0, B.z1, B.x0, GATE.z1],
-  [B.x0, GATE.z0, B.x0, B.z0],
-]
-const runLen = ([ax, az, bx, bz]) => Math.hypot(bx - ax, bz - az)
-const FENCE_POSTS = FENCE_RUNS.flatMap((r) => {
-  const n = Math.max(1, Math.round(runLen(r) / POST_STEP))
-  return Array.from({ length: n + 1 }, (_, i) => [r[0] + ((r[2] - r[0]) * i) / n, r[1] + ((r[3] - r[1]) * i) / n])
-})
 const LIGHTS = [
   [B.x0 + 0.7, B.z0 + 0.7],
   [B.x1 - 0.7, B.z0 + 0.7],
@@ -272,7 +256,6 @@ export default function BasketballCourt() {
     () => ({
       court: courtTexture(),
       surround: grainTexture([(B.x1 - B.x0) / 3, (B.z1 - B.z0) / 3]),
-      chain: chainLinkTexture(),
     }),
     []
   )
@@ -293,27 +276,12 @@ export default function BasketballCourt() {
       lamp: asLamp(new THREE.MeshStandardMaterial({ color: '#fffbe8', emissive: '#fff6d8', emissiveIntensity: 1.4 })),
     }
   }, [tex])
-  // one chain-link material per fence run (its own texture repeat: 4 diamonds per metre)
-  const fenceMats = useMemo(
-    () =>
-      FENCE_RUNS.map((r) => {
-        const map = tex.chain.clone()
-        map.repeat.set(runLen(r) * 4, FENCE_H * 4)
-        map.needsUpdate = true
-        return new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.9 })
-      }),
-    [tex]
-  )
   useEffect(
     () => () => {
       Object.values(tex).forEach((t) => t.dispose())
       Object.values(mats).forEach((m) => m.dispose())
-      fenceMats.forEach((m) => {
-        m.map.dispose()
-        m.dispose()
-      })
     },
-    [tex, mats, fenceMats]
+    [tex, mats]
   )
 
   return (
@@ -331,46 +299,15 @@ export default function BasketballCourt() {
         <Hoop key={z} baseZ={z} dir={dir} mats={mats} />
       ))}
 
-      {/* ---- Fence: chain-link panels, posts, top rail ---- */}
-      {FENCE_RUNS.map((r, i) => {
-        const len = runLen(r)
-        const ang = Math.atan2(r[3] - r[1], r[2] - r[0])
-        const pos = [(r[0] + r[2]) / 2, FENCE_H / 2, (r[1] + r[3]) / 2]
-        return (
-          <group key={i} position={pos} rotation={[0, -ang, 0]}>
-            <mesh material={fenceMats[i]}>
-              <planeGeometry args={[len, FENCE_H]} />
-            </mesh>
-            <mesh position={[0, FENCE_H / 2, 0]} material={mats.post}>
-              <boxGeometry args={[len, 0.06, 0.06]} />
-            </mesh>
-          </group>
-        )
-      })}
-      {FENCE_POSTS.map(([x, z], i) => (
-        <mesh key={i} position={[x, FENCE_H / 2, z]} material={mats.post}>
-          <cylinderGeometry args={[0.05, 0.05, FENCE_H, 8]} />
-        </mesh>
-      ))}
+      <CourtFence net={COURT_FENCE_NET_CONFIG} frameMaterial={mats.post} />
 
       {/* ---- Floodlights ---- */}
       {LIGHTS.map(([x, z], i) => (
         <Floodlight key={i} x={x} z={z} mats={mats} />
       ))}
 
-      {/* ---- Fixed colliders: fence runs, floodlight poles, hoop poles ---- */}
+      {/* ---- Fixed colliders: floodlight poles, hoop poles ---- */}
       <RigidBody type="fixed" colliders={false}>
-        {FENCE_RUNS.map((r, i) => {
-          const ang = Math.atan2(r[3] - r[1], r[2] - r[0])
-          return (
-            <CuboidCollider
-              key={i}
-              args={[runLen(r) / 2, FENCE_H / 2, 0.06]}
-              position={[(r[0] + r[2]) / 2, FENCE_H / 2, (r[1] + r[3]) / 2]}
-              rotation={[0, -ang, 0]}
-            />
-          )
-        })}
         {LIGHTS.map(([x, z], i) => (
           <CylinderCollider key={`l${i}`} args={[LIGHT_H / 2, 0.12]} position={[x, LIGHT_H / 2, z]} />
         ))}

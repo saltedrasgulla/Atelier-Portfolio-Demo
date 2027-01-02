@@ -205,6 +205,38 @@ export const playBarrelKnock = () =>
     tone(c, { freq: 210, glideTo: 120, start: t, dur: 0.16, gain: 0.12, type: 'triangle' })
   })
 
+/* ---- The basketball court's chain-link fence ---- */
+
+// Loose wire links knocking together: a run of short, bright, slightly off ticks that thins out
+function jingle(c, t, { ticks, span, gain }) {
+  for (let i = 0; i < ticks; i++) {
+    const at = t + span * (i / ticks) ** 1.5 + Math.random() * 0.012
+    const g = gain * (1 - i / ticks) * (0.6 + Math.random() * 0.4)
+    noise(c, { start: at, dur: 0.05, freq: 2600 + Math.random() * 3200, q: 5, gain: g, attack: 0.002 })
+    tone(c, { freq: 1500 + Math.random() * 1900, start: at, dur: 0.07, gain: g * 0.16, type: 'triangle' })
+  }
+}
+// A net holding against a bump
+export const playNetRattle = (strength = 1) =>
+  safely((c, t) => {
+    tone(c, { freq: 150, glideTo: 85, start: t, dur: 0.14, gain: 0.1 * strength, type: 'triangle' })
+    jingle(c, t, { ticks: 6 + Math.round(6 * strength), span: 0.45, gain: 0.34 * strength })
+  })
+// A net torn out of its frame: a clang off the posts, a thump, a long jingle
+export const playNetBreak = (strength = 1) =>
+  safely((c, t) => {
+    tone(c, { freq: 120, glideTo: 48, start: t, dur: 0.24, gain: 0.24 * strength })
+    noise(c, { start: t, dur: 0.16, freq: 1900, glideTo: 700, q: 0.8, gain: 0.32 * strength, attack: 0.003 })
+    for (const [f, dur] of [[412, 0.7], [1103, 0.5], [1787, 0.35], [2671, 0.25]]) tone(c, { freq: f, start: t, dur, gain: 0.035 * strength, type: 'triangle' })
+    jingle(c, t + 0.03, { ticks: 15, span: 0.7, gain: 0.36 * strength })
+  })
+// …and clattering down
+export const playNetLand = (strength = 1) =>
+  safely((c, t) => {
+    noise(c, { start: t, dur: 0.1, freq: 1200, q: 0.9, gain: 0.16 * strength, attack: 0.003 })
+    jingle(c, t, { ticks: 7, span: 0.25, gain: 0.24 * strength })
+  })
+
 /* ---- Nirvana Park's lake ---- */
 
 // Cart driving into the water: a low whoosh + a brighter spray on top

@@ -1,5 +1,8 @@
 import { cartTelemetry } from '../store/useWorldStore'
 
+// The cart's collision group, so something can choose to ignore it (the court's flying nets)
+export const CART_GROUP = 2
+
 const HALF = { w: 0.7, l: 1.45 } // the cart's footprint, bumpers included
 
 /* Is the cart standing on this spot? `r` = the radius of what should go there. R leaves the cart where it

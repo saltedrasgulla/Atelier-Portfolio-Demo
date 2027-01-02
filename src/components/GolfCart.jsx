@@ -28,6 +28,7 @@ import LightPool from './LightPool'
 import { useWorldStore, cartTelemetry, CART_SPAWN } from '../store/useWorldStore'
 import { useElectricalStore } from '../store/useElectricalStore'
 import { useRaceStore, raceCart } from '../store/useRaceStore'
+import { CART_GROUP } from '../utils/cartCovers'
 import { railAssist, isOnTrack } from '../data/raceLayout'
 import { NIRVANA_PARK_CONFIG as PARK, WALL_GROUP, inPark, parkGroundY } from './landmarks/nirvanaKit'
 
@@ -581,6 +582,7 @@ export default function GolfCart({ blocked }) {
     cartTelemetry.position.set(p.x, p.y, p.z)
     cartTelemetry.velocity.copy(out)
     cartTelemetry.speed = speedAbs
+    cartTelemetry.isBoosting = boost
     cartTelemetry.wet = wet
     cartTelemetry.yaw = Math.atan2(fwd.x, fwd.z) // heading (forward = (sin yaw, cos yaw)), for the map
     cartTelemetry.ready = true
@@ -677,7 +679,7 @@ export default function GolfCart({ blocked }) {
         name="golfCart"
       >
         {/* Frictionless (Min combine rule = 1): the driving model above owns all the grip */}
-        <ConvexHullCollider args={[HULL]} mass={CART_MASS} friction={0} frictionCombineRule={1} restitution={0} />
+        <ConvexHullCollider args={[HULL]} collisionGroups={interactionGroups(CART_GROUP)} mass={CART_MASS} friction={0} frictionCombineRule={1} restitution={0} />
 
         {/* ---- Visuals (chassis = extra roll / pitch from driving) ---- */}
         <group ref={chassis}>

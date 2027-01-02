@@ -25,6 +25,7 @@ export const cartTelemetry = {
   velocity: new THREE.Vector3(),
   speed: 0,
   yaw: CART_SPAWN.yaw, // heading: forward = (sin yaw, cos yaw); the campus map's cart marker
+  isBoosting: false, // Shift held
   gear: 'N', // 'N' | 'R' | '1'–'4', shown by DriveHud
   ready: false, // true once the cart's rigid body exists
   wet: 0, // in Nirvana Park's lake: 0 dry … 1 wheels on its bed
