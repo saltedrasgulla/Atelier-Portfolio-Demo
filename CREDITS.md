@@ -3,7 +3,8 @@
 ## brunosimon/folio-2025 (MIT)
 
 The campus day cycle, fog gradient and coloured shadows (`src/data/dayCycleConfig.js`,
-`src/utils/campusSkyShader.js`, `src/components/CampusAtmosphere.jsx`) are adapted from
+`src/utils/campusSkyShader.js`, `src/components/CampusAtmosphere.jsx`) and the wind, breeze lines and
+leaves (`src/data/windConfig.js`, `src/components/CampusWind.jsx`) are adapted from
 <https://github.com/brunosimon/folio-2025>.
 
 MIT License

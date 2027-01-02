@@ -8,6 +8,8 @@ import Bollards from './Bollards'
 import CampusTitleLetters from './CampusTitleLetters'
 import CampusShadows from './CampusShadows'
 import CampusAtmosphere from './CampusAtmosphere'
+import CampusWind from './CampusWind'
+import { ENABLE_CAMPUS_WIND } from '../data/windConfig'
 import { ENABLE_CAMPUS_ATMOSPHERE } from '../data/dayCycleConfig'
 import { LAMP_DEFINES } from '../utils/campusSkyShader'
 import COSMarket from './landmarks/COSMarket'
@@ -150,6 +152,8 @@ export default function GardenWorld() {
       <CampusTitleLetters />
       {/* Sky, day cycle, fog, sun + shadows (kill-switch off: the old shadow-only sun + catcher round the plot) */}
       {ENABLE_CAMPUS_ATMOSPHERE ? <CampusAtmosphere /> : <CampusShadows hole={SHADOW_HOLE} />}
+      {/* Wind: breeze lines + leaves */}
+      {ENABLE_CAMPUS_WIND && <CampusWind />}
       <COSMarket />
       <OpenAirTheatre />
       <Skywalk />

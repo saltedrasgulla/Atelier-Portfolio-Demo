@@ -2,7 +2,8 @@ import * as THREE from 'three'
 
 /* Who casts and who receives the campus sun's shadows, decided in one place instead of mesh by mesh:
    solid things cast and receive, flat ground only receives, water / curtains / glows / paint do neither.
-   userData.noCast keeps something standing out (the park's terrain). Each mesh is looked at once, so a
+   userData.noCast keeps something standing out (the park's terrain), userData.cast keeps something flat in
+   (the leaves: they lie down, but they also fly). Each mesh is looked at once, so a
    component may change its own castShadow afterwards (BadmintonHall). */
 
 const FLAT = 0.04 // m: anything flatter lies on the ground and casts nothing
@@ -29,6 +30,6 @@ export function setShadowFlags(root) {
     if (!m.isMeshStandardMaterial) return
     o.receiveShadow = true
     const solid = !(m.transparent && !m.depthWrite) && !m.alphaMap
-    o.castShadow = solid && !o.userData.noCast && !isFlat(o)
+    o.castShadow = solid && !o.userData.noCast && (o.userData.cast || !isFlat(o))
   })
 }
