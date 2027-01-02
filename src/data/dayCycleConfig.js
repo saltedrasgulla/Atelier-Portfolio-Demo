@@ -24,23 +24,24 @@ export const CYCLE_DURATION_SECONDS = 240
    scales that. lampGlow: the same for lamps and lit signs. unlitTint: for unlit surfaces. sunGlow: how
    strong the glow is on the side of the screen the light comes from. */
 const DAY_MOODS = {
+  // Hazy golden Patiala morning: pale blue-grey haze into gold, blue-grey shadows (was Bruno's pink)
   dawn: {
-    skyTopColor: '#f7b0e6',
-    skyHorizonColor: '#ffae7a',
-    fogNear: 1.15,
-    fogFar: 2.9,
-    sunColor: '#ffd3b0',
+    skyTopColor: '#c6d2e4',
+    skyHorizonColor: '#ffc67c',
+    fogNear: 1.05,
+    fogFar: 2.7,
+    sunColor: '#ffdcaa',
     sunIntensity: 3.9,
-    sunGlowColor: '#fff0c9',
+    sunGlowColor: '#fff1cc',
     sunGlow: 0.6,
-    shadowHemisphereSkyColor: '#a99cff',
-    shadowHemisphereGroundColor: '#f0a2c2',
-    hemisphereIntensity: 1.3,
-    ambientShadowColor: '#a070d8',
+    shadowHemisphereSkyColor: '#a2b4d8',
+    shadowHemisphereGroundColor: '#d6bfa2',
+    hemisphereIntensity: 1.2,
+    ambientShadowColor: '#7c8cb8',
     ambientShadowIntensity: 0.5,
     selfGlow: 0.4,
     lampGlow: 1.3,
-    unlitTint: '#ffdcd6',
+    unlitTint: '#ffe9d0',
   },
   day: {
     skyTopColor: '#7fe0f7',
